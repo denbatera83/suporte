@@ -1,3 +1,5 @@
+<!doctype html>
+<meta charset="utf-8">
 <title>Último Abrigo</title>
 <meta name="description" content="Último Abrigo: jogo 3D grátis de terror e sobrevivência. Aliens invadiram a Terra: aguente 10 dias no abrigo, fuja dos colossos e espere o resgate.">
 <meta property="og:image" content="https://denbatera83.github.io/suporte/ultimo-abrigo/og.jpg">
@@ -218,6 +220,7 @@ body.fora-ar:not(.pos) #tom{display:block}
 #vinheta{background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55) 100%)}
 #medo{opacity:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(110,0,0,.75) 100%);transition:opacity .12s}
 body.pos #vinheta{display:none}
+  .pad-foco { outline: 3px solid #ffd23f !important; outline-offset: 3px; box-shadow: 0 0 18px rgba(255,210,63,.6) !important; }
 </style>
 
 <canvas id="cena" aria-label="O abrigo"></canvas>
@@ -2756,8 +2759,8 @@ function livre(x, z) { const r = 0.28;
   if (Math.hypot(x - SX, z - SZ) > RAIO_SUP) return false; for (const [bx, bz, br] of BLOQ) if (Math.hypot(x - bx, z - bz) < br + r) return false; return true; }
 let passoT = 0;
 function mover(dt) { let f = 0, s = 0; if (teclas.has('w') || teclas.has('arrowup')) f++; if (teclas.has('s') || teclas.has('arrowdown')) f--; if (teclas.has('d') || teclas.has('arrowright')) s++; if (teclas.has('a') || teclas.has('arrowleft')) s--;
-  f -= joy.dy; s += joy.dx; const mag = Math.min(1, Math.hypot(f, s)); if (mag < 0.05) return 0; f /= Math.max(1, Math.hypot(f, s)); s /= Math.max(1, Math.hypot(f, s));
-  const correr = (teclas.has('shift') || Math.hypot(joy.dx, joy.dy) > 0.95) && E.saude > 20, v = (correr ? 4.6 : 2.6) * (E.traje && jog.fora ? 0.9 : 1), sy = Math.sin(jog.yaw), cy = Math.cos(jog.yaw);
+  f -= joy.dy + PAD.ly; s += joy.dx + PAD.lx; const mag = Math.min(1, Math.hypot(f, s)); if (mag < 0.05) return 0; f /= Math.max(1, Math.hypot(f, s)); s /= Math.max(1, Math.hypot(f, s));
+  const correr = (teclas.has('shift') || PAD.correr || Math.hypot(joy.dx, joy.dy) > 0.95) && E.saude > 20, v = (correr ? 4.6 : 2.6) * (E.traje && jog.fora ? 0.9 : 1), sy = Math.sin(jog.yaw), cy = Math.cos(jog.yaw);
   const dx = (-sy * f + cy * s) * v * dt, dz = (-cy * f - sy * s) * v * dt;
   if (livre(jog.x + dx, jog.z)) jog.x += dx; if (livre(jog.x, jog.z + dz)) jog.z += dz; jog.y = jog.fora ? (jog.y || 0) : chaoEm(jog.x, jog.z, jog.y || 0);
   jog.fase += dt * v * 2.2; passoT -= dt; if (passoT <= 0) { passoT = correr ? 0.32 : 0.48; chiado(0.08, jog.fora ? 260 : 600, jog.fora ? 0.08 : 0.05); }
@@ -3082,7 +3085,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
   if (agora - ultimoQuadro < 1000 / alvoFps - 3) return; ultimoQuadro = agora; if (jogando && !parado) ajustarResolucao(agora, alvoFps); else resUlt = 0;
   const dt = Math.min(0.05, (agora - antes) / 1000) * (window.__vel || 1); antes = agora;
   let correndo = 0, perto = 999;
-  lerMic(dt);
+  lerMic(dt); if (!emMenuPad()) lerControlePad(dt);
   if (jogando && !pausado) {
     correndo = jog.dormindo ? 0 : mover(dt);
     simular(dt); if (!jogando) return; tickDrone(dt * (jog.dormindo ? 20 : 1));
@@ -3864,6 +3867,47 @@ function atualizarBase2(dt) { const t = performance.now() / 1000, d = Math.hypot
   if (ehGig) ferir(alvo, 14 * (1 + 0.6 * nvAcima('torres'))); else ferirMonstro(alvo, 25);
   if (d < 90) tom(900, 300, 0.12, 'sawtooth', 0.04 * clamp(1 - d / 90, 0.2, 1)); }
 Object.assign(window.__abrigo, { B2, naBase2, B9, RT9, CAMS9 });
+
+// ===================== CONTROLE DE VIDEOGAME (mesmo sistema do RYAN STATION) =====================
+const PAD = { lx: 0, ly: 0, rx: 0, ry: 0, correr: false, ativo: -1, snap: {}, ant: {}, dirAnt: '', dirT: 0, hat: -1, usando: false };
+function padsLista() { try { return navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; } catch (e) { return []; } }
+function padAtual() { const l = padsLista(); for (const g of l) { const s = PAD.snap[g.index] || (PAD.snap[g.index] = { b: [], a: [] }); let m = false; g.buttons.forEach((b, i) => { const on = b.pressed || b.value > 0.5; if (on && !s.b[i]) m = true; s.b[i] = on; }); g.axes.forEach((v, i) => { if (s.a[i] !== undefined && Math.abs(v - s.a[i]) > 0.3) m = true; s.a[i] = v; }); if (m && PAD.ativo !== g.index) { PAD.ativo = g.index; PAD.ant = {}; } }
+  return l.find(g => g.index === PAD.ativo) || l.find(g => g.mapping === 'standard') || l.slice().sort((a, b) => b.buttons.length - a.buttons.length)[0] || null; }
+const lerNum = k => { try { const v = localStorage.getItem(k); return v === null ? null : +v; } catch (e) { return null; } };
+function botoesPad(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), std = g.mapping === 'standard', sA = lerNum('rs-bA'), sB = lerNum('rs-bB');
+  return { A: sA !== null ? p(sA) : std ? p(0) : p(2), B: sB !== null ? p(sB) : p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), LB: p(4), RB: p(5), LT: p(6), RT: p(7), SEL: p(8), ST: p(9), L3: p(10), C: p(12), BX: p(13), E: p(14), D: p(15) }; }
+function focaveisPad() { return [...document.querySelectorAll('button, select, input[type=range], input[type=checkbox]')].filter(b => !b.disabled && b.offsetParent !== null && getComputedStyle(b).visibility !== 'hidden' && !b.closest('#joy') && !b.closest('.toque')); }
+function focarPad(el) { document.querySelectorAll('.pad-foco').forEach(e => e.classList.remove('pad-foco')); if (el) { el.classList.add('pad-foco'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } }
+function moverFocoPad(dir) { const l = focaveisPad(); if (!l.length) return; const a = document.querySelector('.pad-foco'); if (!a || !l.includes(a)) { focarPad(l.find(b => b.classList.contains('principal')) || l[0]); return; }
+  if (a.tagName === 'INPUT' && a.type === 'range' && (dir === 'esq' || dir === 'dir')) { a.value = +a.value + (dir === 'dir' ? 1 : -1) * (+a.step || 1) * Math.max(1, (a.max - a.min) / 20 / (+a.step || 1)); a.dispatchEvent(new Event('input', { bubbles: true })); a.dispatchEvent(new Event('change', { bubbles: true })); return; }
+  const r0 = a.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let mel = null, mv = 1e9;
+  for (const el of l) { if (el === a) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    if (!(dir === 'dir' ? dx > 4 : dir === 'esq' ? dx < -4 : dir === 'baixo' ? dy > 4 : dy < -4)) continue; const hz = dir === 'dir' || dir === 'esq', d = (hz ? Math.abs(dx) : Math.abs(dy)) + (hz ? Math.abs(dy) : Math.abs(dx)) * 2.5; if (d < mv) { mv = d; mel = el; } }
+  if (mel) focarPad(mel); }
+function direcaoPad(g) { const ax = g.axes, b = botoesPad(g); for (let i = 0; i < ax.length; i++) if (Math.abs(ax[i]) > 1.05) PAD.hat = i;
+  if (PAD.hat >= 0 && Math.abs(ax[PAD.hat]) <= 1.02) { const v = ax[PAD.hat], ds = [[-1, 'cima'], [-0.714, 'cima'], [-0.428, 'dir'], [-0.142, 'baixo'], [0.142, 'baixo'], [0.428, 'esq'], [0.714, 'esq'], [1, 'cima']]; return ds.reduce((m, d) => Math.abs(d[0] - v) < Math.abs(m[0] - v) ? d : m)[1]; }
+  const lx = ax[0] || 0, ly = ax[1] || 0; return b.C || ly < -0.6 ? 'cima' : b.BX || ly > 0.6 ? 'baixo' : b.E || lx < -0.6 ? 'esq' : b.D || lx > 0.6 ? 'dir' : ''; }
+function teclaPad(k) { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true })), 40); }
+function lerControlePad(dt) { const g = padAtual(); PAD.lx = PAD.ly = PAD.rx = PAD.ry = 0; PAD.correr = false; if (!g) { if (PAD.usando) { PAD.usando = false; segurTeclado = false; atirando = false; } return; }
+  const b = botoesPad(g), nv = k => b[k] && !PAD.ant[k], z = v => Math.abs(v) < 0.16 || Math.abs(v) > 1.05 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
+  const menu = emMenuPad();
+  if (!menu) { PAD.lx = z(g.axes[0] || 0); PAD.ly = z(g.axes[1] || 0); PAD.rx = z(g.axes[2] || 0); PAD.ry = g.mapping === 'standard' ? z(g.axes[3] || 0) : z(g.axes[5] !== undefined && Math.abs(g.axes[5]) <= 1 ? g.axes[5] : (g.axes[3] || 0));
+    if (b.C) PAD.ly = -1; if (b.BX) PAD.ly = 1; if (b.E) PAD.lx = -1; if (b.D) PAD.lx = 1;
+    PAD.correr = b.B || b.LT || b.L3;
+    if (b.A !== !!PAD.ant.A) { segurTeclado = b.A; PAD.usando = b.A; }
+    if (E.arma) { if (b.RT && !PAD.ant.RT && !alvoAcao) atirando = true; if (!b.RT && PAD.ant.RT) atirando = false; } else if (b.RT !== !!PAD.ant.RT) { segurTeclado = b.RT; PAD.usando = b.RT; }
+    if (nv('X')) alternarLanterna(); if (nv('Y')) alternarSilenciador(); if (nv('ST')) abrirPausa(); if (nv('RB')) teclaPad('u'); if (nv('SEL') && !b.ST) teclaPad('t');
+    jog.yaw -= PAD.rx * dt * 2.6; jog.pitch = clamp(jog.pitch - PAD.ry * dt * 1.8, -1.35, 1.35);
+  } else { if (PAD.usando) { PAD.usando = false; segurTeclado = false; } atirando = false;
+    const d = direcaoPad(g); if (d && (d !== PAD.dirAnt || PAD.dirT <= 0)) { moverFocoPad(d); PAD.dirT = d === PAD.dirAnt ? 0.16 : 0.38; } PAD.dirAnt = d; PAD.dirT -= dt;
+    if (nv('A')) { const el = document.querySelector('.pad-foco'); if (el && focaveisPad().includes(el)) { if (el.type === 'checkbox') el.click(); else el.click(); } else moverFocoPad('baixo'); }
+    if (nv('B')) { if (lojaAberta) fecharLoja(); else if (chatAberto) fecharChat(); else { const f = [...document.querySelectorAll('.m-painel:not([hidden]) .m-fechar')].find(x => x.offsetParent !== null); if (f) f.click(); else if (pausado) fecharPausa(); } }
+    if (nv('ST')) { if (pausado) fecharPausa(); else if (!jogando && !$('menu').hidden && !document.querySelector('.m-painel:not([hidden])')) $('b-jogar').click(); } }
+  PAD.ant = b; }
+function emMenuPad() { return !jogando || pausado || lojaAberta || chatAberto || !$('fim').hidden || !$('menu').hidden; }
+setInterval(() => { if (emMenuPad()) lerControlePad(0.05); }, 50);
+addEventListener('gamepadconnected', () => { aviso('🎮 Controle conectado! Analógico esquerdo anda, o direito olha, R2 atira, ✕/A usa.', 'info', 5); });
+
 
 })();
 </script>
