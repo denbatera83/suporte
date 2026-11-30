@@ -289,6 +289,7 @@ body.pos #vinheta{display:none}
       <button type="button" data-painel="pm-multi">👥 Multijogador</button>
       <button type="button" data-painel="pm-como">📖 Como jogar</button>
       <button type="button" data-painel="pm-config">⚙ Configurações</button>
+      <button type="button" id="b-botoes">🎮 Arrumar botões do controle</button>
     </nav>
   </div>
   <div class="m-rodape" id="m-rodape">Pressione <kbd>ENTER</kbd> para iniciar</div>
@@ -3871,11 +3872,103 @@ Object.assign(window.__abrigo, { B2, naBase2, B9, RT9, CAMS9 });
 // ===================== CONTROLE DE VIDEOGAME (mesmo sistema do RYAN STATION) =====================
 const PAD = { lx: 0, ly: 0, rx: 0, ry: 0, correr: false, ativo: -1, snap: {}, ant: {}, dirAnt: '', dirT: 0, hat: -1, usando: false };
 function padsLista() { try { return navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; } catch (e) { return []; } }
-function padAtual() { const l = padsLista(); for (const g of l) { const s = PAD.snap[g.index] || (PAD.snap[g.index] = { b: [], a: [] }); let m = false; g.buttons.forEach((b, i) => { const on = b.pressed || b.value > 0.5; if (on && !s.b[i]) m = true; s.b[i] = on; }); g.axes.forEach((v, i) => { if (s.a[i] !== undefined && Math.abs(v - s.a[i]) > 0.3) m = true; s.a[i] = v; }); if (m && PAD.ativo !== g.index) { PAD.ativo = g.index; PAD.ant = {}; } }
+/* RYAN STATION · Arrumar botões do controle (assistente que aprende cada botão) */
+(() => {
+  const LISTA = [
+    ['A', '✕', 'Botão A / ✕', 'confirmar, usar, nitro'],
+    ['B', '○', 'Botão B / ○', 'voltar, correr, freio de mão'],
+    ['X', '□', 'Botão X / □', 'lanterna, voar'],
+    ['Y', '△', 'Botão Y / △', 'silenciador, ação na cidade'],
+    ['LB', 'L1', 'L1 / LB', 'ombro esquerdo (em cima)'],
+    ['RB', 'R1', 'R1 / RB', 'ombro direito (em cima)'],
+    ['LT', 'L2', 'L2 / LT', 'gatilho esquerdo: frear, correr'],
+    ['RT', 'R2', 'R2 / RT', 'gatilho direito: acelerar, atirar'],
+    ['SEL', 'SELECT', 'SELECT / BACK', 'o botão pequeno da esquerda'],
+    ['ST', 'START', 'START', 'o botão pequeno da direita: pausar']];
+  const orig = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  let mapa = null;
+  const carregar = () => { try { mapa = JSON.parse(localStorage.getItem('rs-mapa') || 'null'); } catch (e) { mapa = null; } };
+  carregar(); addEventListener('storage', e => { if (e.key === 'rs-mapa') carregar(); });
+  // valor de 0 a 1 de um botão ensinado (ou undefined se não foi ensinado)
+  function valor(g, k) { const m = mapa && mapa[k]; if (!m || !g) return undefined;
+    if (m.b !== undefined) { const b = g.buttons[m.b]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }
+    const v = g.axes[m.a]; if (v === undefined || Math.abs(v) > 1.05) return 0; return Math.min(1, Math.max(0, (v - m.r) * m.s / Math.max(0.5, 1 - m.r * m.s))); }
+  // troca os botões padrão pelos ensinados
+  window.rsAplicar = (g, r) => { if (!mapa) return r; for (const [k] of LISTA) { const v = valor(g, k); if (v !== undefined) r[k] = v > 0.5; }
+    const lt = valor(g, 'LT'), rt = valor(g, 'RT'); if (lt !== undefined) r.LTv = lt; if (rt !== undefined) r.RTv = rt; return r; };
+  window.rsBotaoNum = k => mapa && mapa[k] && mapa[k].b !== undefined ? mapa[k].b : null;
+  window.rsEnsinando = false;
+
+  const css = document.createElement('style');
+  css.textContent = `#rs-bt[hidden]{display:none!important}#rs-bt{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(30,50,120,.92),rgba(2,4,14,.97));font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+  #rs-bt .cx{width:min(92vw,620px);display:grid;gap:14px;text-align:center}
+  #rs-bt h2{margin:0;font-weight:300;letter-spacing:.3em;font-size:15px;color:#9fb2e0}
+  #rs-bt .big{margin:6px auto;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;font:800 44px "Segoe UI",system-ui;background:radial-gradient(circle at 35% 30%,#3a4f8e,#121a36);border:3px solid #7aa6ff;box-shadow:0 0 40px rgba(110,150,255,.6);animation:rsbt 1.2s ease-in-out infinite}
+  #rs-bt .big.ok{border-color:#5dff9a;box-shadow:0 0 50px rgba(90,255,150,.8);animation:none}
+  @keyframes rsbt{50%{transform:scale(1.06)}}
+  #rs-bt .tit{font:700 26px "Segoe UI",system-ui}#rs-bt .sub{color:#a8b3cc;font-size:15px}
+  #rs-bt .barra{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}#rs-bt .barra i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#9b6bff);transition:width .3s}
+  #rs-bt .grade{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#rs-bt .grade span{padding:10px 4px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px;transition:.1s}
+  #rs-bt .grade span.on{background:#fff;color:#0a0f24;box-shadow:0 0 18px rgba(120,170,255,.9)}
+  #rs-bt .acoes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#rs-bt button{font:700 15px "Segoe UI",system-ui;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+  #rs-bt .dica{color:#7f8db0;font-size:13px}`;
+  const tela = document.createElement('div'); tela.id = 'rs-bt'; tela.hidden = true;
+  const por = () => { document.head.appendChild(css); document.body.appendChild(tela); };
+  if (document.body) por(); else addEventListener('DOMContentLoaded', por);
+
+  let passo = -1, novo = {}, base = null, esperaSoltar = false, tPasso = 0, timer = 0, fimTeste = 0;
+  const pads = () => { try { return [...orig()].filter(Boolean); } catch (e) { return []; } };
+  const foto = () => pads().map(g => ({ i: g.index, b: g.buttons.map(b => b.pressed || b.value > 0.5), a: [...g.axes] }));
+  const algoApertado = () => pads().some(g => g.buttons.some(b => b.pressed || b.value > 0.5));
+  const html = s => { tela.innerHTML = s; };
+
+  function desenharPasso() { const [, sim, nome, uso] = LISTA[passo];
+    html(`<div class="cx"><h2>ARRUMAR BOTÕES DO CONTROLE · ${passo + 1} de ${LISTA.length}</h2><div class="barra"><i style="width:${passo / LISTA.length * 100}%"></i></div>
+      <div class="big" id="rsbt-big">${sim}</div><div class="tit">Aperte o botão <b>${nome}</b></div><div class="sub">${uso}</div>
+      <div class="acoes"><button data-x="pular">Pular este botão</button><button data-x="cancelar">Cancelar</button></div>
+      <div class="dica">Sem esse botão no seu controle? Espere 10 segundos ou aperte <b>Pular</b> (no teclado: Espaço).</div></div>`); }
+  function proximo() { passo++; base = foto(); esperaSoltar = algoApertado(); tPasso = performance.now(); if (passo >= LISTA.length) return terminar(); desenharPasso(); }
+  function terminar() { passo = -1; mapa = Object.keys(novo).length ? novo : mapa; try { localStorage.setItem('rs-mapa', JSON.stringify(mapa));
+      if (novo.A && novo.A.b !== undefined) localStorage.setItem('rs-bA', novo.A.b); if (novo.B && novo.B.b !== undefined) localStorage.setItem('rs-bB', novo.B.b); } catch (e) {}
+    fimTeste = 1; html(`<div class="cx"><h2>PRONTO!</h2><div class="tit">✅ Botões salvos</div><div class="sub">Teste agora: cada botão que você apertar acende aqui.</div>
+      <div class="grade">${LISTA.map(([k, s]) => `<span data-k="${k}">${s}</span>`).join('')}</div>
+      <div class="acoes"><button data-x="sair">▶ Voltar ao jogo</button><button data-x="refazer">Ensinar de novo</button><button data-x="apagar">Voltar ao normal</button></div>
+      <div class="dica">Para sair: segure ✕ por 2 segundos, ou aperte ESC.</div></div>`); }
+  function fechar() { clearInterval(timer); timer = 0; passo = -1; fimTeste = 0; tela.hidden = true; setTimeout(() => { window.rsEnsinando = false; }, 300); }
+  function abrir() { if (!tela.isConnected) por(); window.rsEnsinando = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    tela.hidden = false; novo = {}; passo = -1; fimTeste = 0;
+    if (!pads().length) { html(`<div class="cx"><h2>ARRUMAR BOTÕES</h2><div class="big">🎮</div><div class="tit">Ligue o controle</div><div class="sub">Conecte o controle e aperte qualquer botão nele…</div><div class="acoes"><button data-x="cancelar">Cancelar</button></div></div>`);
+      clearInterval(timer); timer = setInterval(() => { if (pads().length && algoApertado()) { clearInterval(timer); timer = 0; abrir(); } }, 100); return; }
+    proximo(); clearInterval(timer); timer = setInterval(ciclo, 30); }
+  let seguraA = 0;
+  function ciclo() {
+    if (fimTeste) { const g = pads().find(p => p.buttons.some(b => b.pressed)) || pads()[0]; if (!g) return; const r = window.rsAplicar(g, {});
+      tela.querySelectorAll('.grade span').forEach(s => s.classList.toggle('on', !!r[s.dataset.k]));
+      if (r.A) { if (!seguraA) seguraA = performance.now(); else if (performance.now() - seguraA > 2000) { seguraA = 0; fechar(); } } else seguraA = 0; return; }
+    if (passo < 0) return; const agora = foto();
+    if (esperaSoltar) { if (!algoApertado()) { esperaSoltar = false; base = foto(); } return; }
+    if (performance.now() - tPasso > 10000) return proximo();
+    const k = LISTA[passo][0], gatilho = k === 'LT' || k === 'RT';
+    for (const p of agora) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
+      for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
+      if (gatilho) for (let i = 0; i < p.a.length; i++) { const r = b0.a[i]; if (i < 2 || Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) return achou({ a: i, r: Math.abs(r) > 0.8 ? Math.sign(r) : 0, s: Math.sign(d) }); } } }
+  function achou(m) { novo[LISTA[passo][0]] = m; const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓'; }
+    try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = 880 + passo * 40; gn.gain.setValueAtTime(0.06, AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.18); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.2); } catch (e) {}
+    const p = passo; passo = -2; setTimeout(() => { passo = p; proximo(); }, 380); }
+  tela.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
+    if (x === 'pular' && passo >= 0) proximo(); if (x === 'cancelar' || x === 'sair') fechar(); if (x === 'refazer') abrir();
+    if (x === 'apagar') { try { localStorage.removeItem('rs-mapa'); localStorage.removeItem('rs-bA'); localStorage.removeItem('rs-bB'); } catch (e) {} mapa = null; fechar(); } });
+  addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); tela.hidden ? abrir() : fechar(); return; } if (tela.hidden) return;
+    e.stopImmediatePropagation(); if (e.key === 'Escape') fechar(); if (e.key === ' ' && passo >= 0) { e.preventDefault(); proximo(); } }, true);
+  window.rsArrumarBotoes = abrir;
+})();
+
+document.getElementById('b-botoes').addEventListener('click', () => window.rsArrumarBotoes());
+function padAtual() { if (window.rsEnsinando) return null; const l = padsLista(); for (const g of l) { const s = PAD.snap[g.index] || (PAD.snap[g.index] = { b: [], a: [] }); let m = false; g.buttons.forEach((b, i) => { const on = b.pressed || b.value > 0.5; if (on && !s.b[i]) m = true; s.b[i] = on; }); g.axes.forEach((v, i) => { if (s.a[i] !== undefined && Math.abs(v - s.a[i]) > 0.3) m = true; s.a[i] = v; }); if (m && PAD.ativo !== g.index) { PAD.ativo = g.index; PAD.ant = {}; } }
   return l.find(g => g.index === PAD.ativo) || l.find(g => g.mapping === 'standard') || l.slice().sort((a, b) => b.buttons.length - a.buttons.length)[0] || null; }
 const lerNum = k => { try { const v = localStorage.getItem(k); return v === null ? null : +v; } catch (e) { return null; } };
 function botoesPad(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), std = g.mapping === 'standard', sA = lerNum('rs-bA'), sB = lerNum('rs-bB');
-  return { A: sA !== null ? p(sA) : std ? p(0) : p(2), B: sB !== null ? p(sB) : p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), LB: p(4), RB: p(5), LT: p(6), RT: p(7), SEL: p(8), ST: p(9), L3: p(10), C: p(12), BX: p(13), E: p(14), D: p(15) }; }
+  const r = { A: sA !== null ? p(sA) : std ? p(0) : p(2), B: sB !== null ? p(sB) : p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), LB: p(4), RB: p(5), LT: p(6), RT: p(7), SEL: p(8), ST: p(9), L3: p(10), C: p(12), BX: p(13), E: p(14), D: p(15) }; return window.rsAplicar ? window.rsAplicar(g, r) : r; }
 function focaveisPad() { return [...document.querySelectorAll('button, select, input[type=range], input[type=checkbox]')].filter(b => !b.disabled && b.offsetParent !== null && getComputedStyle(b).visibility !== 'hidden' && !b.closest('#joy') && !b.closest('.toque')); }
 function focarPad(el) { document.querySelectorAll('.pad-foco').forEach(e => e.classList.remove('pad-foco')); if (el) { el.classList.add('pad-foco'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } }
 function moverFocoPad(dir) { const l = focaveisPad(); if (!l.length) return; const a = document.querySelector('.pad-foco'); if (!a || !l.includes(a)) { focarPad(l.find(b => b.classList.contains('principal')) || l[0]); return; }
