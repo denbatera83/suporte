@@ -784,11 +784,11 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
    O jogo diz quais ações tem em window.RS_CONTROLE = { jogo, titulo, acoes: [{ k, nome, tipo: 'botao' | 'gatilho' | 'eixo', dica }] } */
 (() => {
   const orig = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
-  try { localStorage.removeItem('rs-mapa'); } catch (e) {} // a configuração antiga (misturada entre jogos) não vale mais
+  try { localStorage.removeItem('rs-mapa'); for (const k of Object.keys(localStorage)) if (k.startsWith('rs-ctl:')) localStorage.removeItem(k); } catch (e) {} // a configuração antiga (misturada entre jogos) não vale mais
   const cfg = () => window.RS_CONTROLE || { jogo: 'geral', titulo: 'JOGO', acoes: [] };
   let mapa = null, mapaJogo = null;
-  function lerMapa() { const j = cfg().jogo; if (mapaJogo === j) return mapa; mapaJogo = j; try { mapa = JSON.parse(localStorage.getItem('rs-ctl:' + j) || 'null'); } catch (e) { mapa = null; } return mapa; }
-  function gravar(m) { mapa = m && Object.keys(m).length ? m : null; mapaJogo = cfg().jogo; try { if (mapa) localStorage.setItem('rs-ctl:' + mapaJogo, JSON.stringify(mapa)); else localStorage.removeItem('rs-ctl:' + mapaJogo); } catch (e) {} }
+  function lerMapa() { const j = cfg().jogo; if (mapaJogo === j) return mapa; mapaJogo = j; try { mapa = JSON.parse(localStorage.getItem('rs-ctl2:' + j) || 'null'); } catch (e) { mapa = null; } return mapa; }
+  function gravar(m) { mapa = m && Object.keys(m).length ? m : null; mapaJogo = cfg().jogo; try { if (mapa) localStorage.setItem('rs-ctl2:' + mapaJogo, JSON.stringify(mapa)); else localStorage.removeItem('rs-ctl2:' + mapaJogo); } catch (e) {} }
   const c01 = v => Math.min(1, Math.max(0, v));
   function valor(g, m) { if (m.b !== undefined) { const b = g.buttons[m.b]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }
     const v = g.axes[m.a]; if (v === undefined || Math.abs(v) > 1.05) return 0; if (m.r !== undefined) return c01((v - m.r) * m.s / Math.max(0.5, 1 - m.r * m.s)); return v * m.s; }
@@ -816,6 +816,10 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
   const pads = () => { try { return [...orig()].filter(Boolean); } catch (e) { return []; } };
   const foto = () => pads().map(g => ({ i: g.index, b: g.buttons.map(b => b.pressed || b.value > 0.5), a: [...g.axes] }));
   const parado = () => pads().every(g => !g.buttons.some(b => b.pressed || b.value > 0.5));
+  // posição de descanso dos analógicos (sem ninguém mexer): tudo é medido a partir dela
+  let repouso = [];
+  const restDe = (i, k) => { const r = repouso.find(x => x.i === i); return r && r.a[k] !== undefined ? r.a[k] : 0; };
+  const centrado = () => pads().every(g => g.axes.every((v, k) => { const r = restDe(g.index, k); return Math.abs(r) > 1.05 ? Math.abs(v) > 1.05 : Math.abs(v - r) < 0.3; }));
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const descr = m => !m ? 'padrão' : m.b !== undefined ? `botão ${m.b}` : m.eixo ? `analógico · eixo ${m.a} ${m.s > 0 ? '+' : '−'}` : `gatilho · eixo ${m.a}`;
   const PEDIDO = a => a.tipo === 'eixo' ? (a.dica || `Empurre o analógico para a DIREITA`) : a.tipo === 'gatilho' ? `Aperte o GATILHO (ou botão) para` : `Aperte o botão para`;
@@ -829,12 +833,12 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
   const itens = () => [...tela.querySelectorAll('.ac, .bt2')];
   function marcar() { itens().forEach((b, i) => b.classList.toggle('s', i === sel)); const b = itens()[sel]; if (b) b.scrollIntoView({ block: 'nearest' }); }
   function aprender(lista) { fila = lista.slice(); novo = Object.assign({}, lerMapa() || {}); proximo(); }
-  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const a = cfg().acoes[atual], total = cfg().acoes.length; modo = 'aprender'; base = foto(); esperaSoltar = !parado(); tPasso = performance.now();
+  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const a = cfg().acoes[atual], total = cfg().acoes.length; modo = 'aprender'; base = foto(); esperaSoltar = true; tPasso = performance.now();
     tela.innerHTML = `<div class="cx"><h2>🎮 ${esc(cfg().titulo)} · ${atual + 1} de ${total}</h2><div class="barra"><i style="width:${atual / total * 100}%"></i></div>
       <div class="sub" style="text-align:center">${PEDIDO(a)}</div><div class="big" id="rsbt-big">${esc(a.nome)}</div>
       <div class="linha"><button class="bt2" type="button" data-x="pular">Pular (deixa como está)</button><button class="bt2" type="button" data-x="lista">Voltar</button></div>
-      <div class="dica">Sem esse botão? Espere 12 segundos ou aperte Pular (Espaço no teclado).</div></div>`; }
-  function achou(m) { const a = cfg().acoes[atual]; novo[a.k] = m; const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓ ' + a.nome; }
+      <div class="dica">Depois de cada resposta, SOLTE o botão / analógico. Sem esse botão? Espere 12 segundos ou aperte Pular (Espaço no teclado).</div></div>`; }
+  function achou(m) { const a = cfg().acoes[atual]; novo[a.k] = m; gravar(novo); const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓ ' + a.nome; }
     try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'square'; o.frequency.value = 660 + atual * 40; gn.gain.setValueAtTime(0.05, AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.15); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.16); } catch (e) {}
     modo = 'espera'; setTimeout(proximo, 420); }
   function testar() { modo = 'teste'; sel = 0; const A = cfg().acoes;
@@ -843,7 +847,7 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
       <div class="linha"><button class="bt2 s" type="button" data-x="lista">✓ Voltar à lista</button></div><div class="dica">Aperte START ou ESC para voltar.</div></div>`; }
   function fechar() { clearInterval(timer); timer = 0; modo = ''; tela.hidden = true; setTimeout(() => { window.rsEnsinando = false; }, 300); }
   function abrir() { if (!tela.isConnected) por(); window.rsEnsinando = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-    tela.hidden = false; sel = 0; ant = { A: true, ST: true }; listar(); clearInterval(timer); timer = setInterval(ciclo, 30); }
+    tela.hidden = false; sel = 0; ant = { A: true, ST: true }; repouso = foto(); listar(); clearInterval(timer); timer = setInterval(ciclo, 30); }
   // leitura crua do controle enquanto a tela está aberta
   function padSimples() { const g = pads().find(p => p.buttons.some(b => b.pressed)) || pads()[0]; if (!g) return null; const p = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes;
     let d = '';
@@ -851,6 +855,7 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
     if (p(12) || (ax[1] || 0) < -0.6) d = 'cima'; if (p(13) || (ax[1] || 0) > 0.6) d = 'baixo';
     const n = window.rsBotaoNum && window.rsBotaoNum('ST'); return { g, d, A: p(0) || p(1) || p(2) || p(3), ST: p(n !== null && n !== undefined ? n : 9) }; }
   function ciclo() {
+    if (modo === 'lista' && parado()) { const f = foto(); if (f.every(p => p.a.every(v => Math.abs(v) > 1.05 || Math.abs(v) < 0.2))) repouso = f; }
     if (modo === 'lista' || modo === 'teste') { const s = padSimples(); if (!s) return;
       if (modo === 'lista') { if (s.d && (s.d !== dirAnt || dirT <= 0)) { const n = itens().length; sel = (sel + (s.d === 'baixo' ? 1 : n - 1)) % n; marcar(); dirT = s.d === dirAnt ? 4 : 10; } dirAnt = s.d; dirT--;
         if (s.A && !ant.A) { const b = itens()[sel]; if (b) b.click(); } if (s.ST && !ant.ST) fechar(); }
@@ -858,11 +863,11 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
         if (s.ST && !ant.ST) listar(); }
       ant = { A: s.A, ST: s.ST }; return; }
     if (modo !== 'aprender') return; const a = cfg().acoes[atual];
-    if (esperaSoltar) { if (parado() && pads().every(g => g.axes.every((v, i) => { const b0 = base.find(x => x.i === g.index); return !b0 || Math.abs(v) > 1.05 || Math.abs(v - b0.a[i]) < 0.35 || Math.abs(v) < 0.3; }))) { esperaSoltar = false; base = foto(); } return; }
+    if (esperaSoltar) { const tela2 = document.getElementById('rsbt-big'); if (parado() && centrado()) { esperaSoltar = false; base = foto(); tPasso = performance.now(); if (tela2) tela2.style.opacity = 1; } else if (tela2) tela2.style.opacity = 0.5; return; }
     if (performance.now() - tPasso > 12000) return proximo();
     for (const p of foto()) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
       if (a.tipo !== 'eixo') for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
-      if (a.tipo !== 'botao') for (let i = 0; i < p.a.length; i++) { const r = b0.a[i]; if (Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) {
+      if (a.tipo !== 'botao') for (let i = 0; i < p.a.length; i++) { const r = restDe(p.i, i); if (Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) {
         if (a.tipo === 'eixo') return achou({ eixo: 1, a: i, s: Math.sign(d) }); return achou({ a: i, r: Math.abs(r) > 0.8 ? Math.sign(r) : 0, s: Math.sign(d) }); } } } }
   tela.addEventListener('click', e => { const ac = e.target.closest('.ac[data-i]'); if (ac) { sel = itens().indexOf(ac); return aprender([+ac.dataset.i]); } const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
     if (x === 'tudo') aprender(cfg().acoes.map((_, i) => i)); if (x === 'teste') testar(); if (x === 'padrao') { gravar(null); listar(); } if (x === 'sair') fechar(); if (x === 'lista') listar(); if (x === 'pular') proximo(); });
