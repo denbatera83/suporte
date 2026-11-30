@@ -87,6 +87,22 @@ button { font-family: inherit; }
 #t-y { right: 40px; bottom: 140px; background: rgba(255, 107, 157, .85); }
 #t-x { right: 130px; bottom: 112px; background: rgba(39, 174, 96, .85); }
 #t-p { right: 14px; top: 50%; width: 54px; height: 54px; font-size: 20px; background: rgba(91, 58, 41, .7); }
+/* ===== jeito de videogame antigo ===== */
+#tela3d { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; image-rendering: pixelated; image-rendering: crisp-edges; }
+body::after { content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.4)); }
+html, body, button, .bt, .op { font-family: "Lucida Console", "Consolas", "Courier New", monospace !important; }
+.cartao { border-radius: 0 !important; border: 3px solid #3b2416 !important; background: #fff1d0 !important; box-shadow: 5px 5px 0 rgba(0,0,0,.45) !important; }
+.bt { border-radius: 0; border: 3px solid #3b2416; box-shadow: 4px 4px 0 #3b2416; text-transform: uppercase; letter-spacing: 1px; }
+.bt.principal { background: #ff8a1f; box-shadow: 4px 4px 0 #3b2416; }
+.op { border-radius: 0; border: 3px solid #3b2416; box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+.bt.pad-foco, .op.pad-foco { outline: 4px dashed #3d8bfd; animation: pisca .8s steps(2) infinite; }
+.bar b, .bar b s, #h-dica .prog, #h-dica .prog s { border-radius: 0 !important; }
+.bar b { border: 2px solid #3b2416; height: 13px; }
+#h-dica kbd { border-radius: 0; }
+#menu { background: linear-gradient(180deg, rgba(40,20,60,.35), rgba(10,5,20,.75)); }
+#menu h1 { font-family: "Lucida Console", "Consolas", monospace; text-transform: uppercase; letter-spacing: 2px; color: #ffd866; text-shadow: 4px 4px 0 #b3451b, 8px 8px 0 #3b2416; }
+#menu h1 small { color: #9ef0ff; text-shadow: 3px 3px 0 #1d3557; }
+#historia .papel { border-radius: 0; border: 4px solid #3b2416; transform: none; font-family: "Lucida Console", "Consolas", monospace; font-size: 16px; }
 @media (max-width: 700px) { #h-kid { width: 190px; padding: 8px 10px; } #h-tarefas { display: none; } #h-tempo { min-width: 0; padding: 8px 12px; } #h-dica { font-size: 15px; bottom: 120px; } }
 </style>
 </head>
@@ -106,7 +122,7 @@ button { font-family: inherit; }
   <button class="bt principal" id="b-continuar" type="button" hidden>▶ Continuar</button>
   <button class="bt principal" id="b-novo" type="button">✚ Novo jogo</button>
   <button class="bt" id="b-como" type="button">📖 Como jogar</button>
-  <button class="bt" id="b-botoes" type="button">🎮 Arrumar botões do controle</button>
+  <button class="bt" id="b-botoes" type="button">🎮 Configurar controle</button>
 </div></div>
 
 <div class="mod" id="painel" hidden><div class="cx cartao"><h2 id="p-tit"></h2><div id="p-corpo"></div><div class="linha"><button class="bt" id="p-fechar" type="button">✕ Fechar</button></div></div></div>
@@ -135,20 +151,31 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const PI = Math.PI;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputEncoding = THREE.sRGBEncoding;
-document.body.prepend(renderer.domElement);
+// ---------- visual de videogame antigo: imagem pequena (poucos pixels), cores limitadas e sem sombras pesadas ----------
+const RETRO = { alt: 240, cores: true }; try { RETRO.alt = +localStorage.getItem('mamae-px') || 240; RETRO.cores = localStorage.getItem('mamae-cores') !== '0'; } catch (e) {}
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1); renderer.shadowMap.enabled = false;
+renderer.domElement.id = 'tela3d'; document.body.prepend(renderer.domElement);
 const cena = new THREE.Scene();
-cena.fog = new THREE.Fog(0x8fd3ff, 50, 120);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+cena.fog = new THREE.Fog(0x8fd3ff, 34, 85);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+const alvoRetro = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+const posCena = new THREE.Scene(), posCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const posMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: alvoRetro.texture }, niveis: { value: 24 } }, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tex; uniform float niveis; varying vec2 vUv;
+    float bayer(vec2 p){ int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4; float m[16];
+      m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
+      for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16.0 - 0.5; return 0.0; }
+    void main(){ vec3 c = texture2D(tex, vUv).rgb; c = floor(c * niveis + 0.5 + bayer(gl_FragCoord.xy) * 0.9) / niveis; gl_FragColor = vec4(c, 1.0); }` });
+posCena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), posMat));
+function tamanhoRetro() { const h = RETRO.alt, w = Math.round(h * innerWidth / innerHeight); renderer.setSize(w, h, false); alvoRetro.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+tamanhoRetro(); addEventListener('resize', tamanhoRetro);
+function desenhar() { if (RETRO.cores) { renderer.setRenderTarget(alvoRetro); renderer.render(cena, camera); renderer.setRenderTarget(null); renderer.render(posCena, posCam); } else renderer.render(cena, camera); }
 
 const hemi = new THREE.HemisphereLight(0xe4f3ff, 0x6b8f4e, 0.65); cena.add(hemi);
-const sol = new THREE.DirectionalLight(0xfff1d6, 0.9); sol.castShadow = true;
-sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 }); sol.shadow.bias = -0.0006;
+const sol = new THREE.DirectionalLight(0xfff1d6, 0.9); sol.castShadow = false;
+sol.shadow.mapSize.set(256, 256); Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 }); sol.shadow.bias = -0.0006;
 cena.add(sol); cena.add(sol.target);
 const ambiente = new THREE.AmbientLight(0xffffff, 0.12); cena.add(ambiente);
 
@@ -156,10 +183,13 @@ const ambiente = new THREE.AmbientLight(0xffffff, 0.12); cena.add(ambiente);
 const mats = {};
 const M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
 function bx(w, h, d, c, x, y, z, pai = cena, op = {}) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
-function cil(rt, rb, h, c, x, y, z, pai = cena, seg = 14, op = {}) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
-function esf(r, c, x, y, z, pai = cena, seg = 14, op = {}) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
+function cil(rt, rb, h, c, x, y, z, pai = cena, seg = 8, op = {}) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
+function esf(r, c, x, y, z, pai = cena, seg = 8, op = {}) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
 function grupo(x = 0, y = 0, z = 0, pai = cena) { const g = new THREE.Group(); g.position.set(x, y, z); pai.add(g); return g; }
-function texCanvas(w, h, desenha, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+function texCanvas(w, h, desenha, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
+// sombrinha redonda embaixo (igual aos jogos antigos)
+const SOMBRA_MAT = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+function sombraBlob(pai, r = 0.4) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), SOMBRA_MAT); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 1; pai.add(m); return m; }
 
 // ---------- colisão ----------
 const COL = [];
@@ -334,7 +364,7 @@ const balde = cil(0.22, 0.18, 0.35, 0x0984e3, -0.6, 0.17, -9.1);
 OBJ.laranjeira = grupo(8, 0, -17); cil(0.22, 0.3, 2.2, 0x7a5236, 0, 1.1, 0, OBJ.laranjeira, 8);
 for (let i = 0; i < 6; i++) esf(rnd(1.1, 1.5), 0x2f8f3a, Math.cos(i) * 0.9, 2.6 + (i % 3) * 0.4, Math.sin(i) * 0.9, OBJ.laranjeira, 10);
 for (let i = 0; i < 10; i++) esf(0.12, 0xff9f1a, Math.cos(i * 1.7) * 1.5, 2.1 + (i % 4) * 0.4, Math.sin(i * 1.7) * 1.5, OBJ.laranjeira, 8);
-colC(8, -17, 0.6, 0.6); OBJ.laranjasChao = grupo(8, 0, -17);
+sombraBlob(OBJ.laranjeira, 2.0); colC(8, -17, 0.6, 0.6); OBJ.laranjasChao = grupo(8, 0, -17);
 // galinheiro
 OBJ.galinheiro = grupo(16.5, 0, -20); bx(3, 1.8, 2.2, 0xc0392b, 0, 0.9, 0, OBJ.galinheiro); const tg = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1, 4), M(0x6d4c41)); tg.rotation.y = PI / 4; tg.scale.set(1.2, 1, 0.9); tg.position.y = 2.3; tg.castShadow = true; OBJ.galinheiro.add(tg);
 bx(0.7, 0.9, 0.05, 0x3d1f10, 0, 0.45, 1.11, OBJ.galinheiro); col(15, -21.1, 18, -18.9);
@@ -353,7 +383,7 @@ const bolaV = new THREE.Vector3();
 // canteiro de flores na frente
 for (let i = 0; i < 16; i++) { const x = -9 + i * 1.15; if (x > -3.5 && x < -1) continue; cil(0.02, 0.02, 0.4, 0x27ae60, x, 0.2, 6.5, cena, 4, { sombra: false }); esf(0.13, [0xff6b9d, 0xffd32a, 0xa29bfe, 0xff7675][i % 4], x, 0.45, 6.5, cena, 8); }
 // árvores fora do lote, casas vizinhas, rua
-function arvore(x, z, s = 1) { cil(0.25 * s, 0.35 * s, 2.2 * s, 0x6d4c41, x, 1.1 * s, z, cena, 7); for (let i = 0; i < 3; i++) esf((1.4 - i * 0.25) * s, [0x2d8a3e, 0x3aa34c, 0x47b35a][i], x, (2.6 + i * 0.9) * s, z, cena, 9); }
+function arvore(x, z, s = 1) { const sb = sombraBlob(cena, 1.6 * s); sb.position.set(x, 0.03, z); cil(0.25 * s, 0.35 * s, 2.2 * s, 0x6d4c41, x, 1.1 * s, z, cena, 7); for (let i = 0; i < 3; i++) esf((1.4 - i * 0.25) * s, [0x2d8a3e, 0x3aa34c, 0x47b35a][i], x, (2.6 + i * 0.9) * s, z, cena, 9); }
 for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2, r = rnd(34, 46); arvore(Math.cos(a) * r, -4 + Math.sin(a) * r * 0.9, rnd(0.9, 1.5)); }
 arvore(-21, -23, 1.1); arvore(-21.5, 14.5, 1); arvore(20, 15, 1.2);
 function casaVizinha(x, z, cor) { bx(8, 3, 7, cor, x, 1.5, z); const t = new THREE.Mesh(new THREE.ConeGeometry(6.2, 2.4, 4), M(0x8e3b2b)); t.rotation.y = PI / 4; t.scale.set(1, 1, 0.9); t.position.set(x, 4.2, z); t.castShadow = true; cena.add(t); }
@@ -379,7 +409,7 @@ const GRAMA = { cel: [], h: null };
 for (let x = LOTE.x1 + 0.5; x < LOTE.x2; x += 1) for (let z = LOTE.z1 + 0.5; z < LOTE.z2; z += 1) if (!excluiGrama(x, z)) GRAMA.cel.push([x, z]);
 GRAMA.h = new Float32Array(GRAMA.cel.length).fill(0.45);
 GRAMA.idx = new Map(GRAMA.cel.map((c, i) => [Math.floor(c[0]) + ',' + Math.floor(c[1]), i]));
-const geoTufo = (() => { const pos = [], cor = []; for (let i = 0; i < 16; i++) { const x = rnd(-0.5, 0.5), z = rnd(-0.5, 0.5), a = rnd(0, PI), w = 0.07, h = rnd(0.55, 1), dx = Math.cos(a) * w, dz = Math.sin(a) * w, tx = x + rnd(-0.15, 0.15), tz = z + rnd(-0.15, 0.15);
+const geoTufo = (() => { const pos = [], cor = []; for (let i = 0; i < 7; i++) { const x = rnd(-0.5, 0.5), z = rnd(-0.5, 0.5), a = rnd(0, PI), w = 0.12, h = rnd(0.55, 1), dx = Math.cos(a) * w, dz = Math.sin(a) * w, tx = x + rnd(-0.15, 0.15), tz = z + rnd(-0.15, 0.15);
   pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, tx, h, tz); const b = [0.22, 0.45, 0.14], t = [0.52 + rnd(0, 0.1), 0.82, 0.3]; cor.push(...b, ...b, ...t); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); g.computeVertexNormals(); return g; })();
 GRAMA.mesh = new THREE.InstancedMesh(geoTufo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), GRAMA.cel.length);
@@ -417,13 +447,13 @@ function criarPessoa(o) {
   if (o.tipo === 'menino') { for (let i = 0; i < 5; i++) esf(0.08, o.cabelo, -0.15 + i * 0.075, 0.24, 0.08 - (i % 2) * 0.05, cabeca, 8); bx(0.36, 0.05, 0.2, o.bone || o.cabelo, 0, 0.18, 0.2, cabeca).rotation.x = -0.25; }
   if (o.tipo === 'mae') { const c = esf(0.24, o.cabelo, 0, -0.2, -0.12, cabeca, 12); c.scale.set(1, 1.6, 0.8); }
   if (o.tipo === 'vovo') { esf(0.13, 0xdfe6e9, 0, 0.18, -0.2, cabeca, 10); cab.material = M(0xdfe6e9); const av = bx(0.36, 0.42, 0.04, 0xffffff, 0, 0.8, 0.2, corpo, { sombra: false }); }
-  const mao = grupo(0, -0.48, 0.05, bracoD);
+  const mao = grupo(0, -0.48, 0.05, bracoD); sombraBlob(g, 0.36 * s);
   return { g, corpo, pernaE, pernaD, bracoE, bracoD, cabeca, mao, fase: 0 };
 }
 function animarAndar(p, vel, dt) { p.fase += dt * (4 + vel * 2.4); const a = Math.sin(p.fase) * Math.min(0.7, vel * 0.25);
   p.pernaE.rotation.x = a; p.pernaD.rotation.x = -a; p.bracoE.rotation.x = -a * 0.8; if (!p.segurando) p.bracoD.rotation.x = a * 0.8; p.corpo.position.y = Math.abs(Math.sin(p.fase)) * Math.min(0.05, vel * 0.02); }
 const galinhas = Array.from({ length: 3 }, (_, i) => { const g = grupo(14 + i * 1.5, 0, -17.5); const c = esf(0.25, 0xffffff, 0, 0.32, 0, g, 10); c.scale.set(0.85, 0.8, 1.15); esf(0.14, 0xffffff, 0, 0.55, 0.22, g, 10); bx(0.05, 0.1, 0.12, 0xe74c3c, 0, 0.7, 0.22, g); const b = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), M(0xf39c12)); b.rotation.x = PI / 2; b.position.set(0, 0.55, 0.38); g.add(b);
-  esf(0.02, 0x000000, -0.07, 0.6, 0.32, g, 6); esf(0.02, 0x000000, 0.07, 0.6, 0.32, g, 6); for (const s of [-0.08, 0.08]) cil(0.015, 0.015, 0.2, 0xf39c12, s, 0.1, 0, g, 4); return { g, alvo: new THREE.Vector3(14, 0, -17), t: 0, bica: 0 }; });
+  sombraBlob(g, 0.3); esf(0.02, 0x000000, -0.07, 0.6, 0.32, g, 6); esf(0.02, 0x000000, 0.07, 0.6, 0.32, g, 6); for (const s of [-0.08, 0.08]) cil(0.015, 0.015, 0.2, 0xf39c12, s, 0.1, 0, g, 4); return { g, alvo: new THREE.Vector3(14, 0, -17), t: 0, bica: 0 }; });
 // =====================================================================
 // JOGO: itens, crianças, ferramentas, necessidades, tempo e história
 // =====================================================================
@@ -697,7 +727,7 @@ function atualizaIA(k, dt) { const ai = k.ai, p = k.m.g.position, alvo = K().m.g
   if (ai.estado === 'tarefa') { const t = ai.tarefas[0]; if (!t) { ai.estado = 'seguir'; if (!ai.voltar) msg(`✅ ${k.nome}: "Terminei!"`); ai.voltar = false; SFX.ok(); return; }
     if (andarPara(k, t.x, t.z, dt, 3.4)) { k.ocupado = t.dur; k.anim = 'trabalhar'; ai.tarefas.shift(); ai.caminho = []; setTimeout(() => { try { t.fim(); } catch (e) {} k.anim = ''; }, t.dur * 1000); } return; }
   if (ai.estado === 'parado') return;
-  const d = Math.hypot(alvo.x - p.x, alvo.z - p.z); if (d > 2.6) { ai.t -= dt; if (ai.t <= 0 || !ai.caminho.length) { ai.caminho = caminho(p.x, p.z, alvo.x, alvo.z) || []; ai.t = 0.8; ai.alvo = { x: alvo.x, z: alvo.z }; }
+  const d = Math.hypot(alvo.x - p.x, alvo.z - p.z); if (d > 2.6) { ai.t -= dt; if (ai.t <= 0 || !ai.caminho.length) { ai.caminho = caminho(p.x, p.z, alvo.x, alvo.z) || []; ai.t = 1.4; ai.alvo = { x: alvo.x, z: alvo.z }; }
     const a = ai.caminho[0]; if (a) { const dx = a.x - p.x, dz = a.z - p.z, dd = Math.hypot(dx, dz); if (dd < 0.3) ai.caminho.shift(); else { const v = d > 6 ? 4.6 : 3.2; p.x += dx / dd * v * dt; p.z += dz / dd * v * dt; resolverColisao(p); k.dir = viraPara(k.dir, Math.atan2(dx, dz), dt * 10); k.vel = v; } } }
   else k.dir = viraPara(k.dir, Math.atan2(alvo.x - p.x, alvo.z - p.z), dt * 3); }
 
@@ -756,100 +786,111 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
   for (let i = 0; i < GRAMA.h.length; i++) GRAMA.h[i] = (+(d.grama[i] || 4)) / 9 || 0.06; [...SUJEIRAS].forEach(tirarSujeira); d.suj.forEach(([x, z]) => novaSujeira(x, z));
   for (const [id, f] of Object.entries(d.ferr || {})) Object.assign(FERR[id], f);
   if (G.mamaeEmCasa) { mamae.g.visible = true; mamae.g.position.set(4, 0, -5); } posicionarFerramentas(); visualTudo(); return true; }
-/* RYAN STATION · Arrumar botões do controle (assistente que aprende cada botão) */
+/* RYAN STATION · Configurar controle (cada jogo tem a SUA configuração, com os nomes das ações daquele jogo)
+   O jogo diz quais ações tem em window.RS_CONTROLE = { jogo, titulo, acoes: [{ k, nome, tipo: 'botao' | 'gatilho' | 'eixo', dica }] } */
 (() => {
-  const LISTA = [
-    ['A', '✕', 'Botão A / ✕', 'confirmar, usar, nitro'],
-    ['B', '○', 'Botão B / ○', 'voltar, correr, freio de mão'],
-    ['X', '□', 'Botão X / □', 'lanterna, voar'],
-    ['Y', '△', 'Botão Y / △', 'silenciador, ação na cidade'],
-    ['LB', 'L1', 'L1 / LB', 'ombro esquerdo (em cima)'],
-    ['RB', 'R1', 'R1 / RB', 'ombro direito (em cima)'],
-    ['LT', 'L2', 'L2 / LT', 'gatilho esquerdo: frear, correr'],
-    ['RT', 'R2', 'R2 / RT', 'gatilho direito: acelerar, atirar'],
-    ['SEL', 'SELECT', 'SELECT / BACK', 'o botão pequeno da esquerda'],
-    ['ST', 'START', 'START', 'o botão pequeno da direita: pausar']];
   const orig = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
-  let mapa = null;
-  const carregar = () => { try { mapa = JSON.parse(localStorage.getItem('rs-mapa') || 'null'); } catch (e) { mapa = null; } };
-  carregar(); addEventListener('storage', e => { if (e.key === 'rs-mapa') carregar(); });
-  // valor de 0 a 1 de um botão ensinado (ou undefined se não foi ensinado)
-  function valor(g, k) { const m = mapa && mapa[k]; if (!m || !g) return undefined;
-    if (m.b !== undefined) { const b = g.buttons[m.b]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }
-    const v = g.axes[m.a]; if (v === undefined || Math.abs(v) > 1.05) return 0; return Math.min(1, Math.max(0, (v - m.r) * m.s / Math.max(0.5, 1 - m.r * m.s))); }
-  // troca os botões padrão pelos ensinados
-  window.rsAplicar = (g, r) => { if (!mapa) return r; for (const [k] of LISTA) { const v = valor(g, k); if (v !== undefined) r[k] = v > 0.5; }
-    const lt = valor(g, 'LT'), rt = valor(g, 'RT'); if (lt !== undefined) r.LTv = lt; if (rt !== undefined) r.RTv = rt; return r; };
-  window.rsBotaoNum = k => mapa && mapa[k] && mapa[k].b !== undefined ? mapa[k].b : null;
+  try { localStorage.removeItem('rs-mapa'); } catch (e) {} // a configuração antiga (misturada entre jogos) não vale mais
+  const cfg = () => window.RS_CONTROLE || { jogo: 'geral', titulo: 'JOGO', acoes: [] };
+  let mapa = null, mapaJogo = null;
+  function lerMapa() { const j = cfg().jogo; if (mapaJogo === j) return mapa; mapaJogo = j; try { mapa = JSON.parse(localStorage.getItem('rs-ctl:' + j) || 'null'); } catch (e) { mapa = null; } return mapa; }
+  function gravar(m) { mapa = m && Object.keys(m).length ? m : null; mapaJogo = cfg().jogo; try { if (mapa) localStorage.setItem('rs-ctl:' + mapaJogo, JSON.stringify(mapa)); else localStorage.removeItem('rs-ctl:' + mapaJogo); } catch (e) {} }
+  const c01 = v => Math.min(1, Math.max(0, v));
+  function valor(g, m) { if (m.b !== undefined) { const b = g.buttons[m.b]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }
+    const v = g.axes[m.a]; if (v === undefined || Math.abs(v) > 1.05) return 0; if (m.r !== undefined) return c01((v - m.r) * m.s / Math.max(0.5, 1 - m.r * m.s)); return v * m.s; }
+  // usados pelos jogos
+  window.rsAplicar = (g, r) => { const m = lerMapa(); if (!m || !g) return r; for (const k in m) { if (m[k].eixo) continue; const v = valor(g, m[k]); r[k] = v > 0.5; if (k === 'LT') r.LTv = v; if (k === 'RT') r.RTv = v; } return r; };
+  window.rsEixo = (g, k) => { const m = lerMapa(); if (!m || !m[k] || !g) return undefined; const v = valor(g, m[k]); return Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85; };
+  window.rsBotaoNum = k => { const m = lerMapa(); return m && m[k] && m[k].b !== undefined ? m[k].b : null; };
   window.rsEnsinando = false;
 
   const css = document.createElement('style');
-  css.textContent = `#rs-bt[hidden]{display:none!important}#rs-bt{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(30,50,120,.92),rgba(2,4,14,.97));font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
-  #rs-bt .cx{width:min(92vw,620px);display:grid;gap:14px;text-align:center}
-  #rs-bt h2{margin:0;font-weight:300;letter-spacing:.3em;font-size:15px;color:#9fb2e0}
-  #rs-bt .big{margin:6px auto;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;font:800 44px "Segoe UI",system-ui;background:radial-gradient(circle at 35% 30%,#3a4f8e,#121a36);border:3px solid #7aa6ff;box-shadow:0 0 40px rgba(110,150,255,.6);animation:rsbt 1.2s ease-in-out infinite}
-  #rs-bt .big.ok{border-color:#5dff9a;box-shadow:0 0 50px rgba(90,255,150,.8);animation:none}
-  @keyframes rsbt{50%{transform:scale(1.06)}}
-  #rs-bt .tit{font:700 26px "Segoe UI",system-ui}#rs-bt .sub{color:#a8b3cc;font-size:15px}
-  #rs-bt .barra{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}#rs-bt .barra i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#9b6bff);transition:width .3s}
-  #rs-bt .grade{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#rs-bt .grade span{padding:10px 4px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px;transition:.1s}
-  #rs-bt .grade span.on{background:#fff;color:#0a0f24;box-shadow:0 0 18px rgba(120,170,255,.9)}
-  #rs-bt .acoes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#rs-bt button{font:700 15px "Segoe UI",system-ui;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
-  #rs-bt .dica{color:#7f8db0;font-size:13px}`;
+  css.textContent = `#rs-bt[hidden]{display:none!important}#rs-bt{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;background:rgba(6,8,24,.94);font-family:"Lucida Console","Consolas","Courier New",monospace;color:#fff}
+  #rs-bt .cx{width:min(94vw,700px);max-height:94vh;overflow:auto;display:grid;gap:10px;padding:18px;background:#141a3a;border:4px solid #fff;box-shadow:8px 8px 0 #000}
+  #rs-bt h2{margin:0;font-size:18px;color:#ffd866;text-transform:uppercase;letter-spacing:1px}#rs-bt .sub{color:#aab4e8;font-size:14px;line-height:1.4}
+  #rs-bt .ac{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;text-align:left;font:700 15px inherit;font-family:inherit;padding:9px 12px;background:#222b5c;color:#fff;border:3px solid #39458a;cursor:pointer}
+  #rs-bt .ac small{color:#9ef0ff;font-weight:400}#rs-bt .ac.s{background:#fff;color:#141a3a;border-color:#ffd866}#rs-bt .ac.s small{color:#3d4a99}#rs-bt .ac.on{background:#2ecc71;color:#08200f}
+  #rs-bt .ac .bar{width:120px;height:12px;background:#0b0f26;border:2px solid #fff;position:relative}#rs-bt .ac .bar i{position:absolute;top:0;bottom:0;left:50%;background:#ffd866}
+  #rs-bt .big{margin:4px auto;padding:22px 10px;width:100%;text-align:center;font:900 22px inherit;font-family:inherit;background:#222b5c;border:4px solid #ffd866;animation:rsbt .8s steps(2) infinite}#rs-bt .big.ok{border-color:#2ecc71;background:#1d5c36;animation:none}
+  @keyframes rsbt{50%{border-color:#fff}}#rs-bt .barra{height:10px;background:#0b0f26;border:2px solid #fff}#rs-bt .barra i{display:block;height:100%;background:#ffd866}
+  #rs-bt .linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#rs-bt .bt2{font:900 15px inherit;font-family:inherit;padding:10px 16px;background:#fff;color:#141a3a;border:3px solid #000;box-shadow:4px 4px 0 #000;cursor:pointer;text-transform:uppercase}
+  #rs-bt .bt2.s{outline:4px dashed #ffd866;outline-offset:2px}#rs-bt .dica{color:#7f8cc8;font-size:12.5px;text-align:center}`;
   const tela = document.createElement('div'); tela.id = 'rs-bt'; tela.hidden = true;
   const por = () => { document.head.appendChild(css); document.body.appendChild(tela); };
   if (document.body) por(); else addEventListener('DOMContentLoaded', por);
 
-  let passo = -1, novo = {}, base = null, esperaSoltar = false, tPasso = 0, timer = 0, fimTeste = 0;
   const pads = () => { try { return [...orig()].filter(Boolean); } catch (e) { return []; } };
   const foto = () => pads().map(g => ({ i: g.index, b: g.buttons.map(b => b.pressed || b.value > 0.5), a: [...g.axes] }));
-  const algoApertado = () => pads().some(g => g.buttons.some(b => b.pressed || b.value > 0.5));
-  const html = s => { tela.innerHTML = s; };
+  const parado = () => pads().every(g => !g.buttons.some(b => b.pressed || b.value > 0.5));
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const descr = m => !m ? 'padrão' : m.b !== undefined ? `botão ${m.b}` : m.eixo ? `analógico · eixo ${m.a} ${m.s > 0 ? '+' : '−'}` : `gatilho · eixo ${m.a}`;
+  const PEDIDO = a => a.tipo === 'eixo' ? (a.dica || `Empurre o analógico para a DIREITA`) : a.tipo === 'gatilho' ? `Aperte o GATILHO (ou botão) para` : `Aperte o botão para`;
 
-  function desenharPasso() { const [, sim, nome, uso] = LISTA[passo];
-    html(`<div class="cx"><h2>ARRUMAR BOTÕES DO CONTROLE · ${passo + 1} de ${LISTA.length}</h2><div class="barra"><i style="width:${passo / LISTA.length * 100}%"></i></div>
-      <div class="big" id="rsbt-big">${sim}</div><div class="tit">Aperte o botão <b>${nome}</b></div><div class="sub">${uso}</div>
-      <div class="acoes"><button data-x="pular">Pular este botão</button><button data-x="cancelar">Cancelar</button></div>
-      <div class="dica">Sem esse botão no seu controle? Espere 10 segundos ou aperte <b>Pular</b> (no teclado: Espaço).</div></div>`); }
-  function proximo() { passo++; base = foto(); esperaSoltar = algoApertado(); tPasso = performance.now(); if (passo >= LISTA.length) return terminar(); desenharPasso(); }
-  function terminar() { passo = -1; mapa = Object.keys(novo).length ? novo : mapa; try { localStorage.setItem('rs-mapa', JSON.stringify(mapa));
-      if (novo.A && novo.A.b !== undefined) localStorage.setItem('rs-bA', novo.A.b); if (novo.B && novo.B.b !== undefined) localStorage.setItem('rs-bB', novo.B.b); } catch (e) {}
-    fimTeste = 1; html(`<div class="cx"><h2>PRONTO!</h2><div class="tit">✅ Botões salvos</div><div class="sub">Teste agora: cada botão que você apertar acende aqui.</div>
-      <div class="grade">${LISTA.map(([k, s]) => `<span data-k="${k}">${s}</span>`).join('')}</div>
-      <div class="acoes"><button data-x="sair">▶ Voltar ao jogo</button><button data-x="refazer">Ensinar de novo</button><button data-x="apagar">Voltar ao normal</button></div>
-      <div class="dica">Para sair: segure ✕ por 2 segundos, ou aperte ESC.</div></div>`); }
-  function fechar() { clearInterval(timer); timer = 0; passo = -1; fimTeste = 0; tela.hidden = true; setTimeout(() => { window.rsEnsinando = false; }, 300); }
+  let modo = '', sel = 0, novo = {}, fila = [], atual = -1, base = null, esperaSoltar = false, tPasso = 0, timer = 0, ant = {}, dirAnt = '', dirT = 0;
+  function listar() { modo = 'lista'; const A = cfg().acoes, m = lerMapa() || {};
+    tela.innerHTML = `<div class="cx"><h2>🎮 Controle do ${esc(cfg().titulo)}</h2><div class="sub">Cada jogo tem a sua própria configuração. Escolha uma ação para trocar o botão dela, ou configure tudo de uma vez.</div>
+      ${A.map((a, i) => `<button class="ac" type="button" data-i="${i}"><span>${esc(a.nome)}</span><small>${descr(m[a.k])}</small></button>`).join('')}
+      <div class="linha"><button class="bt2" type="button" data-x="tudo">▶ Configurar tudo</button><button class="bt2" type="button" data-x="teste">🔎 Testar</button><button class="bt2" type="button" data-x="padrao">↺ Voltar ao padrão</button><button class="bt2" type="button" data-x="sair">✓ Pronto</button></div>
+      <div class="dica">Use o direcional e aperte qualquer botão (✕ ○ □ △) para escolher · START = pronto · No teclado: setas, ENTER e ESC</div></div>`; marcar(); }
+  const itens = () => [...tela.querySelectorAll('.ac, .bt2')];
+  function marcar() { itens().forEach((b, i) => b.classList.toggle('s', i === sel)); const b = itens()[sel]; if (b) b.scrollIntoView({ block: 'nearest' }); }
+  function aprender(lista) { fila = lista.slice(); novo = Object.assign({}, lerMapa() || {}); proximo(); }
+  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const a = cfg().acoes[atual], total = cfg().acoes.length; modo = 'aprender'; base = foto(); esperaSoltar = !parado(); tPasso = performance.now();
+    tela.innerHTML = `<div class="cx"><h2>🎮 ${esc(cfg().titulo)} · ${atual + 1} de ${total}</h2><div class="barra"><i style="width:${atual / total * 100}%"></i></div>
+      <div class="sub" style="text-align:center">${PEDIDO(a)}</div><div class="big" id="rsbt-big">${esc(a.nome)}</div>
+      <div class="linha"><button class="bt2" type="button" data-x="pular">Pular (deixa como está)</button><button class="bt2" type="button" data-x="lista">Voltar</button></div>
+      <div class="dica">Sem esse botão? Espere 12 segundos ou aperte Pular (Espaço no teclado).</div></div>`; }
+  function achou(m) { const a = cfg().acoes[atual]; novo[a.k] = m; const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓ ' + a.nome; }
+    try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'square'; o.frequency.value = 660 + atual * 40; gn.gain.setValueAtTime(0.05, AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.15); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.16); } catch (e) {}
+    modo = 'espera'; setTimeout(proximo, 420); }
+  function testar() { modo = 'teste'; sel = 0; const A = cfg().acoes;
+    tela.innerHTML = `<div class="cx"><h2>🔎 Teste · ${esc(cfg().titulo)}</h2><div class="sub">Aperte os botões e mexa os analógicos: a ação acende (ou a barrinha mexe).</div>
+      ${A.map(a => `<div class="ac" data-k="${a.k}" data-t="${a.tipo}"><span>${esc(a.nome)}</span>${a.tipo === 'eixo' ? '<span class="bar"><i></i></span>' : `<small>${descr((lerMapa() || {})[a.k])}</small>`}</div>`).join('')}
+      <div class="linha"><button class="bt2 s" type="button" data-x="lista">✓ Voltar à lista</button></div><div class="dica">Aperte START ou ESC para voltar.</div></div>`; }
+  function fechar() { clearInterval(timer); timer = 0; modo = ''; tela.hidden = true; setTimeout(() => { window.rsEnsinando = false; }, 300); }
   function abrir() { if (!tela.isConnected) por(); window.rsEnsinando = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-    tela.hidden = false; novo = {}; passo = -1; fimTeste = 0;
-    if (!pads().length) { html(`<div class="cx"><h2>ARRUMAR BOTÕES</h2><div class="big">🎮</div><div class="tit">Ligue o controle</div><div class="sub">Conecte o controle e aperte qualquer botão nele…</div><div class="acoes"><button data-x="cancelar">Cancelar</button></div></div>`);
-      clearInterval(timer); timer = setInterval(() => { if (pads().length && algoApertado()) { clearInterval(timer); timer = 0; abrir(); } }, 100); return; }
-    proximo(); clearInterval(timer); timer = setInterval(ciclo, 30); }
-  let seguraA = 0;
+    tela.hidden = false; sel = 0; ant = { A: true, ST: true }; listar(); clearInterval(timer); timer = setInterval(ciclo, 30); }
+  // leitura crua do controle enquanto a tela está aberta
+  function padSimples() { const g = pads().find(p => p.buttons.some(b => b.pressed)) || pads()[0]; if (!g) return null; const p = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes;
+    let d = '';
+    const hat = ax.length > 9 && Math.abs(ax[9]) <= 1.02 ? ax[9] : null; if (hat !== null) d = hat < -0.85 || hat > 0.85 ? 'cima' : hat > -0.3 && hat < 0.3 ? 'baixo' : '';
+    if (p(12) || (ax[1] || 0) < -0.6) d = 'cima'; if (p(13) || (ax[1] || 0) > 0.6) d = 'baixo';
+    const n = window.rsBotaoNum && window.rsBotaoNum('ST'); return { g, d, A: p(0) || p(1) || p(2) || p(3), ST: p(n !== null && n !== undefined ? n : 9) }; }
   function ciclo() {
-    if (fimTeste) { const g = pads().find(p => p.buttons.some(b => b.pressed)) || pads()[0]; if (!g) return; const r = window.rsAplicar(g, {});
-      tela.querySelectorAll('.grade span').forEach(s => s.classList.toggle('on', !!r[s.dataset.k]));
-      if (r.A) { if (!seguraA) seguraA = performance.now(); else if (performance.now() - seguraA > 2000) { seguraA = 0; fechar(); } } else seguraA = 0; return; }
-    if (passo < 0) return; const agora = foto();
-    if (esperaSoltar) { if (!algoApertado()) { esperaSoltar = false; base = foto(); } return; }
-    if (performance.now() - tPasso > 10000) return proximo();
-    const k = LISTA[passo][0], gatilho = k === 'LT' || k === 'RT';
-    for (const p of agora) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
-      for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
-      if (gatilho) for (let i = 0; i < p.a.length; i++) { const r = b0.a[i]; if (i < 2 || Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) return achou({ a: i, r: Math.abs(r) > 0.8 ? Math.sign(r) : 0, s: Math.sign(d) }); } } }
-  function achou(m) { novo[LISTA[passo][0]] = m; const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓'; }
-    try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = 880 + passo * 40; gn.gain.setValueAtTime(0.06, AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.18); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.2); } catch (e) {}
-    const p = passo; passo = -2; setTimeout(() => { passo = p; proximo(); }, 380); }
-  tela.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
-    if (x === 'pular' && passo >= 0) proximo(); if (x === 'cancelar' || x === 'sair') fechar(); if (x === 'refazer') abrir();
-    if (x === 'apagar') { try { localStorage.removeItem('rs-mapa'); localStorage.removeItem('rs-bA'); localStorage.removeItem('rs-bB'); } catch (e) {} mapa = null; fechar(); } });
-  addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); tela.hidden ? abrir() : fechar(); return; } if (tela.hidden) return;
-    e.stopImmediatePropagation(); if (e.key === 'Escape') fechar(); if (e.key === ' ' && passo >= 0) { e.preventDefault(); proximo(); } }, true);
+    if (modo === 'lista' || modo === 'teste') { const s = padSimples(); if (!s) return;
+      if (modo === 'lista') { if (s.d && (s.d !== dirAnt || dirT <= 0)) { const n = itens().length; sel = (sel + (s.d === 'baixo' ? 1 : n - 1)) % n; marcar(); dirT = s.d === dirAnt ? 4 : 10; } dirAnt = s.d; dirT--;
+        if (s.A && !ant.A) { const b = itens()[sel]; if (b) b.click(); } if (s.ST && !ant.ST) fechar(); }
+      else { const r = window.rsAplicar(s.g, {}); tela.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; if (el.dataset.t === 'eixo') { const v = window.rsEixo(s.g, k); const i = el.querySelector('i'); const x = v === undefined ? 0 : v; i.style.left = (x < 0 ? 50 + x * 50 : 50) + '%'; i.style.width = Math.abs(x) * 50 + '%'; } else el.classList.toggle('on', !!r[k]); });
+        if (s.ST && !ant.ST) listar(); }
+      ant = { A: s.A, ST: s.ST }; return; }
+    if (modo !== 'aprender') return; const a = cfg().acoes[atual];
+    if (esperaSoltar) { if (parado() && pads().every(g => g.axes.every((v, i) => { const b0 = base.find(x => x.i === g.index); return !b0 || Math.abs(v) > 1.05 || Math.abs(v - b0.a[i]) < 0.35 || Math.abs(v) < 0.3; }))) { esperaSoltar = false; base = foto(); } return; }
+    if (performance.now() - tPasso > 12000) return proximo();
+    for (const p of foto()) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
+      if (a.tipo !== 'eixo') for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
+      if (a.tipo !== 'botao') for (let i = 0; i < p.a.length; i++) { const r = b0.a[i]; if (Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) {
+        if (a.tipo === 'eixo') return achou({ eixo: 1, a: i, s: Math.sign(d) }); return achou({ a: i, r: Math.abs(r) > 0.8 ? Math.sign(r) : 0, s: Math.sign(d) }); } } } }
+  tela.addEventListener('click', e => { const ac = e.target.closest('.ac[data-i]'); if (ac) { sel = itens().indexOf(ac); return aprender([+ac.dataset.i]); } const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
+    if (x === 'tudo') aprender(cfg().acoes.map((_, i) => i)); if (x === 'teste') testar(); if (x === 'padrao') { gravar(null); listar(); } if (x === 'sair') fechar(); if (x === 'lista') listar(); if (x === 'pular') proximo(); });
+  addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); tela.hidden ? abrir() : fechar(); return; } if (tela.hidden) return; e.stopImmediatePropagation();
+    if (e.key === 'Escape') { modo === 'lista' ? fechar() : listar(); } if (e.key === ' ' && modo === 'aprender') { e.preventDefault(); proximo(); }
+    if (modo === 'lista') { const n = itens().length; if (e.key === 'ArrowDown') { sel = (sel + 1) % n; marcar(); } if (e.key === 'ArrowUp') { sel = (sel + n - 1) % n; marcar(); } if (e.key === 'Enter') { e.preventDefault(); const b = itens()[sel]; if (b) b.click(); } } }, true);
   window.rsArrumarBotoes = abrir;
 })();
 // =====================================================================
 // CONTROLES: teclado, mouse, toque e controle de videogame
 // =====================================================================
 let estado = 'menu';
+window.RS_CONTROLE = { jogo: 'esperando-a-mamae', titulo: 'Esperando a Mamãe', acoes: [
+  { k: 'MX', nome: 'Andar para os lados', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para a DIREITA' },
+  { k: 'MY', nome: 'Andar para frente e para trás', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para BAIXO (para trás)' },
+  { k: 'CX', nome: 'Girar a câmera', tipo: 'eixo', dica: 'Empurre o analógico da CÂMERA para a DIREITA' },
+  { k: 'CY', nome: 'Câmera perto / longe', tipo: 'eixo', dica: 'Empurre o analógico da CÂMERA para BAIXO' },
+  { k: 'A', nome: 'Usar e pegar (segure nas tarefas)', tipo: 'botao' }, { k: 'B', nome: 'Correr', tipo: 'botao' },
+  { k: 'X', nome: 'Soltar a ferramenta', tipo: 'botao' }, { k: 'Y', nome: 'Trocar Lia / Theo', tipo: 'botao' },
+  { k: 'RB', nome: 'Pedir ajuda ao irmão', tipo: 'botao' }, { k: 'LB', nome: 'Mostrar / esconder tarefas', tipo: 'botao' },
+  { k: 'SEL', nome: 'Abrir a despensa', tipo: 'botao' }, { k: 'ST', nome: 'Pausa', tipo: 'botao' }] };
+const eixo = (g, k, padrao) => { const v = window.rsEixo ? window.rsEixo(g, k) : undefined; return v === undefined ? padrao : v; };
 const teclas = new Set();
 let camYaw = 0.55, camPitch = 0.82, camDist = 10.5;
 const IN = { mx: 0, mz: 0, acao: false, correr: false, rx: 0, ry: 0 };
@@ -899,9 +940,9 @@ const lerNum = k => { try { const v = localStorage.getItem(k); return v === null
 function botoes(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), std = g.mapping === 'standard', sA = lerNum('rs-bA'), sB = lerNum('rs-bB');
   const r = { A: sA !== null ? p(sA) : std ? p(0) : p(2), B: sB !== null ? p(sB) : p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), LB: p(4), RB: p(5), LT: p(6), RT: p(7), SEL: p(8), ST: p(9), C: p(12), BX: p(13), E: p(14), D: p(15) };
   return window.rsAplicar ? window.rsAplicar(g, r) : r; }
-function direcaoPad(g, b) { const ax = g.axes; for (let i = 0; i < ax.length; i++) if (Math.abs(ax[i]) > 1.05) PAD.hat = i;
+function direcaoPad(g, b, soDirecional) { const ax = g.axes; for (let i = 0; i < ax.length; i++) if (Math.abs(ax[i]) > 1.05) PAD.hat = i;
   if (PAD.hat >= 0 && Math.abs(ax[PAD.hat]) <= 1.02) { const v = ax[PAD.hat], ds = [[-1, 'cima'], [-0.714, 'cima'], [-0.428, 'dir'], [-0.142, 'baixo'], [0.142, 'baixo'], [0.428, 'esq'], [0.714, 'esq'], [1, 'cima']]; return ds.reduce((m, d) => Math.abs(d[0] - v) < Math.abs(m[0] - v) ? d : m)[1]; }
-  const lx = ax[0] || 0, ly = ax[1] || 0; return b.C || ly < -0.6 ? 'cima' : b.BX || ly > 0.6 ? 'baixo' : b.E || lx < -0.6 ? 'esq' : b.D || lx > 0.6 ? 'dir' : ''; }
+  const lx = soDirecional ? 0 : ax[0] || 0, ly = soDirecional ? 0 : ax[1] || 0; return b.C || ly < -0.6 ? 'cima' : b.BX || ly > 0.6 ? 'baixo' : b.E || lx < -0.6 ? 'esq' : b.D || lx > 0.6 ? 'dir' : ''; }
 function focaveis() { const c = !$('painel').hidden ? $('painel') : !$('menu').hidden ? $('menu') : null; if (!c) return []; return [...c.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null); }
 function focar(el) { document.querySelectorAll('.pad-foco').forEach(e => e.classList.remove('pad-foco')); if (el) { el.classList.add('pad-foco'); try { el.focus({ preventScroll: true }); } catch (e) {} el.scrollIntoView({ block: 'nearest' }); } }
 function focoInicial() { setTimeout(() => { const l = focaveis(); focar(l.find(b => b.dataset.a === 'mexe') || l.find(b => b.classList.contains('op')) || l.find(b => b.classList.contains('principal')) || l[0]); }, 0); }
@@ -912,8 +953,8 @@ function moverFoco(dir) { const l = focaveis(); if (!l.length) return; const a =
 function lerControle(dt) { const g = padAtual(); IN.rx = IN.ry = 0; let padMx = 0, padMz = 0, padA = false, padB = false;
   if (g) { const b = botoes(g), nv = k => b[k] && !PAD.ant[k], z = v => Math.abs(v) < 0.18 || Math.abs(v) > 1.05 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
     if (Object.keys(b).some(k => b[k] && !PAD.ant[k]) || Math.abs(g.axes[0] || 0) > 0.4 || Math.abs(g.axes[1] || 0) > 0.4) usandoPad = true;
-    if (estado === 'jogo') { padMx = z(g.axes[0] || 0); padMz = z(g.axes[1] || 0); const d = direcaoPad(g, b); if (d === 'cima') padMz = -1; if (d === 'baixo') padMz = 1; if (d === 'esq') padMx = -1; if (d === 'dir') padMx = 1;
-      IN.rx = z(g.axes[2] || 0); IN.ry = g.mapping === 'standard' ? z(g.axes[3] || 0) : z(g.axes[5] !== undefined && Math.abs(g.axes[5]) <= 1 ? g.axes[5] : (g.axes[3] || 0));
+    if (estado === 'jogo') { padMx = eixo(g, 'MX', z(g.axes[0] || 0)); padMz = eixo(g, 'MY', z(g.axes[1] || 0)); const d = direcaoPad(g, b, true); if (d === 'cima') padMz = -1; if (d === 'baixo') padMz = 1; if (d === 'esq') padMx = -1; if (d === 'dir') padMx = 1;
+      IN.rx = eixo(g, 'CX', z(g.axes[2] || 0)); IN.ry = eixo(g, 'CY', g.mapping === 'standard' ? z(g.axes[3] || 0) : z(g.axes[5] !== undefined && Math.abs(g.axes[5]) <= 1 ? g.axes[5] : (g.axes[3] || 0)));
       padA = b.A; padB = b.B || b.LT; if (nv('Y')) trocarCrianca(); if (nv('X')) soltarFerramenta(K()); if (nv('RB')) painelIrmao(); if (b.SEL && b.ST) PAD.combo = true; if (!b.SEL && PAD.ant.SEL && !PAD.combo) painelDespensa(); if (!b.SEL && !b.ST) PAD.combo = false; if (nv('LB')) $('h-tarefas').hidden = !$('h-tarefas').hidden; if (!b.ST && PAD.ant.ST && !PAD.combo) abrirPausa(); }
     else if (estado === 'historia') { if (nv('A') || nv('ST') || nv('B')) fecharHistoria(); }
     else { const d = direcaoPad(g, b); if (d && (d !== PAD.dirAnt || PAD.dirT <= 0)) { moverFoco(d); PAD.dirT = d === PAD.dirAnt ? 0.14 : 0.35; } PAD.dirAnt = d; PAD.dirT -= dt;
@@ -926,8 +967,8 @@ function lerControle(dt) { const g = padAtual(); IN.rx = IN.ry = 0; let padMx = 
   if (teclas.has('q')) camYaw += dt * 2; if (teclas.has('r')) camYaw -= dt * 2; camYaw -= IN.rx * dt * 2.6; camDist = clamp(camDist + IN.ry * dt * 7, 5, 17); }
 
 function trocarCrianca() { if (estado !== 'jogo' || chegada) return; const velho = K(); ativo = 1 - ativo; velho.ai.estado = 'seguir'; velho.ai.caminho = []; velho.ai.tarefas = []; K().ai.tarefas = []; K().ai.estado = 'seguir'; K().ocupado = 0; K().anim = ''; SFX.pega(); msg(`🔄 Agora você é ${K().id === 'lia' ? 'a' : 'o'} ${K().nome}!`); }
-function abrirPausa() { if (estado !== 'jogo') return; abrirPainel('⏸ Pausa', `<div class="grade">${op('p', 'voltar', '▶', 'Continuar', 'voltar a jogar')}${op('p', 'diario', '📔', 'Diário', 'o que vocês descobriram')}${op('p', 'despensa', '🗄️', 'Despensa', 'comida e sementes')}${op('p', 'ajuda', '📖', 'Como jogar', 'controles e dicas')}${op('p', 'musica', G.musica ? '🔇' : '🎶', G.musica ? 'Desligar música' : 'Ligar música', 'musiquinha de fundo')}${op('p', 'botoes', '🎮', 'Arrumar botões', 'ensinar o seu controle')}${op('p', 'sair', '💾', 'Salvar e sair', 'volta para o menu')}</div>`,
-  { p: v => { if (v === 'voltar') fecharPainel(); if (v === 'diario') painelDiario(); if (v === 'despensa') painelDespensa(); if (v === 'ajuda') painelAjuda(); if (v === 'musica') { G.musica = !G.musica; abrirPausaDeNovo(); } if (v === 'botoes') { fecharPainel(); window.rsArrumarBotoes && window.rsArrumarBotoes(); } if (v === 'sair') { salvar(); location.reload(); } } }); }
+function abrirPausa() { if (estado !== 'jogo') return; abrirPainel('⏸ Pausa', `<div class="grade">${op('p', 'voltar', '▶', 'Continuar', 'voltar a jogar')}${op('p', 'diario', '📔', 'Diário', 'o que vocês descobriram')}${op('p', 'despensa', '🗄️', 'Despensa', 'comida e sementes')}${op('p', 'ajuda', '📖', 'Como jogar', 'controles e dicas')}${op('p', 'musica', G.musica ? '🔇' : '🎶', G.musica ? 'Desligar música' : 'Ligar música', 'musiquinha de fundo')}${op('p', 'botoes', '🎮', 'Configurar controle', 'botões e analógicos deste jogo')}${op('p', 'px', '📺', 'Pixels: ' + (RETRO.alt <= 180 ? 'GRANDES' : RETRO.alt <= 240 ? 'MÉDIOS' : 'PEQUENOS'), RETRO.alt <= 180 ? 'mais leve e mais antigo' : RETRO.alt <= 240 ? 'jeito de videogame antigo' : 'imagem mais lisa')}${op('p', 'cores', '🎨', RETRO.cores ? 'Cores antigas: LIGADO' : 'Cores antigas: DESLIGADO', 'poucas cores, igual console antigo')}${op('p', 'sair', '💾', 'Salvar e sair', 'volta para o menu')}</div>`,
+  { p: v => { if (v === 'voltar') fecharPainel(); if (v === 'diario') painelDiario(); if (v === 'despensa') painelDespensa(); if (v === 'ajuda') painelAjuda(); if (v === 'musica') { G.musica = !G.musica; abrirPausaDeNovo(); } if (v === 'px') { RETRO.alt = RETRO.alt <= 180 ? 240 : RETRO.alt <= 240 ? 360 : 180; try { localStorage.setItem('mamae-px', RETRO.alt); } catch (e) {} tamanhoRetro(); abrirPausaDeNovo(); } if (v === 'cores') { RETRO.cores = !RETRO.cores; try { localStorage.setItem('mamae-cores', RETRO.cores ? '1' : '0'); } catch (e) {} abrirPausaDeNovo(); } if (v === 'botoes') { fecharPainel(); window.rsArrumarBotoes && window.rsArrumarBotoes(); } if (v === 'sair') { salvar(); location.reload(); } } }); }
 function abrirPausaDeNovo() { fecharPainel(); abrirPausa(); }
 function painelAjuda() { abrirPainel('📖 Como jogar', `<p><b>Objetivo:</b> cuidar da casa e dos dois irmãos até a mamãe voltar. Cada dia tem uma lista de tarefas (⭐). Fique de olho no rádio, no telefone e na caixa de correio para descobrir o que aconteceu!</p>
   <p><b>🎮 Controle:</b> analógico esquerdo anda · analógico direito gira a câmera · <b>✕</b> usar (segure nas tarefas) · <b>○</b> correr · <b>□</b> soltar ferramenta · <b>△</b> trocar Lia/Theo · <b>R1</b> pedir ajuda ao irmão · <b>L1</b> tarefas · <b>SELECT</b> despensa · <b>START</b> pausa</p>
@@ -1004,7 +1045,7 @@ function atualizaVisual(dt) { const h = G.hora % 24, el = Math.sin((h - 6) / 13.
   if (!KIDS.some(c => c.anim === 'balanco')) OBJ.assento.rotation.x *= 0.95;
   posicionarFerramentas();
   // TV ligada quando alguém assiste
-  const tvOn = KIDS.some(c => c.ocupado > 0 && Math.hypot(c.m.g.position.x - 4, c.m.g.position.z + 6.4) < 1.5) || fadeOcupado && $('fade').textContent.includes('📺'); OBJ.tela.material.color.setHSL(tvOn ? (tempoTotal * 0.3) % 1 : 0, tvOn ? 0.7 : 0, tvOn ? 0.55 : 0.04);
+  const tvOn0 = 0; const tvOn = KIDS.some(c => c.ocupado > 0 && Math.hypot(c.m.g.position.x - 4, c.m.g.position.z + 6.4) < 1.5) || fadeOcupado && $('fade').textContent.includes('📺'); OBJ.tela.material.color.setHSL(tvOn ? (tempoTotal * 0.3) % 1 : 0, tvOn ? 0.7 : 0, tvOn ? 0.55 : 0.04);
   OBJ.agua.visible = (segurando && segurando.nome.includes('banho')) || KIDS.some(c => c.ocupado > 0 && Math.hypot(c.m.g.position.x + 1.1, c.m.g.position.z - 4.9) < 0.8);
   if (OBJ.agua.visible) { const a = OBJ.agua.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 4; if (y < 0) y = 2; a.setY(i, y); } a.needsUpdate = true; }
   // câmera
@@ -1015,7 +1056,7 @@ function atualizaVisual(dt) { const h = G.hora % 24, el = Math.sin((h - 6) / 13.
   for (const m of MATS_TELHADO) { m.opacity = lerp(m.opacity, opT, Math.min(1, dt * 8)); m.depthWrite = m.opacity > 0.9; } telhado.visible = MATS_TELHADO[0].opacity > 0.03;
   // paredes na frente da câmera ficam transparentes
   _ray.origin.copy(camera.position); _ray.direction.copy(camAlvo).sub(camera.position); const dAlvo = _ray.direction.length(); _ray.direction.normalize();
-  for (const w of PAREDES) { if (!w.geometry.boundingBox) w.geometry.computeBoundingBox(); _box.copy(w.geometry.boundingBox).applyMatrix4(w.matrixWorld); _box.expandByScalar(0.25);
+  for (const w of PAREDES) { if (!w.userData.box) { w.updateMatrixWorld(); w.geometry.computeBoundingBox(); w.userData.box = w.geometry.boundingBox.clone().applyMatrix4(w.matrixWorld).expandByScalar(0.25); } _box.copy(w.userData.box);
     const hit = _ray.intersectBox(_box, _s), tapa = (hit && hit.distanceTo(camera.position) < dAlvo) || (dentro && w.position.distanceTo(camera.position) < 3.5); const alvoOp = tapa ? 0.12 : 1;
     w.material.opacity = lerp(w.material.opacity, alvoOp, Math.min(1, dt * 8)); w.material.depthWrite = w.material.opacity > 0.9; w.castShadow = true; if (w.userData.extra) for (const x of w.userData.extra) { x.material.transparent = true; x.material.opacity = w.material.opacity * (x.material.color.getHex() === 0xa9dcff ? 0.9 : 1); x.visible = w.material.opacity > 0.15; } }
 }
@@ -1057,8 +1098,8 @@ const _fp = fecharPainel; fecharPainel = function () { _fp(); if (!$('menu').hid
 function loop() { requestAnimationFrame(loop); const dt = Math.min(0.05, relogio.getDelta()) * (window.__vel || 1); lerControle(dt);
   if (estado === 'jogo' && !fadeOcupado) atualizaJogo(dt); else if (estado === 'jogo') { atualizaChegada(dt); }
   if (estado === 'menu') { camYaw += dt * 0.05; G.hora = 8.5; } if (cozinhaMini && !cozinhaMini.feito) { cozinhaMini.t += dt; const ag = $('cz-agulha'); if (ag) ag.style.left = posAgulha(cozinhaMini.t) * 100 + '%'; }
-  atualizaVisual(dt); hudT -= dt; if (hudT <= 0 && estado !== 'menu') { hudT = 0.15; atualizaHUD(); }
-  renderer.render(cena, camera); }
+  atualizaVisual(dt); hudT -= dt; if (hudT <= 0 && estado !== 'menu') { hudT = 0.25; atualizaHUD(); }
+  desenhar(); }
 loop();
 window.__jogo = { visualTudo, cam: o => { camYaw = o.yaw; camPitch = o.pitch; camDist = o.dist; }, G, KIDS, K, FERR, CANTEIROS, VASOS, SUJEIRAS, INTER, novoDia, aparar, gramaBaixa, caminho, darTarefa, get estado() { return estado; } };
 </script>
@@ -1077,7 +1118,7 @@ window.__jogo = { visualTudo, cam: o => { camYaw = o.yaw; camPitch = o.pitch; ca
     #rs-menu button.s{background:#fff;color:#0a0f24;border-color:#7aa6ff;box-shadow:0 0 20px rgba(120,170,255,.6)}#rs-menu p{margin:6px 0 0;color:#a8b3cc;font-size:13px}
     #rs-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483001;background:rgba(8,12,30,.88);color:#fff;font:700 14px system-ui,sans-serif;padding:8px 16px;border-radius:999px;border:1px solid rgba(120,160,255,.6);pointer-events:none;transition:opacity 1.2s}`;
   const menu = document.createElement('div'); menu.id = 'rs-menu'; menu.hidden = true;
-  menu.innerHTML = '<div class="cx"><h2>RYAN STATION</h2><button data-a="voltar">▶ Voltar ao jogo</button><button data-a="inicio">🏠 Ir para a tela inicial</button><button data-a="botoes" hidden>🎮 Arrumar botões do controle</button><button data-a="sair">⏻ Sair do jogo</button><p>✕/A escolhe · ○/B volta ao jogo</p></div>';
+  menu.innerHTML = '<div class="cx"><h2>RYAN STATION</h2><button data-a="voltar">▶ Voltar ao jogo</button><button data-a="inicio">🏠 Ir para a tela inicial</button><button data-a="botoes" hidden>🎮 Configurar controle deste jogo</button><button data-a="sair">⏻ Sair do jogo</button><p>✕/A escolhe · ○/B volta ao jogo</p></div>';
   const toast = document.createElement('div'); toast.id = 'rs-toast'; toast.textContent = '🎮 Segure SELECT + START para abrir o menu do RYAN STATION';
   const por = () => { document.head.appendChild(css); document.body.appendChild(menu); document.body.appendChild(toast); setTimeout(() => { toast.style.opacity = 0; }, 6000); }; if (document.body) por(); else addEventListener('DOMContentLoaded', por);
   const botoes = () => [...menu.querySelectorAll('button')].filter(b => !b.hidden);

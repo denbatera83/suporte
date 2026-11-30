@@ -287,7 +287,7 @@ body.pos #vinheta{display:none}
       <button type="button" data-painel="pm-multi">👥 Multijogador</button>
       <button type="button" data-painel="pm-como">📖 Como jogar</button>
       <button type="button" data-painel="pm-config">⚙ Configurações</button>
-      <button type="button" id="b-botoes">🎮 Arrumar botões do controle</button>
+      <button type="button" id="b-botoes">🎮 Configurar controle</button>
     </nav>
   </div>
   <div class="m-rodape" id="m-rodape">Pressione <kbd>ENTER</kbd> para iniciar</div>
@@ -2998,6 +2998,15 @@ function padsLista() { try { return navigator.getGamepads ? [...navigator.getGam
   window.rsArrumarBotoes = abrir;
 })();
 
+window.RS_CONTROLE = { jogo: 'ultimo-abrigo', titulo: 'Último Abrigo', acoes: [
+  { k: 'MX', nome: 'Andar para os lados', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para a DIREITA' },
+  { k: 'MY', nome: 'Andar para frente e para trás', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para BAIXO (para trás)' },
+  { k: 'CX', nome: 'Olhar para os lados', tipo: 'eixo', dica: 'Empurre o analógico de OLHAR para a DIREITA' },
+  { k: 'CY', nome: 'Olhar para cima e para baixo', tipo: 'eixo', dica: 'Empurre o analógico de OLHAR para BAIXO' },
+  { k: 'A', nome: 'Usar e pegar (segure)', tipo: 'botao' }, { k: 'RT', nome: 'Atirar', tipo: 'gatilho' },
+  { k: 'B', nome: 'Correr', tipo: 'botao' }, { k: 'LT', nome: 'Correr (gatilho)', tipo: 'gatilho' },
+  { k: 'X', nome: 'Lanterna', tipo: 'botao' }, { k: 'Y', nome: 'Silenciador', tipo: 'botao' },
+  { k: 'RB', nome: 'Loja', tipo: 'botao' }, { k: 'SEL', nome: 'Chat', tipo: 'botao' }, { k: 'ST', nome: 'Pausa', tipo: 'botao' }] };
 document.getElementById('b-botoes').addEventListener('click', () => window.rsArrumarBotoes());
 function padAtual() { if (window.rsEnsinando) return null; const l = padsLista(); for (const g of l) { const s = PAD.snap[g.index] || (PAD.snap[g.index] = { b: [], a: [] }); let m = false; g.buttons.forEach((b, i) => { const on = b.pressed || b.value > 0.5; if (on && !s.b[i]) m = true; s.b[i] = on; }); g.axes.forEach((v, i) => { if (s.a[i] !== undefined && Math.abs(v - s.a[i]) > 0.3) m = true; s.a[i] = v; }); if (m && PAD.ativo !== g.index) { PAD.ativo = g.index; PAD.ant = {}; } }
   return l.find(g => g.index === PAD.ativo) || l.find(g => g.mapping === 'standard') || l.slice().sort((a, b) => b.buttons.length - a.buttons.length)[0] || null; }
@@ -3021,6 +3030,7 @@ function lerControlePad(dt) { const g = padAtual(); PAD.lx = PAD.ly = PAD.rx = P
   const menu = emMenuPad();
   if (!menu) { PAD.lx = z(g.axes[0] || 0); PAD.ly = z(g.axes[1] || 0); PAD.rx = z(g.axes[2] || 0); PAD.ry = g.mapping === 'standard' ? z(g.axes[3] || 0) : z(g.axes[5] !== undefined && Math.abs(g.axes[5]) <= 1 ? g.axes[5] : (g.axes[3] || 0));
     if (b.C) PAD.ly = -1; if (b.BX) PAD.ly = 1; if (b.E) PAD.lx = -1; if (b.D) PAD.lx = 1;
+    if (window.rsEixo) { const e = k => window.rsEixo(g, k), mx = e('MX'), my = e('MY'), cx = e('CX'), cy = e('CY'); if (mx !== undefined) PAD.lx = mx; if (my !== undefined) PAD.ly = my; if (cx !== undefined) PAD.rx = cx; if (cy !== undefined) PAD.ry = cy; }
     PAD.correr = b.B || b.LT || b.L3;
     if (b.A !== !!PAD.ant.A) { segurTeclado = b.A; PAD.usando = b.A; }
     if (E.arma) { if (b.RT && !PAD.ant.RT && !alvoAcao) atirando = true; if (!b.RT && PAD.ant.RT) atirando = false; } else if (b.RT !== !!PAD.ant.RT) { segurTeclado = b.RT; PAD.usando = b.RT; }
