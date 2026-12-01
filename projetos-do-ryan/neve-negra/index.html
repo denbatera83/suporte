@@ -125,8 +125,8 @@ const PI = Math.PI;
 // ---------- render com cara de videogame antigo (imagem pequena, poucas cores) ----------
 const RETRO = { alt: 260, cores: true }; try { RETRO.alt = +localStorage.getItem('neve-px') || 260; RETRO.cores = localStorage.getItem('neve-cores') !== '0'; } catch (e) {}
 // claridade: 1 = escuro (bem assustador), 2 = médio (padrão), 3 = claro (dá pra ver tudo)
-const LUZ = { nivel: 2 }; try { LUZ.nivel = +localStorage.getItem('neve-luz') || 2; } catch (e) {}
-const LUZF = () => ({ 1: 0.7, 2: 1.4, 3: 2.4 }[LUZ.nivel] || 1.4);
+const LUZ = { nivel: 3 }; try { LUZ.nivel = +localStorage.getItem('neve-luz') || 3; } catch (e) {}
+const LUZF = () => ({ 1: 1.0, 2: 2.0, 3: 3.2 }[LUZ.nivel] || 2);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.shadowMap.enabled = false;
 renderer.domElement.id = 'tela3d'; document.body.prepend(renderer.domElement);
@@ -135,7 +135,7 @@ cena.fog = new THREE.FogExp2(0x05060a, 0.07);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.04, 90);
 const alvoRetro = new THREE.WebGLRenderTarget(320, 260, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
 const posCena = new THREE.Scene(), posCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const posMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: alvoRetro.texture }, niveis: { value: 20 }, grao: { value: 0 } }, depthTest: false, depthWrite: false,
+const posMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: alvoRetro.texture }, niveis: { value: 30 }, grao: { value: 0 } }, depthTest: false, depthWrite: false,
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `uniform sampler2D tex; uniform float niveis; uniform float grao; varying vec2 vUv;
     float bayer(vec2 p){ int x = int(mod(p.x,4.0)), y = int(mod(p.y,4.0)); int i = x + y*4; float m[16];
@@ -150,10 +150,10 @@ tamanhoRetro(); addEventListener('resize', tamanhoRetro);
 function desenhar() { if (RETRO.cores) { renderer.setRenderTarget(alvoRetro); renderer.render(cena, camera); renderer.setRenderTarget(null); renderer.render(posCena, posCam); } else renderer.render(cena, camera); }
 
 // ---------- luzes: quase tudo escuro ----------
-const ambiente = new THREE.AmbientLight(0x3a465f, 0.6); cena.add(ambiente);
+const ambiente = new THREE.AmbientLight(0x4a5774, 0.7); cena.add(ambiente);
 const luar = new THREE.DirectionalLight(0x3a4a66, 0.25); luar.position.set(6, 10, 4); cena.add(luar);
 // luzinha em volta do jogador: deixa ver uns passos à frente mesmo sem a lanterna (como o olho se acostumando com o escuro)
-const vista = new THREE.PointLight(0xb8c2dc, 0.6, 10, 1.6); cena.add(vista);
+const vista = new THREE.PointLight(0xc6cfe6, 0.7, 12, 1.4); cena.add(vista);
 // a lanterna
 const lanterna = new THREE.SpotLight(0xfff2d6, 2.6, 20, 0.6, 0.4, 1.0); lanterna.visible = false; cena.add(lanterna); cena.add(lanterna.target);
 // luz de emergência vermelha que pisca
@@ -256,7 +256,8 @@ function colosso(x, z, alt) { const g = grupo(x, 0, z, foraG); const cor = new T
   for (const s of [-1, 1]) { const perna = bx(0.9, alt * 0.5, 0.9, 0, s * 0.6, alt * 0.25, 0, g, { mat: cor }); perna.userData.base = perna.position.y; }
   COLOSSOS.push({ g, x, z, vx: rnd(-0.3, 0.3), fase: rnd(0, 6), alt, olhos: [g.children[3], olho], pernas: [g.children[6], g.children[7]] }); return g; }
 colosso(-14, -20, rnd(13, 17)); colosso(10, -26, rnd(16, 22)); colosso(28, -18, rnd(12, 16));
-function aplicarLuz() { const f = LUZF(); ambiente.intensity = 0.4 * f; luar.intensity = 0.2 * f; vista.intensity = 0.42 * f; cena.fog.density = 0.07 / f; }
+function aplicarLuz() { const f = LUZF(); ambiente.intensity = 0.4 * f; luar.intensity = 0.2 * f; vista.intensity = 0.42 * f; cena.fog.density = 0.055 / f;
+  try { const vg = { 1: 1, 2: 0.5, 3: 0.18 }[LUZ.nivel], sc = { 1: 1, 2: 0.5, 3: 0.22 }[LUZ.nivel]; document.getElementById('vinheta').style.opacity = vg; document.getElementById('scan').style.opacity = sc; } catch (e) {} }
 aplicarLuz();
 // meteoro: risco de luz que cai de vez em quando
 let meteoroT = rnd(8, 16);
