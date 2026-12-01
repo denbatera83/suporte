@@ -830,20 +830,27 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
   const descr = m => !m ? 'padrão' : m.b !== undefined ? `botão ${m.b}` : m.eixo ? `analógico · eixo ${m.a} ${m.s > 0 ? '+' : '−'}` : `gatilho · eixo ${m.a}`;
   const PEDIDO = a => a.tipo === 'eixo' ? (a.dica || `Empurre o analógico para a DIREITA`) : a.tipo === 'gatilho' ? `Aperte o GATILHO (ou botão) para` : `Aperte o botão para`;
 
-  let modo = '', sel = 0, novo = {}, fila = [], atual = -1, base = null, esperaSoltar = false, tPasso = 0, timer = 0, ant = {}, dirAnt = '', dirT = 0;
+  let modo = '', sel = 0, novo = {}, fila = [], atual = -1, base = null, esperaSoltar = false, esperaT = 0, tPasso = 0, timer = 0, ant = {}, dirAnt = '', dirT = 0;
+  const temPad = () => pads().length > 0;
+  // nada novo sendo segurado além do que já estava quando a pergunta começou (tolera botão/gatilho preso)
+  function soltou() { for (const p of foto()) { const b0 = (base || []).find(x => x.i === p.i); for (let i = 0; i < p.b.length; i++) if (p.b[i] && !(b0 && b0.b[i])) return false; for (let i = 0; i < p.a.length; i++) { const r = restDe(p.i, i); if (Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; if (Math.abs(p.a[i] - r) > 0.35) return false; } } return true; }
+  // texto do que o controle manda AGORA (pro jogador ver que está sendo lido)
+  function agoraTxt() { const l = pads(); if (!l.length) return ''; const ps = []; for (const g of l) { g.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) ps.push('botão ' + i); }); g.axes.forEach((v, i) => { const r = restDe(g.index, i); if (Math.abs(v) <= 1.05 && Math.abs(v - r) > 0.45) ps.push('analógico ' + i + (v - r > 0 ? '▶' : '◀')); }); } return ps.slice(0, 3).join('  '); }
+  function statusPad() { return temPad() ? '🎮 Controle LIGADO ✓' : '🎮 Controle NÃO encontrado — ligue o controle e aperte um botão nele'; }
   function listar() { modo = 'lista'; const A = cfg().acoes, m = lerMapa() || {};
-    tela.innerHTML = `<div class="cx"><h2>🎮 Controle do ${esc(cfg().titulo)}</h2><div class="sub">Cada jogo tem a sua própria configuração. Escolha uma ação para trocar o botão dela, ou configure tudo de uma vez.</div>
+    tela.innerHTML = `<div class="cx"><h2>🎮 Controle do ${esc(cfg().titulo)}</h2><div class="sub" id="rsbt-status">${statusPad()}</div><div class="sub">Cada jogo tem a sua própria configuração. Escolha uma ação para trocar o botão dela, ou configure tudo de uma vez.</div>
       ${A.map((a, i) => `<button class="ac" type="button" data-i="${i}"><span>${esc(a.nome)}</span><small>${descr(m[a.k])}</small></button>`).join('')}
       <div class="linha"><button class="bt2" type="button" data-x="tudo">▶ Configurar tudo</button><button class="bt2" type="button" data-x="teste">🔎 Testar</button><button class="bt2" type="button" data-x="padrao">↺ Voltar ao padrão</button><button class="bt2" type="button" data-x="sair">✓ Pronto</button></div>
       <div class="dica">Use o direcional e aperte qualquer botão (✕ ○ □ △) para escolher · START = pronto · No teclado: setas, ENTER e ESC</div></div>`; marcar(); }
   const itens = () => [...tela.querySelectorAll('.ac, .bt2')];
   function marcar() { itens().forEach((b, i) => b.classList.toggle('s', i === sel)); const b = itens()[sel]; if (b) b.scrollIntoView({ block: 'nearest' }); }
   function aprender(lista) { fila = lista.slice(); novo = Object.assign({}, lerMapa() || {}); proximo(); }
-  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const a = cfg().acoes[atual], total = cfg().acoes.length; modo = 'aprender'; base = foto(); esperaSoltar = true; tPasso = performance.now();
+  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const a = cfg().acoes[atual], total = cfg().acoes.length; modo = 'aprender'; base = foto(); esperaSoltar = true; esperaT = performance.now(); tPasso = performance.now();
     tela.innerHTML = `<div class="cx"><h2>🎮 ${esc(cfg().titulo)} · ${atual + 1} de ${total}</h2><div class="barra"><i style="width:${atual / total * 100}%"></i></div>
       <div class="sub" style="text-align:center">${PEDIDO(a)}</div><div class="big" id="rsbt-big">${esc(a.nome)}</div>
+      <div class="dica" id="rsbt-live" style="min-height:18px;color:#9ef0ff"></div>
       <div class="linha"><button class="bt2" type="button" data-x="pular">Pular (deixa como está)</button><button class="bt2" type="button" data-x="lista">Voltar</button></div>
-      <div class="dica">Depois de cada resposta, SOLTE o botão / analógico. Sem esse botão? Espere 12 segundos ou aperte Pular (Espaço no teclado).</div></div>`; }
+      <div class="dica" id="rsbt-st">${statusPad()}</div></div>`; }
   function achou(m) { const a = cfg().acoes[atual]; novo[a.k] = m; gravar(novo); const big = document.getElementById('rsbt-big'); if (big) { big.classList.add('ok'); big.textContent = '✓ ' + a.nome; }
     try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'square'; o.frequency.value = 660 + atual * 40; gn.gain.setValueAtTime(0.05, AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.15); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.16); } catch (e) {}
     modo = 'espera'; setTimeout(proximo, 420); }
@@ -862,6 +869,7 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
     const n = window.rsBotaoNum && window.rsBotaoNum('ST'); return { g, d, A: p(0) || p(1) || p(2) || p(3), ST: p(n !== null && n !== undefined ? n : 9) }; }
   function ciclo() {
     if (modo === 'lista' && parado()) { const f = foto(); if (f.every(p => p.a.every(v => Math.abs(v) > 1.05 || Math.abs(v) < 0.2))) repouso = f; }
+    if (modo === 'lista') { const stEl = document.getElementById('rsbt-status'); if (stEl) stEl.textContent = statusPad() + (agoraTxt() ? '  ·  ' + agoraTxt() : ''); }
     if (modo === 'lista' || modo === 'teste') { const s = padSimples(); if (!s) return;
       if (modo === 'lista') { if (s.d && (s.d !== dirAnt || dirT <= 0)) { const n = itens().length; sel = (sel + (s.d === 'baixo' ? 1 : n - 1)) % n; marcar(); dirT = s.d === dirAnt ? 4 : 10; } dirAnt = s.d; dirT--;
         if (s.A && !ant.A) { const b = itens()[sel]; if (b) b.click(); } if (s.ST && !ant.ST) fechar(); }
@@ -869,7 +877,9 @@ function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-sa
         if (s.ST && !ant.ST) listar(); }
       ant = { A: s.A, ST: s.ST }; return; }
     if (modo !== 'aprender') return; const a = cfg().acoes[atual];
-    if (esperaSoltar) { const tela2 = document.getElementById('rsbt-big'); if (parado() && centrado()) { esperaSoltar = false; base = foto(); tPasso = performance.now(); if (tela2) tela2.style.opacity = 1; } else if (tela2) tela2.style.opacity = 0.5; return; }
+    const liveEl = document.getElementById('rsbt-live'), stEl = document.getElementById('rsbt-st'); if (liveEl) liveEl.textContent = temPad() ? (agoraTxt() ? 'recebendo: ' + agoraTxt() : '…aperte agora…') : ''; if (stEl) stEl.textContent = statusPad();
+    // espera soltar, mas NUNCA trava: libera quando soltou o que estava segurando, ou após 1,2 s
+    if (esperaSoltar) { const big = document.getElementById('rsbt-big'); if (soltou() || performance.now() - esperaT > 1200) { esperaSoltar = false; base = foto(); tPasso = performance.now(); if (big) big.style.opacity = 1; } else { if (big) big.style.opacity = 0.5; return; } }
     if (performance.now() - tPasso > 12000) return proximo();
     for (const p of foto()) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
       if (a.tipo !== 'eixo') for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
