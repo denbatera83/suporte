@@ -182,97 +182,128 @@ function resolver(p, r = 0.3) { for (let it = 0; it < 2; it++) for (const c of C
 const livre = (x, z, r = 0.3) => !COL.some(c => x + r > c.x1 && x - r < c.x2 && z + r > c.z1 && z - r < c.z2);
 function paredeVista(a, b) { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.4); for (let i = 1; i < n; i++) { const t = i / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t); if (COL.some(c => x > c.x1 - 0.05 && x < c.x2 + 0.05 && z > c.z1 - 0.05 && z < c.z2 + 0.05 && c.alto !== false)) return true; } return false; }
 
-// ---------- chão e teto ----------
-const texPiso = texCanvas(128, 128, (g, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#3a4150' : '#313746'; g.fillRect(i * 32, j * 32, 32, 32); } g.strokeStyle = 'rgba(0,0,0,.5)'; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 2); } }, [20, 20]);
-const chao = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: texPiso })); chao.rotation.x = -PI / 2; cena.add(chao);
-const teto = new THREE.Mesh(new THREE.PlaneGeometry(90, 84), M(0x14171f)); teto.rotation.x = PI / 2; teto.position.set(0, 3, 3.2); cena.add(teto); // deixa uma fresta aberta no norte, pra ver o céu/colossos
-
-// ---------- construção da escola a partir de um mapa ----------
-// Mapa em blocos de 2m. '#'=parede, '.'=corredor, letras = marcos. Primeiro andar da escola + saída pro porão.
-const MAPA = [
-  '####################',
-  '#S.....#.....#.....#',  // S sala de aula (início)
-  '#......#..L..#..B..#',  // L lanterna, B bateria
-  '#..#...#.....#.....#',
-  '#..#.........+.....#',  // + cruzamento
-  '#..#...#####.#####.#',
-  '#......#...#.#...#.#',
-  '#.####.#.K.#.#.P.#.#',  // K chave, P porta do porão
-  '#.#..#.#...#.#####.#',
-  '#.#..#.......+.....#',
-  '#.#..####### #.....#',
-  '#.............#...E#',  // E saída de emergência (trancada)
-  '####################'];
+// ---------- MUNDO: escola + pátio (ar livre) + abrigo moderno ----------
+const MAPA = ['####################          ', '#S...........#,,,,,,          ', '#........L...#,,,,,,          ', '#............#,,,,,,##########', '###.###......#,,,,,,#========#', '#.....#......#,,,,,,#===g====#', '#.....#......E,,,,,,#========#', '#.....#......E,,,,,,A========O', '#............#,,,,,,#========#', '#.....###.##.#,,,,,,#========#', '#............#,,,,,,#========#', '#.K..........#,,,,,,##########', '#............#,,,,,,          ', '##############,,,,,,          ', '              ######          '];
 const N = 2, OFX = -MAPA[0].length * N / 2, OFZ = -MAPA.length * N / 2;
 const cel2mundo = (i, j) => ({ x: OFX + (i + 0.5) * N, z: OFZ + (j + 0.5) * N });
-const MARCOS = {};
-const JANELAS = [];
-const PAREDES = []; // meshes de parede p/ sumir perto da câmera
+const tipoCel = c => c === '#' ? 'parede' : c === ' ' ? 'vazio' : c === ',' ? 'patio' : c === '=' || c === 'g' || c === 'A' || c === 'O' ? 'abrigo' : 'escola';
+const MARCOS = {}, JANELAS = [], PAREDES = [];
+
+// materiais de chão por zona
+const texPiso = texCanvas(128, 128, (g, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#3a4150' : '#313746'; g.fillRect(i * 32, j * 32, 32, 32); } g.strokeStyle = 'rgba(0,0,0,.5)'; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } }, [1, 1]);
+const texPatio = texCanvas(128, 128, (g, w, h) => { g.fillStyle = '#20262b'; g.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { g.fillStyle = Math.random() < 0.3 ? 'rgba(120,220,120,.18)' : 'rgba(180,190,200,.25)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, [1, 1]);
+const texMetal = texCanvas(128, 128, (g, w, h) => { g.fillStyle = '#2b3442'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(120,170,220,.25)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(120,170,220,.3)'; g.beginPath(); g.arc((i % 4) * 32 + 16, ((i / 4) | 0) * 32 + 16, 2, 0, 7); g.fill(); } }, [1, 1]);
+const matEscolaCh = new THREE.MeshLambertMaterial({ map: texPiso }), matPatioCh = new THREE.MeshLambertMaterial({ map: texPatio }), matMetalCh = new THREE.MeshLambertMaterial({ map: texMetal });
+function pisoRect(i0, j0, i1, j1, mat) { const a = cel2mundo(i0, j0), b = cel2mundo(i1, j1), w = Math.abs(b.x - a.x) + N, d = Math.abs(b.z - a.z) + N; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -PI / 2; m.position.set((a.x + b.x) / 2, 0.01, (a.z + b.z) / 2); cena.add(m); return m; }
+pisoRect(1, 1, 12, 12, matEscolaCh);   // escola
+pisoRect(14, 0, 19, 14, matPatioCh);   // pátio (ar livre)
+pisoRect(21, 4, 28, 10, matMetalCh);   // abrigo
+// tetos só da escola e do abrigo (o pátio é a céu aberto)
+function tetoRect(i0, j0, i1, j1, cor) { const a = cel2mundo(i0, j0), b = cel2mundo(i1, j1), w = Math.abs(b.x - a.x) + N, d = Math.abs(b.z - a.z) + N; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), M(cor)); m.rotation.x = PI / 2; m.position.set((a.x + b.x) / 2, 3, (a.z + b.z) / 2); cena.add(m); }
+tetoRect(1, 1, 12, 12, 0x12151c); tetoRect(21, 4, 28, 10, 0x1a2230);
+const chaoGlobal = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), M(0x0a0d0b)); chaoGlobal.rotation.x = -PI / 2; chaoGlobal.position.y = -0.02; cena.add(chaoGlobal);
+
+// paredes
 const texParede = texCanvas(64, 128, (g, w, h) => { g.fillStyle = '#4b566b'; g.fillRect(0, 0, w, h); g.fillStyle = '#434d60'; g.fillRect(0, h * 0.55, w, h * 0.45); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, h * 0.54, w, 3); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 6); } }, [1, 1]);
-const matParede = new THREE.MeshLambertMaterial({ map: texParede });
-const JAN_COLS = new Set([2, 4, 10, 15]); // janelas na parede do norte
-function parede(i, j) { const p = cel2mundo(i, j); col(p.x - N / 2, p.z - N / 2, p.x + N / 2, p.z + N / 2);
-  if (j === 0 && JAN_COLS.has(i) && MAPA[1] && MAPA[1][i] !== '#') { // janela: parapeito baixo + vidro, aberto em cima
-    bx(N, 0.9, N, 0, p.x, 0.45, p.z, cena, { mat: matParede.clone() }); bx(N, 0.12, 0.12, 0x2a3140, p.x, 0.95, p.z + N / 2 - 0.08, cena);
-    const vidro = new THREE.Mesh(new THREE.PlaneGeometry(N - 0.2, 1.5), new THREE.MeshBasicMaterial({ color: 0x0a0f18, transparent: true, opacity: 0.22, fog: false })); vidro.position.set(p.x, 1.8, p.z + N / 2 - 0.05); vidro.rotation.y = PI; cena.add(vidro);
-    bx(0.1, 1.6, 0.08, 0x2a3140, p.x, 1.8, p.z + N / 2 - 0.05, cena); JANELAS.push({ x: p.x, z: p.z }); return; }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(N, 3, N), matParede.clone()); m.position.set(p.x, 1.5, p.z); m.material.transparent = true; cena.add(m); PAREDES.push(m); }
-const ABERTO = []; // células onde dá pra andar
-for (let j = 0; j < MAPA.length; j++) for (let i = 0; i < MAPA[j].length; i++) { const c = MAPA[j][i], p = cel2mundo(i, j);
-  if (c === '#') { parede(i, j); continue; }
-  if (c === ' ') continue; // porta (vão) — sem parede, sem chão especial
-  ABERTO.push({ i, j, x: p.x, z: p.z }); if (/[A-Z+]/.test(c)) MARCOS[c] = { i, j, x: p.x, z: p.z }; }
-const celAberta = (x, z) => { const i = Math.round((x - OFX) / N - 0.5), j = Math.round((z - OFZ) / N - 0.5); const c = MAPA[j] && MAPA[j][i]; return c && c !== '#'; };
+const texMetalPar = texCanvas(64, 128, (g, w, h) => { g.fillStyle = '#2f3a4a'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(120,180,230,.3)'; g.lineWidth = 2; for (let j = 0; j < 5; j++) { g.beginPath(); g.moveTo(0, j * 26); g.lineTo(w, j * 26); g.stroke(); } g.fillStyle = 'rgba(120,180,230,.25)'; for (let i = 0; i < 10; i++) g.fillRect((i % 2) * (w - 6) + 2, i * 13, 3, 3); }, [1, 2]);
+const matParede = new THREE.MeshLambertMaterial({ map: texParede }), matMetalPar = new THREE.MeshLambertMaterial({ map: texMetalPar });
+const cerca = M(0x1b2026);
+function parede(i, j, zonaViz) { const p = cel2mundo(i, j); col(p.x - N / 2, p.z - N / 2, p.x + N / 2, p.z + N / 2);
+  if (zonaViz === 'patio' && (j === 0 || j === MAPA.length - 1 || i < 14 || i > 19)) { // cerca baixa do pátio quando dá pro pátio
+  }
+  const bunker = i >= 20, mat = bunker ? matMetalPar.clone() : matParede.clone();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(N, 3, N), mat); m.position.set(p.x, 1.5, p.z); m.material.transparent = true; cena.add(m); PAREDES.push(m); }
 
-// armários de aço encostados nas paredes dos corredores (dá pra se esconder)
+const ABERTO = [], ZONA = {};
+for (let j = 0; j < MAPA.length; j++) for (let i = 0; i < MAPA[j].length; i++) { const c = MAPA[j][i], p = cel2mundo(i, j), t = tipoCel(c);
+  if (t === 'vazio') continue;
+  if (t === 'parede') { parede(i, j); continue; }
+  ABERTO.push({ i, j, x: p.x, z: p.z, zona: t }); ZONA[i + ',' + j] = t;
+  if (/[A-Zg]/.test(c) && c !== 'E') MARCOS[c] = { i, j, x: p.x, z: p.z }; if (c === 'E' && !MARCOS.E) MARCOS.E = { i, j, x: p.x, z: p.z }; }
+const celAberta = (x, z) => { const i = Math.round((x - OFX) / N - 0.5), j = Math.round((z - OFZ) / N - 0.5); return !!ZONA[i + ',' + j]; };
+const zonaDe = (x, z) => { const i = Math.round((x - OFX) / N - 0.5), j = Math.round((z - OFZ) / N - 0.5); return ZONA[i + ',' + j] || 'vazio'; };
+
+// armários de aço na escola (esconderijo)
 const ARMARIOS = [];
-function armario(x, z, rot) { const g = grupo(x, 0, z); g.rotation.y = rot; bx(0.9, 2.2, 0.5, 0x4a5568, 0, 1.1, 0, g); bx(0.42, 2.0, 0.02, 0x3a4453, -0.22, 1.1, 0.26, g); bx(0.42, 2.0, 0.02, 0x3a4453, 0.22, 1.1, 0.26, g);
-  bx(0.05, 0.1, 0.03, 0x9aa6b6, -0.1, 1.1, 0.27, g); bx(0.05, 0.1, 0.03, 0x9aa6b6, 0.34, 1.1, 0.27, g); col(x - 0.45, z - 0.25, x + 0.45, z + 0.25);
-  const e = { x, z, rot, aberto: false, g, porta: g.children[1] }; ARMARIOS.push(e); return e; }
-[[2, 1], [4, 2], [7, 1], [10, 4], [13, 2], [16, 1], [16, 6], [2, 9], [13, 9]].forEach(([i, j]) => { const p = cel2mundo(i, j); // perto da parede de cima
-  armario(p.x, p.z - N / 2 + 0.3, 0); });
+function armario(x, z, rot) { const g = grupo(x, 0, z); g.rotation.y = rot; bx(0.9, 2.2, 0.5, 0x4a5568, 0, 1.1, 0, g); bx(0.42, 2.0, 0.02, 0x3a4453, -0.22, 1.1, 0.26, g); bx(0.42, 2.0, 0.02, 0x3a4453, 0.22, 1.1, 0.26, g); bx(0.05, 0.1, 0.03, 0x9aa6b6, -0.1, 1.1, 0.27, g); col(x - 0.45, z - 0.25, x + 0.45, z + 0.25); ARMARIOS.push({ x, z, rot, g }); }
+[[2, 1], [11, 1], [1, 5], [11, 5], [2, 12], [11, 12]].forEach(([i, j]) => { const p = cel2mundo(i, j); armario(p.x, p.z + (j < 7 ? -N / 2 + 0.3 : N / 2 - 0.3), 0); });
 
-// carteiras da sala de aula (dá pra se agachar embaixo)
+// carteiras da sala de aula (agachar embaixo)
 const MESAS = [];
 function mesa(x, z) { const g = grupo(x, 0, z); bx(0.7, 0.05, 0.5, 0x6b5436, 0, 0.62, 0, g); bx(0.68, 0.3, 0.06, 0x3a2f1e, 0, 0.75, -0.2, g); for (const [a, b] of [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]]) bx(0.05, 0.6, 0.05, 0x2a2317, a, 0.3, b, g); col(x - 0.35, z - 0.25, x + 0.35, z + 0.25); MESAS.push({ x, z }); }
-(function salaDeAula() { const s = MARCOS.S; for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) mesa(s.x + 0.2 + a * 1.4, s.z + 1.2 + b * 1.3); // lousa
-  const p = cel2mundo(1, 1); bx(2.6, 1.2, 0.08, 0x1c3325, p.x + 1.4, 1.6, OFZ + N + 0.05, cena); })();
+(function salaDeAula() { const s = MARCOS.S; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) mesa(s.x + 1.2 + a * 1.5, s.z + 1.6 + b * 1.4);
+  bx(2.6, 1.2, 0.08, 0x1c3325, s.x + 1.8, 1.6, OFZ + N + 0.08, cena); })();
 
-// janelas: aparecem na parede de cima do corredor longo. Pela janela se vê a neve negra e os colossos.
-function janela(x) { const z = OFZ + 0.02; const vidro = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0x0a0f18, transparent: true, opacity: 0.6 })); vidro.position.set(x, 1.6, z + 0.06); vidro.rotation.y = PI; cena.add(vidro);
-  bx(1.8, 0.1, 0.06, 0x2a3140, x, 2.45, z + 0.08); bx(1.8, 0.1, 0.06, 0x2a3140, x, 0.8, z + 0.08); bx(0.08, 1.7, 0.06, 0x2a3140, x, 1.6, z + 0.08); JANELAS.push({ x, z }); }
+// ---------- coisas modernas dentro do abrigo ----------
+function telaTec(x, z, rot, cor) { const g = grupo(x, 0, z); g.rotation.y = rot; bx(1.1, 0.7, 0.08, 0x11151d, 0, 1.5, 0, g); const t = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6), new THREE.MeshBasicMaterial({ color: cor, fog: false })); t.position.set(0, 1.5, 0.05); g.add(t); g.userData.tela = t; return g; }
+const TELAS = [];
+(function abrigoModerno() { const a = cel2mundo(21, 4), b = cel2mundo(28, 10);
+  // painéis de computador na parede do fundo
+  TELAS.push(telaTec(a.x + 1.2, (a.z + b.z) / 2 - 2, PI / 2, 0x27d0a0)); TELAS.push(telaTec(a.x + 1.2, (a.z + b.z) / 2 + 2, PI / 2, 0x3da0ff));
+  // mesa central com holograma
+  const mesa = grupo((a.x + b.x) / 2, 0, (a.z + b.z) / 2); bx(1.6, 0.1, 1.0, 0x1b2430, 0, 0.9, 0, mesa); for (const [sx, sz] of [[-0.7, -0.4], [0.7, -0.4], [-0.7, 0.4], [0.7, 0.4]]) bx(0.08, 0.9, 0.08, 0x11161e, sx, 0.45, sz, mesa); col((a.x + b.x) / 2 - 0.8, (a.z + b.z) / 2 - 0.5, (a.x + b.x) / 2 + 0.8, (a.z + b.z) / 2 + 0.5);
+  const holo = new THREE.PointLight(0x47e0ff, 0.8, 4, 2); holo.position.set((a.x + b.x) / 2, 1.3, (a.z + b.z) / 2); cena.add(holo); window.__holo = holo;
+  const cubo = bx(0.4, 0.4, 0.4, 0x47e0ff, (a.x + b.x) / 2, 1.3, (a.z + b.z) / 2, cena, { mat: new THREE.MeshBasicMaterial({ color: 0x8af0ff, transparent: true, opacity: 0.5, fog: false }) }); window.__holocubo = cubo;
+  // luzes de teto do abrigo (frias)
+  for (const [ci, cj] of [[23, 5], [26, 9]]) { const p = cel2mundo(ci, cj); const l = new THREE.PointLight(0xbfe0ff, 0.7, 8, 2); l.position.set(p.x, 2.7, p.z); cena.add(l); }
+  // beliche
+  const bz = b.z - 0.6; bx(0.9, 0.3, 1.9, 0x2a3442, a.x + 1.0, 0.5, bz, cena); bx(0.9, 0.12, 1.9, 0x3a4a5a, a.x + 1.0, 1.4, bz, cena); col(a.x + 0.5, bz - 0.95, a.x + 1.5, bz + 0.95); })();
+
+// porta do abrigo (A) e porta de saída pra fora (O): folhas que abrem
+function portaFolha(mc, cor, vertical) { if (!mc) return null; const g = grupo(mc.x, 0, mc.z); const f = bx(vertical ? 0.12 : N - 0.1, 2.5, vertical ? N - 0.1 : 0.12, cor, 0, 1.25, 0, g); bx(0.1, 0.1, 0.1, 0x27d0a0, vertical ? 0.1 : 0.4, 1.25, vertical ? 0.4 : 0.1, g); g.userData.folha = f; g.userData.col = () => col(mc.x - N / 2, mc.z - N / 2, mc.x + N / 2, mc.z + N / 2); return g; }
+const gPortaA = portaFolha(MARCOS.A, 0x33506e, true), gPortaO = portaFolha(MARCOS.O, 0x5a2630, true);
+let colA = true, colO = true; if (gPortaA) gPortaA.userData.col(); if (gPortaO) gPortaO.userData.col();
+function abrirPortaA() { if (!gPortaA) return; gPortaA.userData.folha.position.y = 3.6; gPortaA.userData.folha.visible = false; if (colA) { for (let k = COL.length - 1; k >= 0; k--) { const c = COL[k]; if (Math.abs((c.x1 + c.x2) / 2 - MARCOS.A.x) < 0.6 && Math.abs((c.z1 + c.z2) / 2 - MARCOS.A.z) < 0.6) COL.splice(k, 1); } colA = false; } }
+function abrirPortaO(aberto) { if (!gPortaO) return; gPortaO.userData.folha.position.y = aberto ? 3.6 : 1.25; gPortaO.userData.folha.visible = !aberto; }
 
 // =====================================================================
-// LÁ FORA: céu de neve negra, prédios, COLOSSOS de metal, meteoro
+// LÁ FORA: céu de neve radioativa, prédios e COLOSSOS assustadores
 // =====================================================================
-const foraG = grupo(0, 0, OFZ - 1);
-const texNeve = texCanvas(64, 64, (g, w, h) => { g.fillStyle = '#070910'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(120,130,150,.5)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); } });
-const ceu = new THREE.Mesh(new THREE.PlaneGeometry(120, 50), new THREE.MeshBasicMaterial({ map: texNeve, fog: false })); ceu.position.set(0, 14, OFZ - 24); foraG.add(ceu);
-// prédios como blocos escuros
-for (let k = 0; k < 16; k++) { const w = rnd(3, 7), h = rnd(6, 20); const b = bx(w, h, 3, 0x0b0e15, rnd(-45, 45), h / 2, OFZ - rnd(8, 22), foraG, { mat: new THREE.MeshBasicMaterial({ color: 0x0a0d14, fog: true }) }); }
-// COLOSSOS: silhuetas altíssimas, quase invisíveis, que andam devagar no fundo
+const texNeve = texCanvas(64, 64, (g, w, h) => { g.fillStyle = '#060a08'; g.fillRect(0, 0, w, h); for (let i = 0; i < 50; i++) { g.fillStyle = Math.random() < 0.4 ? 'rgba(90,200,120,.4)' : 'rgba(120,130,150,.4)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); } });
+const ceu = new THREE.Mesh(new THREE.SphereGeometry(70, 16, 12), new THREE.MeshBasicMaterial({ map: texNeve, side: THREE.BackSide, fog: false })); ceu.position.y = 6; cena.add(ceu);
+for (let k = 0; k < 20; k++) { const w = rnd(3, 8), h = rnd(8, 26), ang = rnd(0, 7), r = rnd(34, 58); bx(w, h, 4, 0, Math.cos(ang) * r, h / 2, Math.sin(ang) * r, cena, { mat: new THREE.MeshBasicMaterial({ color: 0x080c0a, fog: true }) }); }
+
+// NEVE caindo (radioativa, esverdeada) sobre o pátio e lá fora
+const NEVE_N = 500; const nevePos = new Float32Array(NEVE_N * 3); const neveVel = [];
+for (let i = 0; i < NEVE_N; i++) { nevePos[i * 3] = rnd(-30, 30); nevePos[i * 3 + 1] = rnd(0, 18); nevePos[i * 3 + 2] = rnd(-30, 30); neveVel.push(rnd(1.5, 3.5)); }
+const neveGeo = new THREE.BufferGeometry(); neveGeo.setAttribute('position', new THREE.BufferAttribute(nevePos, 3));
+const neve = new THREE.Points(neveGeo, new THREE.PointsMaterial({ color: 0x8fe8a8, size: 0.12, transparent: true, opacity: 0.8, fog: true })); neve.frustumCulled = false; cena.add(neve);
+function atualizaNeve(dt, cx, cz) { const p = neveGeo.attributes.position; for (let i = 0; i < NEVE_N; i++) { let y = p.getY(i) - neveVel[i] * dt; if (y < 0) { y = rnd(12, 18); p.setX(i, cx + rnd(-26, 26)); p.setZ(i, cz + rnd(-26, 26)); } p.setY(i, y); } p.needsUpdate = true; }
+
+// COLOSSOS assustadores: altos, tortos, com rachaduras e olhos verdes brilhando
 const COLOSSOS = [];
-function colosso(x, z, alt) { const g = grupo(x, 0, z, foraG); const cor = new THREE.MeshBasicMaterial({ color: 0x090c12, fog: true });
-  bx(2.4, alt, 2.0, 0, 0, alt / 2, 0, g, { mat: cor }); // tronco
-  bx(3.2, 1.6, 2.4, 0, 0, alt - 0.6, 0, g, { mat: cor }); // ombros
-  const cab = bx(1.4, 1.3, 1.4, 0, 0, alt + 0.9, 0, g, { mat: cor }); // cabeça
-  bx(0.18, 0.18, 0.1, 0xff2b2b, -0.3, alt + 1.0, 0.75, g, { mat: new THREE.MeshBasicMaterial({ color: 0x551010, fog: false }) }); // olho
-  const olho = bx(0.18, 0.18, 0.1, 0xff2b2b, 0.3, alt + 1.0, 0.75, g, { mat: new THREE.MeshBasicMaterial({ color: 0x551010, fog: false }) });
-  for (const s of [-1, 1]) bx(0.7, alt * 0.9, 0.7, 0, s * 1.8, alt * 0.55, 0, g, { mat: cor }); // braços
-  for (const s of [-1, 1]) { const perna = bx(0.9, alt * 0.5, 0.9, 0, s * 0.6, alt * 0.25, 0, g, { mat: cor }); perna.userData.base = perna.position.y; }
-  COLOSSOS.push({ g, x, z, vx: rnd(-0.3, 0.3), fase: rnd(0, 6), alt, olhos: [g.children[3], olho], pernas: [g.children[6], g.children[7]] }); return g; }
-colosso(-14, -20, rnd(13, 17)); colosso(10, -26, rnd(16, 22)); colosso(28, -18, rnd(12, 16));
-function aplicarLuz() { const f = LUZF(); ambiente.intensity = 0.4 * f; luar.intensity = 0.2 * f; vista.intensity = 0.42 * f; cena.fog.density = 0.055 / f;
+function colosso(x, z, alt, opts = {}) { const g = grupo(x, 0, z); const corpo = new THREE.MeshBasicMaterial({ color: opts.visivel ? 0x16202a : 0x05080a, fog: true }), rach = new THREE.MeshBasicMaterial({ color: 0x6dff7a, fog: false });
+  bx(2.2, alt * 0.6, 1.8, 0, 0, alt * 0.35, 0, g, { mat: corpo });                    // tronco
+  const peito = bx(2.8, alt * 0.28, 2.2, 0, 0, alt * 0.72, 0, g, { mat: corpo }); peito.rotation.x = 0.12;  // peito inclinado
+  // rachaduras verdes no peito
+  for (let k = 0; k < 4; k++) bx(0.12, alt * 0.18, 0.06, 0, rnd(-0.8, 0.8), alt * 0.72 + rnd(-0.5, 0.5), 1.12, g, { mat: rach });
+  // cabeça comprida e torta, sem rosto, com vários olhos
+  const cab = grupo(0, alt * 0.92, 0.2, g); cab.rotation.z = 0.18; bx(1.0, alt * 0.22, 1.0, 0, 0, 0, 0, cab, { mat: corpo });
+  const olhos = []; for (let k = 0; k < 5; k++) { const o = bx(0.22, 0.22, 0.1, 0, rnd(-0.35, 0.35), rnd(-0.45, 0.45), 0.55, cab, { mat: new THREE.MeshBasicMaterial({ color: 0x6dff7a, fog: false }) }); olhos.push(o); }
+  // braços longos e finos, com garras
+  const bracos = []; for (const s of [-1, 1]) { const b = grupo(s * 1.6, alt * 0.74, 0, g); b.rotation.z = s * 0.3; bx(0.4, alt * 0.6, 0.4, 0, 0, -alt * 0.3, 0, b, { mat: corpo }); for (let k = 0; k < 3; k++) bx(0.1, 0.5, 0.1, 0, (k - 1) * 0.15, -alt * 0.6, 0.1, b, { mat: corpo }); bracos.push(b); }
+  // pernas
+  const pernas = []; for (const s of [-1, 1]) { const perna = bx(0.7, alt * 0.45, 0.7, 0, s * 0.6, alt * 0.22, 0, g, { mat: corpo }); perna.userData.base = perna.position.y; pernas.push(perna); }
+  COLOSSOS.push({ g, x, z, alt, vx: rnd(-0.25, 0.25), fase: rnd(0, 6), olhos, pernas, bracos, cab, aproxima: opts.aproxima || false }); return g; }
+// um no pátio (ameaça perto) e outros lá fora, além da porta do abrigo
+colosso(0, OFZ - 4, 15, { aproxima: true });            // bem ao norte do pátio, olhando pra dentro
+colosso(40, -2, 20); colosso(44, 10, 17); colosso(38, -16, 22); colosso(-34, 6, 16);
+const colPorta = colosso(35, 0, 19, { aproxima: true, visivel: true });  // bem na frente da porta de saída do abrigo
+const luzColosso = new THREE.PointLight(0x3bff6a, 0.0, 16, 2); luzColosso.position.set(44, 9, 0); cena.add(luzColosso); // brilho verde atrás do colosso
+
+function aplicarLuz() { const f = LUZF(); ambiente.intensity = 0.4 * f; luar.intensity = 0.2 * f; vista.intensity = 0.42 * f; cena.fog.density = 0.05 / f;
   try { const vg = { 1: 1, 2: 0.5, 3: 0.18 }[LUZ.nivel], sc = { 1: 1, 2: 0.5, 3: 0.22 }[LUZ.nivel]; document.getElementById('vinheta').style.opacity = vg; document.getElementById('scan').style.opacity = sc; } catch (e) {} }
 aplicarLuz();
-// meteoro: risco de luz que cai de vez em quando
 let meteoroT = rnd(8, 16);
-const meteoro = bx(0.4, 0.4, 0.4, 0xffd9a0, 0, 40, OFZ - 30, foraG, { mat: new THREE.MeshBasicMaterial({ color: 0xffe3b0, fog: false }) }); meteoro.visible = false;
+const meteoro = bx(0.4, 0.4, 0.4, 0, 0, 40, -30, cena, { mat: new THREE.MeshBasicMaterial({ color: 0xaff0c0, fog: false }) }); meteoro.visible = false;
 
-function atualizaFora(dt, t) {
-  for (const c of COLOSSOS) { c.fase += dt * 0.5; c.g.position.x += c.vx * dt; if (c.g.position.x > 48 || c.g.position.x < -48) c.vx *= -1;
-    c.g.rotation.y = Math.sin(c.fase * 0.2) * 0.15; const b = Math.abs(Math.sin(c.fase)) * 0.25; c.pernas[0].position.y = c.pernas[0].userData.base + Math.max(0, Math.sin(c.fase)) * 0.4; c.pernas[1].position.y = c.pernas[1].userData.base + Math.max(0, Math.sin(c.fase + PI)) * 0.4;
-    const br = 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + c.fase)); c.olhos.forEach(o => o.material.color.setRGB(br, br * 0.1, br * 0.1)); }
+function atualizaFora(dt, t, cx, cz) {
+  for (const c of COLOSSOS) { c.fase += dt * 0.4;
+    c.pernas[0].position.y = c.pernas[0].userData.base + Math.max(0, Math.sin(c.fase)) * 0.4; c.pernas[1].position.y = c.pernas[1].userData.base + Math.max(0, Math.sin(c.fase + PI)) * 0.4;
+    c.bracos.forEach((b, k) => b.rotation.x = Math.sin(c.fase + k * PI) * 0.25); c.cab.rotation.y = Math.sin(c.fase * 0.3) * 0.3;
+    const br = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + c.fase)); c.olhos.forEach(o => o.material.color.setRGB(br * 0.4, br, br * 0.45));
+    if (c.aproxima) { c.g.rotation.y = Math.atan2(cx - c.g.position.x, cz - c.g.position.z); } else { c.g.position.x += c.vx * dt; if (Math.abs(c.g.position.x) > 50) c.vx *= -1; c.g.rotation.y = Math.sin(c.fase * 0.2) * 0.2; } }
+  if (window.__holocubo) { window.__holocubo.rotation.y = t; window.__holocubo.rotation.x = t * 0.5; }
 }
 // janelas no corredor de cima (dá pra ver a neve negra e os vultos lá fora)
 
@@ -326,15 +357,13 @@ function sussurrar(txt) { const s = $('sussurro'); s.textContent = txt; s.style.
 const ITENS = [];
 function item(marco, tipo, emoji, cor) { const m = MARCOS[marco]; if (!m) return; const g = grupo(m.x, 0, m.z); const luz = new THREE.PointLight(cor, 0.6, 3, 2); luz.position.y = 0.6; g.add(luz);
   const o = bx(0.25, 0.25, 0.25, cor, 0, 0.5, 0, g); o.rotation.y = 0.5; ITENS.push({ tipo, emoji, g, o, luz, x: m.x, z: m.z, pego: false }); }
-item('L', 'lanterna', '🔦', 0xffe08a); item('B', 'bateria', '🔋', 0x4de0a0); item('K', 'chave', '🗝️', 0xf1c40f);
+item('L', 'lanterna', '🔦', 0xffe08a); item('K', 'chave', '💳', 0x27d0a0); // K = cartão-chave do abrigo
 function atualizaItens(t) { for (const it of ITENS) { if (it.pego) continue; it.o.rotation.y = t; it.o.position.y = 0.5 + Math.sin(t * 2) * 0.08; it.luz.intensity = 0.4 + Math.sin(t * 3) * 0.2; } }
 
-// porta do porão (P) e o quartinho do bunker atrás dela
-const portaP = MARCOS.P; let portaBunker = null, dentroBunker = false;
-(function montaBunker() { if (!portaP) return; const g = grupo(portaP.x, 0, portaP.z); portaBunker = bx(1.2, 2.4, 0.12, 0x5a4634, 0, 1.2, N / 2 - 0.1, g); bx(0.12, 0.12, 0.05, 0xf1c40f, 0.4, 1.2, N / 2 - 0.02, g);
-  const placa = bx(0.8, 0.3, 0.02, 0x2a3140, 0, 2.0, N / 2 - 0.05, g); })();
-// porta de emergência (E) trancada
-const portaE = MARCOS.E;
+// portas: entrada do abrigo (A, precisa do cartão) e porta de saída pra fora (O)
+let dentroBunker = false, foraDoAbrigo = false;
+const portaA = MARCOS.A, portaO = MARCOS.O;
+const ABERTO_V = ABERTO.filter(c => c.zona !== 'abrigo'); // o vulto não entra no abrigo
 
 // =====================================================================
 // O VULTO (colosso que entrou) — anda pelos corredores atrás de você
@@ -345,7 +374,7 @@ const vulto = (() => { const g = grupo(0, 0, 0); const cor = new THREE.MeshBasic
   for (const s of [-1, 1]) { const perna = bx(0.3, 1.2, 0.3, 0, s * 0.25, 0.6, 0, g, { mat: cor }); perna.userData.base = 0.6; perna.userData.s = s; }
   const ol = []; for (const s of [-1, 1]) ol.push(bx(0.1, 0.12, 0.05, 0, s * 0.16, 2.78, 0.28, g, { mat: new THREE.MeshBasicMaterial({ color: 0xff2b2b, fog: false }) }));
   g.visible = false; return { g, cor, olhos: ol, pernas: [g.children[5], g.children[6]], bracos: [g.children[3], g.children[4]], pos: new THREE.Vector3(), alvo: null, caminho: [], estado: 'dorme', passoT: 0, fase: 0, vel: 0, rot: 0, lembraT: 0 }; })();
-function acordarVulto() { if (vulto.estado !== 'dorme') return; const longe = ABERTO.filter(c => Math.hypot(c.x - jog.pos.x, c.z - jog.pos.z) > 10); const c = longe[(Math.random() * longe.length) | 0] || ABERTO[0]; vulto.pos.set(c.x, 0, c.z); vulto.g.position.copy(vulto.pos); vulto.g.visible = true; vulto.estado = 'ronda'; msg('👣 Você ouve passos pesados… não está sozinho.', 5000); }
+function acordarVulto() { if (vulto.estado !== 'dorme') return; const longe = ABERTO_V.filter(c => Math.hypot(c.x - jog.pos.x, c.z - jog.pos.z) > 8); const c = longe[(Math.random() * longe.length) | 0] || ABERTO_V[0]; vulto.pos.set(c.x, 0, c.z); vulto.g.position.copy(vulto.pos); vulto.g.visible = true; vulto.estado = 'ronda'; msg('👣 Você ouve passos pesados… não está sozinho.', 5000); }
 
 // caminho por BFS na grade de células abertas
 const chaveCel = (i, j) => i + ',' + j;
@@ -361,12 +390,12 @@ function vultoVe() { if (vulto.estado === 'dorme' || G.escondido) return false; 
   // de frente pra ele? (ângulo)
   const ang = Math.atan2(jog.pos.x - vulto.pos.x, jog.pos.z - vulto.pos.z), df = Math.abs(((ang - vulto.rot + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI);
   return df < 1.4 || d < 3.5; }
-function atualizaVulto(dt, t) { if (vulto.estado === 'dorme') return; const p = vulto.pos; vulto.fase += dt * vulto.vel * 2.2;
+function atualizaVulto(dt, t) { if (vulto.estado === 'dorme') return; if (dentroBunker && !foraDoAbrigo) { vulto.estado = 'dorme'; vulto.g.visible = false; return; } const p = vulto.pos; vulto.fase += dt * vulto.vel * 2.2;
   const ve = vultoVe(), ouvido = correndoAlto; const caca = ve || ouvido || vulto.estado === 'caca' && Math.hypot(jog.pos.x - p.x, jog.pos.z - p.z) < 14;
   let destino;
   if (caca) { vulto.estado = 'caca'; destino = { x: jog.pos.x, z: jog.pos.z }; vulto.lembraT = 4; }
   else if (vulto.lembraT > 0) { vulto.lembraT -= dt; destino = vulto.ultimo || { x: jog.pos.x, z: jog.pos.z }; }
-  else { vulto.estado = 'ronda'; if (!vulto.vagaAlvo || Math.hypot(p.x - vulto.vagaAlvo.x, p.z - vulto.vagaAlvo.z) < 1) vulto.vagaAlvo = ABERTO[(Math.random() * ABERTO.length) | 0]; destino = vulto.vagaAlvo; }
+  else { vulto.estado = 'ronda'; if (!vulto.vagaAlvo || Math.hypot(p.x - vulto.vagaAlvo.x, p.z - vulto.vagaAlvo.z) < 1) vulto.vagaAlvo = ABERTO_V[(Math.random() * ABERTO_V.length) | 0]; destino = vulto.vagaAlvo; }
   if (ve) vulto.ultimo = { x: jog.pos.x, z: jog.pos.z };
   // recalcula rota de vez em quando
   vulto.recalc = (vulto.recalc || 0) - dt; if (vulto.recalc <= 0 || !vulto.caminho.length) { vulto.caminho = rota(p.x, p.z, destino.x, destino.z) || []; vulto.recalc = 0.5; }
@@ -417,13 +446,14 @@ function acharAlvo() { if (estado !== 'jogo' || G.pego > 0) return null; const p
   if (G.escondido) return { nome: G.escondijo.tipo === 'armario' ? 'Sair do armário' : 'Levantar', faz: sairEsconderijo, seg: 0 };
   for (const it of ITENS) if (!it.pego) { const d = perto(it.x, it.z, 1.6); if (d >= 0 && d < mv) { mv = d; melhor = { nome: 'Pegar ' + it.emoji, seg: 0, faz: () => pegarItem(it) }; } }
   const e = esconderijoPerto(); if (e) { const d = perto(e.obj.x, e.obj.z, 1.2); if (d >= 0 && d < mv + 0.5) { mv = d; melhor = { nome: e.tipo === 'armario' ? '🚪 Esconder no armário' : '🧎 Agachar embaixo', seg: 0, faz: () => entrarEsconderijo(e) }; } }
-  if (portaP) { const d = perto(portaP.x, portaP.z + N / 2, 1.8); if (d >= 0 && d < mv) { mv = d; melhor = G.temChave ? { nome: '🚪 Entrar no bunker', seg: 0.8, faz: entrarNoBunker } : { nome: '🔒 Porta do bunker (precisa da chave)', seg: 0, faz: () => { SFX.erro(); msg('🔒 Trancada. Ache a chave do porão.'); } }; } }
-  if (portaE) { const d = perto(portaE.x + N / 2, portaE.z, 1.8); if (d >= 0 && d < mv) { mv = d; melhor = { nome: '🚪 Saída de emergência', seg: 0, faz: () => { SFX.erro(); msg('🔒 A neve negra bloqueou a saída. O único lugar seguro é o bunker.'); } }; } }
+  if (portaA && !dentroBunker) { const d = perto(portaA.x, portaA.z, 1.9); if (d >= 0 && d < mv) { mv = d; melhor = G.temChave ? { nome: '🚪 Entrar no abrigo', seg: 0.8, faz: entrarNoBunker } : { nome: '🔒 Abrigo trancado (precisa do cartão 💳)', seg: 0, faz: () => { SFX.erro(); msg('🔒 Trancado. Ache o cartão-chave na escola.'); } }; } }
+  if (portaO && dentroBunker) { const d = perto(portaO.x, portaO.z, 2.0); if (d >= 0 && d < mv) { mv = d;
+    if (final && final.etapa >= 2) melhor = { nome: '🚪 ABRIR a porta de fora', seg: 1.2, faz: tentarAbrirFinal };
+    else melhor = foraDoAbrigo ? { nome: '🚪 Voltar pra dentro do abrigo', seg: 0.6, faz: voltarPraDentro } : { nome: '🚪 Ir lá fora (espiar)', seg: 0.8, faz: irLaFora }; } }
   return melhor; }
 function pegarItem(it) { it.pego = true; it.g.visible = false; SFX.pega();
   if (it.tipo === 'lanterna') { G.temLanterna = true; G.bateria = Math.max(G.bateria, 0.7); toggleLanterna(); msg('🔦 Lanterna! Aperte para ligar e desligar.'); passo2(); }
-  if (it.tipo === 'bateria') { G.bateria = 1; msg('🔋 Bateria cheia!'); }
-  if (it.tipo === 'chave') { G.temChave = true; msg('🗝️ A chave do bunker! Agora ache a porta do porão.'); objetivo('Chegue na porta do bunker e entre'); legenda(G.nome, 'A chave do bunker… preciso chegar lá antes dele.'); } }
+  if (it.tipo === 'chave') { G.temChave = true; msg('💳 O cartão-chave do abrigo!'); objetivo('Saia da escola e corra até o abrigo'); legenda(G.nome, 'Um cartão… o abrigo do lado da escola! Preciso chegar lá.'); } }
 
 // =====================================================================
 // FASES / HISTÓRIA
@@ -433,21 +463,27 @@ function comecarHistoria() {
   // abertura: apagão + celular vibrando
   legenda('', 'A aula tinha acabado. Você voltou pra pegar a mochila…'); objetivo('Olhe o celular');
   setTimeout(() => { if (estado !== 'jogo') return; emerg.intensity = 0; $('fone').classList.add('on'); $('fone-txt').textContent = 'NEVE RADIOATIVA\nPROCURE ABRIGO'; SFX.vibra(); SFX.alarme(); legenda('CELULAR', '⚠ NEVE RADIOATIVA — PROCURE ABRIGO ⚠', 5); }, 2600);
-  setTimeout(() => { if (estado !== 'jogo') return; SFX.alarme(); legenda('', 'Os alarmes da cidade começam a tocar. Lá fora, a neve ficou preta.'); objetivo('Saia da sala de aula'); G.fase = 1; $('fone').classList.remove('on'); piscaLuz(); }, 7000);
+  setTimeout(() => { if (estado !== 'jogo') return; SFX.alarme(); legenda('', 'Os alarmes tocam. Lá fora a neve virou um breu verde. Dizem que há um abrigo do lado da escola…'); objetivo('Pegue a lanterna e o cartão, e saia da escola'); G.fase = 1; $('fone').classList.remove('on'); piscaLuz(); }, 7000);
 }
-function passo2() { if (G.fase < 2) { G.fase = 2; objetivo('Ache a chave do porão (🗝️) e fuja dele'); legenda(G.nome, 'Uma lanterna… mas a pilha está fraca. Preciso achar a chave.'); setTimeout(acordarVulto, 4000); } }
+function passo2() { if (G.fase < 2) { G.fase = 2; objetivo('Ache o cartão-chave (💳) e saia da escola'); legenda(G.nome, 'Uma lanterna… e tem algo andando nos corredores. Preciso do cartão.'); setTimeout(acordarVulto, 4000); } }
 let piscT = 0, piscN = 0;
 function piscaLuz() { piscN = 6; }
-function entrarNoBunker() { if (!G.temChave || dentroBunker) return; SFX.trancar(); SFX.porta(); G.salvo = { x: portaP.x, z: portaP.z };
-  fade('Você entrou no bunker e trancou a porta.', () => { dentroBunker = true; jog.pos.set(portaP.x, 0, portaP.z); jog.yaw = PI; vulto.estado = 'dorme'; vulto.g.visible = false; iniciarFinal(); }, 1.6); }
+function entrarNoBunker() { if (!G.temChave || dentroBunker) return; SFX.trancar(); SFX.porta(); abrirPortaA();
+  dentroBunker = true; G.salvo = { x: portaA.x + 1.5, z: portaA.z }; jog.pos.set(portaA.x + 1.5, 0, portaA.z); vulto.estado = 'dorme'; vulto.g.visible = false;
+  msg('🛡️ Você está dentro do abrigo. Aqui é seguro.', 5000); legenda(G.nome, 'Um abrigo moderno… computadores, luzes. Como isso estava aqui?');
+  objetivo('Explore o abrigo. Há uma porta que leva pra fora.'); setTimeout(() => { if (dentroBunker) iniciarFinal(); }, 9000); }
+// ir lá fora pela porta O (espiar os colossos) e voltar
+function irLaFora() { if (!portaO) return; SFX.porta(); abrirPortaO(true); foraDoAbrigo = true; jog.pos.set(portaO.x + 2.0, 0, portaO.z); jog.yaw = -PI / 2;
+  msg('❄️ Você saiu. A neve radioativa cai… e os COLOSSOS estão ali.', 6000); legenda(G.nome, 'São enormes… e não param de olhar pra cá.'); G.medo = Math.min(100, G.medo + 25); }
+function voltarPraDentro() { if (!portaO) return; SFX.porta(); abrirPortaO(false); foraDoAbrigo = false; jog.pos.set(portaO.x - 1.2, 0, portaO.z); jog.yaw = PI / 2; msg('🚪 Você voltou pro abrigo.', 3000); }
 
 // =====================================================================
 // FINAL — o bunker, o rádio, as três batidas, a voz
 // =====================================================================
 let final = null;
-function iniciarFinal() { estado = 'jogo'; G.fase = 3; G.lanterna = false; lanterna.visible = false; emerg.intensity = 0.3; objetivo('Espere no escuro. NÃO abra a porta.');
+function iniciarFinal() { if (final) return; G.fase = 3; if (foraDoAbrigo) voltarPraDentro(); emerg.intensity = 0.4; objetivo('Fique no abrigo. NÃO abra a porta de fora.');
   final = { t: 0, etapa: 0, batidas: 0 }; legenda('RÁDIO', '…chhh… tem alguém aí?… não… não abra a porta… chhh', 5); }
-function atualizaFinal(dt) { if (!final) return; final.t += dt; const et = final.etapa;
+function atualizaFinal(dt) { if (!final || foraDoAbrigo) return; final.t += dt; const et = final.etapa;
   if (et === 0 && final.t > 6) { final.etapa = 1; final.t = 0; legenda('RÁDIO', 'Seja lá o que bater… NÃO ABRA. Ele imita vozes.', 5); }
   if (et === 1 && final.t > 5) { final.etapa = 2; final.t = 0; }
   if (et === 2) { // três batidas lentas
@@ -456,8 +492,8 @@ function atualizaFinal(dt) { if (!final) return; final.t += dt; const et = final
   if (et === 4) { // o jogador precisa aguentar sem abrir
     if (final.t > 14) { final.etapa = 5; vencer(); } }
 }
-function tentarAbrirFinal() { if (!final || final.etapa < 2) { msg('Melhor não sair daqui…'); return; } // abrir a porta no final = susto e volta
-  SFX.susto(); sussurrar('NÃO ERA VOCÊ'); fade('Você abriu a porta…', () => { final.etapa = 2; final.batidas = 0; final.t = 0; legenda('RÁDIO', 'Eu avisei. NÃO abra a porta. Espere o sol nascer.', 5); }, 2); }
+function tentarAbrirFinal() { if (!final || final.etapa < 2) { irLaFora(); return; }
+  abrirPortaO(true); SFX.susto(); sussurrar('NÃO ERA VOCÊ'); fade('Você abriu a porta…', () => { abrirPortaO(false); final.etapa = 2; final.batidas = 0; final.t = 0; jog.pos.set(portaO.x - 1.2, 0, portaO.z); legenda('RÁDIO', 'Eu avisei. NÃO abra a porta. Espere o sol nascer.', 5); }, 2); }
 function vencer() { estado = 'fim'; final = null; SFX.vitoria(); G.venceu = true;
   fade('O rádio chiou uma última vez: "O sol nasceu. A neve parou."\n\nAs batidas pararam. Você sobreviveu à primeira noite.', () => {}, 6, 'FIM — PARTE 2 · NEVE NEGRA 🖤');
   setTimeout(() => { estado = 'menu'; $('menu').hidden = false; $('fade').classList.add('claro'); mostrarHUD(false); limpar(); salvar(); }, 10000); }
@@ -472,7 +508,7 @@ function atualizaMedo(dt) { const escuro = !G.lanterna && !dentroBunker, perto =
   if (G.medo > 90 && Math.random() < dt * 0.5) sussurrar(['…', G.nome + '…', 'aqui…'][Math.random() * 3 | 0]);
 }
 
-function limpar() { ITENS.forEach(it => { it.pego = false; it.g.visible = true; }); G.temLanterna = G.temChave = G.lanterna = false; lanterna.visible = false; G.bateria = 0.55; dentroBunker = false; final = null; vulto.estado = 'dorme'; vulto.g.visible = false; G.medo = 0; }
+function limpar() { ITENS.forEach(it => { it.pego = false; it.g.visible = true; }); G.temLanterna = G.temChave = G.lanterna = false; lanterna.visible = false; G.bateria = 0.55; dentroBunker = false; foraDoAbrigo = false; final = null; vulto.estado = 'dorme'; vulto.g.visible = false; G.medo = 0; }
 function salvar() { try { localStorage.setItem('neve-save', JSON.stringify({ venceu: !!G.venceu, nome: G.nome })); } catch (e) {} }
 let correndoAlto = false;
 /* RYAN STATION · Configurar controle (cada jogo tem a SUA configuração, com os nomes das ações daquele jogo)
@@ -690,7 +726,7 @@ function atualizaHUD() { $('hb-pilha').style.width = (G.bateria * 100) + '%'; $(
   const it = []; if (G.temLanterna) it.push('🔦 Lanterna'); if (G.temChave) it.push('🗝️ Chave'); if (IN.agachar) it.push('🧎 Agachado'); $('h-item').innerHTML = it.map(x => '<div>' + x + '</div>').join('');
   const dc = $('h-dica'); if (alvoAtual && estado === 'jogo' && !fadeOcupado) { dc.hidden = false; const seg = segurando ? segurando.t / segurando.dur : (alvoAtual.seg > 0 ? 0 : -1); dc.innerHTML = `<kbd>${usandoPad ? '✕' : ehToque ? '✋' : 'E'}</kbd><span>${alvoAtual.nome}</span>` + (seg >= 0 ? `<span class="prog"><s style="width:${Math.min(100, seg * 100)}%"></s></span>` : ''); } else dc.hidden = true;
   // bússola aponta pro próximo objetivo
-  let alvoB = null; if (G.fase === 1 && !G.temLanterna) alvoB = MARCOS.L; else if (!G.temChave && G.fase >= 2) alvoB = MARCOS.K; else if (G.temChave && !dentroBunker) alvoB = MARCOS.P;
+  let alvoB = null; if (G.fase === 1 && !G.temLanterna) alvoB = MARCOS.L; else if (!G.temChave && G.fase >= 2) alvoB = MARCOS.K; else if (G.temChave && !dentroBunker) alvoB = MARCOS.A;
   if (alvoB && !dentroBunker) { $('bussola').hidden = false; const ang = Math.atan2(alvoB.x - jog.pos.x, alvoB.z - jog.pos.z) - jog.yaw; $('bussola').innerHTML = `<span style="display:inline-block;transform:rotate(${-ang}rad);font-size:26px">⬆️</span>`; } else $('bussola').hidden = true;
 }
 
@@ -719,7 +755,7 @@ function passoJogo(dt) { tempo += dt;
   if (segurando) { if (!IN.usar) segurando = null; else { segurando.t += dt; if (segurando.t >= segurando.dur) { const f = segurando.faz; segurando = null; f(); } } }
   jog.usarAnt = IN.usar;
   // mundo
-  atualizaFora(dt, tempo); atualizaItens(tempo); atualizaVulto(dt, tempo); atualizaMedo(dt);
+  atualizaFora(dt, tempo, jog.pos.x, jog.pos.z); atualizaNeve(dt, jog.pos.x, jog.pos.z); atualizaItens(tempo); atualizaVulto(dt, tempo); atualizaMedo(dt);
   if (G.pego > 0) G.pego -= dt;
   if (final) atualizaFinal(dt);
   if (dentroBunker && final && IN.usar && !jog.usarAnt2 && alvoAbrirFinal()) tentarAbrirFinal(); jog.usarAnt2 = IN.usar;
@@ -734,14 +770,14 @@ function passoJogo(dt) { tempo += dt;
   // legenda some
   if (legT > 0) { legT -= dt; if (legT <= 0) $('legenda').hidden = true; }
 }
-function alvoAbrirFinal() { return Math.hypot(jog.pos.x - portaP.x, jog.pos.z - (portaP.z + N / 2)) < 2; }
+function alvoAbrirFinal() { return portaO && Math.hypot(jog.pos.x - portaO.x, jog.pos.z - portaO.z) < 2.2; }
 function caiMeteoro() { meteoro.visible = true; meteoro.position.set(rnd(-10, 10), 38, OFZ - 20); }
 
 function loop() { requestAnimationFrame(loop); const dt = Math.min(0.05, relogio.getDelta()) * (window.__vel || 1); lerPad(dt);
   if (estado === 'jogo' && !fadeOcupado) passoJogo(dt);
-  else if (estado === 'jogo') { camera.position.set(jog.pos.x, jog.altura2 || 1.6, jog.pos.z); camera.rotation.set(0, 0, 0); camera.rotateY(jog.yaw); camera.rotateX(jog.pitch); atualizaFora(dt, tempo += dt); }
-  if (estado === 'menu') { tempo += dt; jog.yaw += dt * 0.06; const s = MARCOS.S; camera.position.set(s.x, 1.6, s.z + 1.5); camera.rotation.set(0, 0, 0); camera.rotateY(jog.yaw); atualizaFora(dt, tempo); emerg.position.set(s.x, 2.6, s.z); emerg.intensity = 0.15 + Math.sin(tempo * 2) * 0.1; }
-  vista.position.copy(camera.position);
+  else if (estado === 'jogo') { camera.position.set(jog.pos.x, jog.altura2 || 1.6, jog.pos.z); camera.rotation.set(0, 0, 0); camera.rotateY(jog.yaw); camera.rotateX(jog.pitch); atualizaFora(dt, tempo += dt, jog.pos.x, jog.pos.z); }
+  if (estado === 'menu') { tempo += dt; jog.yaw += dt * 0.06; const s = MARCOS.A || MARCOS.S; camera.position.set(s.x - 1, 1.7, s.z); camera.rotation.set(0, 0, 0); camera.rotateY(jog.yaw); atualizaFora(dt, tempo, s.x, s.z); atualizaNeve(dt, s.x, s.z); }
+  vista.position.copy(camera.position); if (window.__neve) { try { luzColosso.intensity = (typeof foraDoAbrigo !== 'undefined' && foraDoAbrigo) ? 1.4 : 0; } catch (e) {} }
   hudT -= dt; if (hudT <= 0 && estado !== 'menu') { hudT = 0.1; atualizaHUD(); }
   desenhar(); }
 
