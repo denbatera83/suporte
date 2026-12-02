@@ -110,9 +110,10 @@ function lerPad(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || 
   const base = { A: std ? p(0) : p(2), B: p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), RB: p(5) || p(6), LB: p(4) || p(7), ST: p(9),
     ESQ: p(14) || dh.e || sx < -0.45, DIR: p(15) || dh.d || sx > 0.45, CIMA: p(12) || dh.c || sy < -0.55, BAIXO: p(13) || dh.b || sy > 0.55 };
   const r = window.rsAplicar ? window.rsAplicar(g, Object.assign({}, base)) : base;
+  r.OK = std ? p(0) || p(3) : p(0) || p(2) || p(3); r.VOLTA = p(1); r.ST = r.ST || p(9) || p(11);
   r.ESQ = r.ESQ || base.ESQ; r.DIR = r.DIR || base.DIR; r.CIMA = r.CIMA || base.CIMA; r.BAIXO = r.BAIXO || base.BAIXO; return r; }
 function atribuirPads(maxJog) { // quem aperta um botão vira dono do controle
-  for (const g of lista()) { const b = lerPad(g), algum = b.A || b.B || b.X || b.Y || b.ST || b.RB;
+  for (const g of lista()) { const b = lerPad(g), algum = b.A || b.B || b.X || b.Y || b.ST || b.RB || b.OK;
     if (PADS.dono[g.index] !== undefined) continue; if (!algum) continue;
     for (let j = 0; j < maxJog; j++) if (!Object.values(PADS.dono).includes(j)) { PADS.dono[g.index] = j; break; } }
   const ativos = new Set(lista().map(g => g.index)); for (const k of Object.keys(PADS.dono)) if (!ativos.has(+k)) delete PADS.dono[k]; }
@@ -120,15 +121,15 @@ function atribuirPads(maxJog) { // quem aperta um botão vira dono do controle
 const ENT = [0, 1].map(() => ({ esq: 0, dir: 0, cima: 0, baixo: 0, sf: 0, sF: 0, cf: 0, cF: 0, es: 0, su: 0, st: 0, ant: {}, novo: {} }));
 function lerEntradas(doisJog) { atribuirPads(doisJog ? 2 : 1);
   for (let j = 0; j < 2; j++) { const E = ENT[j], t = TECLAS[j], v = {};
-    for (const k of ['esq', 'dir', 'cima', 'baixo', 'sf', 'sF', 'cf', 'cF', 'es', 'su', 'st']) v[k] = teclas.has(t[k]);
+    for (const k of ['esq', 'dir', 'cima', 'baixo', 'sf', 'sF', 'cf', 'cF', 'es', 'su', 'st']) v[k] = teclas.has(t[k]); v.ok = false; v.volta = false;
     if (j === 0 && !doisJog) { const t2 = TECLAS[1]; for (const k of ['esq', 'dir', 'cima', 'baixo']) v[k] = v[k] || teclas.has(t2[k]); v.sf = v.sf || teclas.has('z'); v.cf = v.cf || teclas.has('x'); v.es = v.es || teclas.has('c'); v.st = v.st || teclas.has('escape') || teclas.has('p'); }
     if (j === 0) { for (const k in toque) if (toque[k]) v[k] = true; if (!doisJog) v.st = v.st || teclas.has('enter'); }
     for (const g of lista()) { if (doisJog ? PADS.dono[g.index] !== j : j !== 0) continue; const b = lerPad(g);
-      v.esq ||= b.ESQ; v.dir ||= b.DIR; v.cima ||= b.CIMA; v.baixo ||= b.BAIXO; v.sf ||= b.A; v.sF ||= b.X; v.cf ||= b.B; v.cF ||= b.Y; v.es ||= b.RB; v.su ||= b.LB; v.st ||= b.ST; }
+      v.esq ||= b.ESQ; v.dir ||= b.DIR; v.cima ||= b.CIMA; v.baixo ||= b.BAIXO; v.sf ||= b.A; v.sF ||= b.X; v.cf ||= b.B; v.cF ||= b.Y; v.es ||= b.RB; v.su ||= b.LB; v.st ||= b.ST; v.ok ||= b.OK; v.volta ||= b.VOLTA; }
     for (const k in v) { E.novo[k] = v[k] && !E.ant[k]; E[k] = v[k]; E.ant[k] = v[k]; } } }
 // menus: qualquer jogador navega
 function menuEnt() { const n = {}; for (const k of ['esq', 'dir', 'cima', 'baixo', 'sf', 'cf', 'st', 'es']) n[k] = ENT[0].novo[k] || ENT[1].novo[k];
-  n.ok = n.sf || n.st || teclas.has('enter') && !menuEnt.enter; menuEnt.enter = teclas.has('enter'); n.volta = n.cf || teclas.has('escape') && !menuEnt.esc; menuEnt.esc = teclas.has('escape'); return n; }
+  n.ok = n.sf || n.st || ENT[0].novo.ok || ENT[1].novo.ok || teclas.has('enter') && !menuEnt.enter; menuEnt.enter = teclas.has('enter'); n.volta = n.cf || ENT[0].novo.volta || ENT[1].novo.volta || teclas.has('escape') && !menuEnt.esc; menuEnt.esc = teclas.has('escape'); return n; }
 
 // =================== LUTADORES ===================
 // cores: pele, cabelo, roupa (tronco), roupa2 (calça), faixa, luva, sapato, efeito do especial
@@ -881,6 +882,7 @@ const TELAS = {
     texto('O TORNEIO DOS CAMPEÕES', W / 2, 106, 9, '#fff', 'center', '#000', 3);
     if (G.tt < 60 || G.t % 50 < 34) texto('APERTE START', W / 2, 172, 14, '#fff', 'center', '#000', 4);
     textoPx('© RYAN STATION', W / 2, H - 8, 8, '#bbb', 'center');
+    const np = lista().length; textoPx(np ? '🎮 Controle conectado! Aperte qualquer botão' : 'Sem controle? Aperte um botão do controle para ele acordar', W / 2, 192, 8, np ? '#7dff6a' : '#cfd6e0', 'center');
     cliques = [{ x: 0, y: 0, w: W, h: H, i: 0 }];
     const M = menuEnt(); if (M.ok || M.st || G.clique !== undefined) { audio(); SFX.ok(); irTela('menu'); G.clique = undefined; } },
   menu() {
@@ -924,7 +926,7 @@ const TELAS = {
     const M = menuEnt();
     const mover = (j, E) => { const c = S.cur[j]; if (c.ok) { if (E.novo.cf) { c.ok = false; SFX.cursor(); } return; }
       if (E.novo.esq) { c.i = (c.i + lista.length - 1) % lista.length; SFX.cursor(); } if (E.novo.dir) { c.i = (c.i + 1) % lista.length; SFX.cursor(); }
-      if ((E.novo.sf || E.novo.st || E.novo.sF || E.novo.cF) && !lista[c.i].bloqueado) { c.ok = true; SFX.ok(); narrar(lista[c.i].nome); } };
+      if ((E.novo.sf || E.novo.st || E.novo.sF || E.novo.cF || E.novo.ok) && !lista[c.i].bloqueado) { c.ok = true; SFX.ok(); narrar(lista[c.i].nome); } };
     if (S.dois) { mover(0, ENT[0]); mover(1, ENT[1]); if (G.clique !== undefined) { const c = S.cur[0].ok ? S.cur[1] : S.cur[0]; if (c.i === G.clique && !lista[c.i].bloqueado) { c.ok = true; SFX.ok(); } else c.i = G.clique; G.clique = undefined; } }
     else { const j = S.passo === 1 ? 1 : 0; const E = { novo: { esq: M.esq, dir: M.dir, sf: M.ok, cf: M.volta } }; mover(j, E);
       if (G.clique !== undefined) { const c = S.cur[j]; if (c.i === G.clique && !lista[c.i].bloqueado) { c.ok = true; SFX.ok(); narrar(lista[c.i].nome); } else { c.i = G.clique; SFX.cursor(); } G.clique = undefined; }
