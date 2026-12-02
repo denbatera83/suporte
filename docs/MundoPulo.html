@@ -82,7 +82,7 @@ ajustar(); addEventListener('resize', ajustar);
 
 // ---------------- fases (cada letra é um bloco) ----------------
 // # chão/terra  = tijolo  ? bloco-estrela  o moeda  ^ cano  P pipo(início)  c carango(inimigo)  s saltador  F bandeira  _ grama-topo
-const FASES = ["\n\n\n\n\n                     ?\n\n\n                                                  o o o                                             #\n              ?    =?=?=                          ==?==       ?=?                                  ##\n                                        o o                             o o                       ###\n                            o o o                                                                ####\n  P                      c                      c        c                        c       s     #####     F\n________________________________________   _____________________________   _____________________________________\n########################################   #############################   #####################################", "\n\n\n\n\n           ?                          o o o\n                                                                      =?=\n\n                                                                                                            #\n          =?=                       ?==?==?                       ==?                                      ##\n                              o o                         o o o                     o o                   ###\n                    o o o                                                                                ####\n  P               c                     c    s                      c     c                    s    c   #####   F\n______________________________   _________________________    ______________________   _______________________________\n##############################   #########################    ######################   ###############################", "\n\n\n\n\n          o o                   ?\n                                                                              o o\n\n                                                                                                                    #\n        ?=?=?                 ===?===                                       ?=?=?                                  ##\n                        o o                   o o                     o o                       o o               ###\n                                                                                                                 ####\n  P            c    s             c   c   ^^            s     c                 c     s                 c   c   #####   F\n________________________    __________________    ____________________    ______________________    ________________________\n########################    ##################    ####################    ######################    ########################"];
+const FASES = ["\n\n\n\n\n                     ?\n\n\n                                                  o o o                                             #\n              ?    =?=?=                          ==?==       ?=?                                  ##\n                                        o o                             o o                       ###\n                            o o o                                                                ####\n  P                      c                      c        c                        c       s     #####     F\n________________________________________   _____________________________   _____________________________________________\n########################################   #############################   #############################################", "\n\n\n\n\n           ?                          o o o\n                                                                      =?=\n\n                                                                                                            #\n          =?=                       ?==?==?                       ==?                                      ##\n                              o o                         o o o                     o o                   ###\n                    o o o                                                                                ####\n  P               c                     c    s                      c     c                    s    c   #####   F\n______________________________   _________________________    ______________________   _______________________________________\n##############################   #########################    ######################   #######################################", "\n\n\n\n\n          o o                   ?\n                                                                              o o\n\n                                                                                                                    #\n        ?=?=?                 ===?===                                       ?=?=?                                  ##\n                        o o                   o o                     o o                       o o               ###\n                                                                                                                 ####\n  P            c    s             c   c   ^^            s     c                 c     s                 c   c   #####   F\n________________________    __________________    ____________________    ______________________    ________________________________\n########################    ##################    ####################    ######################    ################################"];
 
 const CANOS = [[33, 66, 86], [24, 52, 90], [52, 90]];
 let fase = 0, nivel = null, camX = 0;
@@ -115,13 +115,18 @@ const perigo = (n, i, j) => (n.grade[j] && n.grade[j][i]) === '^';
 
 // ---------------- jogador ----------------
 const P = { x: 0, y: 0, w: 12, h: 14, vx: 0, vy: 0, chao: false, dir: 1, correr: false, anim: 0, pulando: false, invenc: 0, morto: 0, vivo: true };
-function iniciarFase(f) { fase = ((f % FASES.length) + FASES.length) % FASES.length; nivel = montarFase(FASES[fase]); P.x = nivel.iniP.x; P.y = nivel.iniP.y - 2; P.vx = P.vy = 0; P.dir = 1; P.invenc = 60; P.morto = 0; P.vivo = true; camX = 0; G.estado = 'jogo'; mostrarHUD(true); msg('FASE ' + (fase + 1)); }
+function iniciarFase(f, doCheckpoint) { const nova = f !== fase || !doCheckpoint; fase = ((f % FASES.length) + FASES.length) % FASES.length; nivel = montarFase(FASES[fase]);
+  if (nova && !doCheckpoint) G.cp = null;
+  const ini = doCheckpoint && G.cp ? G.cp : { x: nivel.iniP.x, y: nivel.iniP.y - 2 };
+  P.x = ini.x; P.y = ini.y; P.vx = P.vy = 0; P.oculto = false; P.dir = 1; P.invenc = 1.2; P.morto = 0; P.vivo = true; P.pulando = true; G.combo = 0;
+  G.tempo = 300; G.tempoAcc = 0; CACOS.length = 0; PONTOS.length = 0; camX = clamp(P.x - LARG / 2 + 20, 0, Math.max(0, nivel.w * T - LARG));
+  G.estado = 'intro'; G.introT = 1.8; mostrarHUD(true); }
 
 // ---------------- som (chiptune) ----------------
 let AC = null, master = null;
 function audio() { if (AC) { if (AC.state !== 'running') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination); tocarMusica(); } catch (e) {} }
 function bip(f, d, tipo = 'square', v = 0.12, fim) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (fim) o.frequency.exponentialRampToValueAtTime(fim, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02); }
-const SFX = { pulo: () => bip(320, 0.15, 'square', 0.1, 620), moeda: () => { bip(988, 0.07, 'square', 0.09); bip(1319, 0.14, 'square', 0.09); }, pisar: () => bip(200, 0.1, 'square', 0.12, 80), quebra: () => { bip(180, 0.08, 'square', 0.14, 60); bip(120, 0.12, 'sawtooth', 0.1, 50); }, estrela: () => { bip(523, 0.08); bip(784, 0.1); bip(1047, 0.14); }, morte: () => { bip(400, 0.2, 'sawtooth', 0.14, 80); bip(200, 0.4, 'sawtooth', 0.1, 50); }, fase: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => bip(f, 0.2, 'triangle', 0.12), i * 120)), vida: () => [659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bip(f, 0.12), i * 70)) };
+const SFX = { pulo: () => bip(320, 0.15, 'square', 0.1, 620), moeda: () => { bip(988, 0.07, 'square', 0.09); bip(1319, 0.14, 'square', 0.09); }, pisar: () => bip(200, 0.1, 'square', 0.12, 80), bonk: () => bip(140, 0.06, 'square', 0.1, 90), pressa: () => [880, 988, 880, 988].forEach((f, i) => setTimeout(() => bip(f, 0.1, 'square', 0.07), i * 110)), quebra: () => { bip(180, 0.08, 'square', 0.14, 60); bip(120, 0.12, 'sawtooth', 0.1, 50); }, estrela: () => { bip(523, 0.08); bip(784, 0.1); bip(1047, 0.14); }, morte: () => { bip(400, 0.2, 'sawtooth', 0.14, 80); bip(200, 0.4, 'sawtooth', 0.1, 50); }, fase: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => bip(f, 0.2, 'triangle', 0.12), i * 120)), vida: () => [659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bip(f, 0.12), i * 70)) };
 // musiquinha de fundo simples em loop
 let musT = 0; const MEL = [523, 523, 0, 523, 0, 415, 523, 0, 659, 0, 0, 0, 392, 0, 0, 0];
 function tocarMusica() { if (!AC) return; let i = 0; setInterval(() => { if (G.estado !== 'jogo' || !G.musica) return; const f = MEL[i % MEL.length]; if (f) bip(f, 0.12, 'triangle', 0.04); i++; }, 180); }
@@ -135,6 +140,7 @@ function msg(t) { msgTxt = t; msgT = 90; }
 const teclas = new Set();
 addEventListener('keydown', e => { audio(); const k = e.key.toLowerCase();
   if (G.estado === 'menu' || G.estado === 'painel') { const d = { arrowup: 'cima', arrowdown: 'baixo' }[k]; if (d) moverFoco(d); if (k === 'enter' || k === ' ') { const f = document.querySelector('.pad-foco'); if (f) f.click(); } if (k === 'escape' && G.estado === 'painel') fecharPainel(); return; }
+  if (G.estado === 'fimtela') { if (k === 'enter' || k === ' ') { e.preventDefault(); $('fim-bt').click(); } return; }
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); teclas.add(k);
   if (k === 'p' || k === 'escape') pausa(); });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase()));
@@ -186,92 +192,113 @@ function focar(el) { document.querySelectorAll('.pad-foco').forEach(e => e.class
 function focoInicial() { setTimeout(() => { const l = focaveis(); focar(l.find(b => b.classList.contains('principal')) || l[0]); }, 0); }
 function moverFoco(dir) { const l = focaveis(); if (!l.length) return; const a = document.querySelector('.pad-foco'); let i = l.indexOf(a); if (i < 0) return focar(l[0]); i = (i + (dir === 'baixo' ? 1 : l.length - 1)) % l.length; focar(l[i]); }
 let padMenuT = 0;
-function padMenu() { const g = padAtual(); if (!g) return; const b = botoes(g); const d = b.CIMA ? 'cima' : b.BAIXO ? 'baixo' : '';
+function padMenu() { const g = padAtual(); if (!g) return; const b = botoes(g);
+  if (G.estado === 'fimtela') { if ((b.A && !PAD.ant.A) || (b.ST && !PAD.ant.ST)) $('fim-bt').click(); PAD.ant = b; return; }
+  if (G.estado === 'painel' && b.B && !PAD.ant.B) { fecharPainel(); PAD.ant = b; return; }
+  const d = b.CIMA ? 'cima' : b.BAIXO ? 'baixo' : '';
   if (d) { if (padMenuT <= 0) { moverFoco(d); padMenuT = 12; } else padMenuT--; } else padMenuT = 0;
   if ((b.A && !PAD.ant.A) || (b.ST && !PAD.ant.ST)) { const f = document.querySelector('.pad-foco'); if (f) f.click(); } PAD.ant = b; }
 
-$('b-jogar').addEventListener('click', () => { audio(); $('menu').hidden = true; G.vidas = 3; G.moedas = 0; G.pontos = 0; iniciarFase(0); });
+$('b-jogar').addEventListener('click', () => { audio(); $('menu').hidden = true; G.vidas = 3; G.moedas = 0; G.pontos = 0; G.cp = null; fase = -1; iniciarFase(0); });
 $('b-como').addEventListener('click', painelAjuda);
 $('b-botoes').addEventListener('click', () => window.rsArrumarBotoes && window.rsArrumarBotoes());
-$('fim-bt').addEventListener('click', () => { $('fim').hidden = true; if (G._fim === 'ganhou') { if (fase + 1 < FASES.length) iniciarFase(fase + 1); else irMenu(); } else if (G._fim === 'gameover') irMenu(); else iniciarFase(fase); });
+$('fim-bt').addEventListener('click', () => { $('fim').hidden = true; if (G._fim === 'ganhou') { if (fase + 1 < FASES.length) { G.cp = null; iniciarFase(fase + 1); } else { if (G.pontos > G.melhor) { G.melhor = G.pontos; try { localStorage.setItem('pulo-melhor', G.melhor); } catch (e) {} } irMenu(); } } else if (G._fim === 'gameover') irMenu(); else iniciarFase(fase); });
 function irMenu() { G.estado = 'menu'; $('menu').hidden = false; mostrarHUD(false); focoInicial(); }
-function mostrarHUD(v) { $('hud').hidden = !v; $('toque').hidden = !v; }
+function mostrarHUD(v) { $('hud').hidden = true; $('toque').hidden = !v; }
 function telaFim(tit, sub, tipo) { G._fim = tipo; $('fim-tit').textContent = tit; $('fim-sub').textContent = sub; $('fim').hidden = false; G.estado = 'fimtela'; mostrarHUD(false); setTimeout(() => $('fim-bt').focus(), 30); }
 // ---------------- física e colisão ----------------
 const GRAV = 420, V_AND = 72, V_COR = 120, V_PULO = 208;
-let segurA = false;
-function colideTiles(e, n) { // move em x e y separados, resolvendo contra blocos sólidos
+function colideTiles(e, n) { // move em x e depois em y, resolvendo contra blocos sólidos
   e.chao = false;
-  // X
-  e.x += e.vx * dt; let i0 = Math.floor(e.x / T), i1 = Math.floor((e.x + e.w) / T), j0 = Math.floor(e.y / T), j1 = Math.floor((e.y + e.h) / T);
+  e.x += e.vx * dt; let i0 = Math.floor(e.x / T), i1 = Math.floor((e.x + e.w) / T), j0 = Math.floor(e.y / T), j1 = Math.floor((e.y + e.h - 0.1) / T);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (solido(n, i, j)) { if (e.vx > 0) { e.x = i * T - e.w - 0.01; e.vx = e.bate ? -Math.abs(e.vx) : 0; } else if (e.vx < 0) { e.x = (i + 1) * T + 0.01; e.vx = e.bate ? Math.abs(e.vx) : 0; } }
-  // Y
-  e.y += e.vy * dt; i0 = Math.floor(e.x / T); i1 = Math.floor((e.x + e.w) / T); j0 = Math.floor(e.y / T); j1 = Math.floor((e.y + e.h) / T);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (solido(n, i, j)) { if (e.vy > 0) { e.y = j * T - e.h - 0.01; e.vy = 0; e.chao = true; } else if (e.vy < 0) { e.y = (j + 1) * T + 0.01; e.vy = 0; if (e.cabeca) e.cabeca(i, j); } }
+  e.y += e.vy * dt; i0 = Math.floor(e.x / T); i1 = Math.floor((e.x + e.w - 0.1) / T); j0 = Math.floor(e.y / T); j1 = Math.floor((e.y + e.h) / T);
+  for (let j = j0; j <= j1; j++) { let bateu = false; for (let i = i0; i <= i1; i++) if (solido(n, i, j)) {
+    if (e.vy > 0) { e.y = j * T - e.h - 0.01; e.vy = 0; e.chao = true; }
+    else if (e.vy < 0) { e.y = (j + 1) * T + 0.01; e.vy = 0; if (e.cabeca && !bateu) { bateu = true; const ic = Math.floor((e.x + e.w / 2) / T); e.cabeca(solido(n, ic, j) ? ic : i, j); } } } }
 }
 const CACOS = [];
+function chuteInimigosEmCima(i, j) { for (const en of nivel.inimigos) if (en.vivo && Math.abs(en.x + en.w / 2 - (i * T + 8)) < 14 && Math.abs(en.y + en.h - j * T) < 5) { en.vivo = false; en.morte = 0; en.vy = -120; G.pontos += 100; pontinho(en.x, en.y, 100); } }
 function bateBloco(i, j) { const c = nivel.grade[j][i];
-  if (c === 'B') { nivel.grade[j][i] = ' '; G.pontos += 50; SFX.quebra(); for (let k = 0; k < 4; k++) CACOS.push({ x: i * T + 4 + (k % 2) * 8, y: j * T + 4 + (k > 1 ? 8 : 0), vx: (k % 2 ? 1 : -1) * (40 + Math.random() * 30), vy: -160 - (k > 1 ? 0 : 60), t: 1.2 });
-    for (const en of nivel.inimigos) if (en.vivo && Math.abs(en.x + en.w / 2 - (i * T + 8)) < 14 && Math.abs(en.y + en.h - j * T) < 4) { en.vivo = false; en.morte = 0; G.pontos += 100; } return; }
-  if (c === '?') { nivel.grade[j][i] = 'X'; SFX.estrela(); G.moedas++; G.pontos += 50; nivel.popMoeda = { x: i * T + 4, y: j * T - 8, vy: -120, t: 40 }; if (G.moedas % 20 === 0) { G.vidas++; SFX.vida(); } }
-}
-P.cabeca = bateBloco; P.bate = false;
+  if (c === 'B') { nivel.grade[j][i] = ' '; G.pontos += 50; SFX.quebra(); for (let k = 0; k < 4; k++) CACOS.push({ x: i * T + 4 + (k % 2) * 8, y: j * T + 4 + (k > 1 ? 8 : 0), vx: (k % 2 ? 1 : -1) * (40 + Math.random() * 30), vy: -160 - (k > 1 ? 0 : 60), t: 1.2 }); chuteInimigosEmCima(i, j); return; }
+  if (c === '?') { nivel.grade[j][i] = 'X'; SFX.estrela(); ganharMoeda(); G.pontos += 50; nivel.popMoeda = { x: i * T + 4, y: j * T - 8, vy: -120, t: 0.6 }; chuteInimigosEmCima(i, j); return; }
+  SFX.bonk(); }
+function ganharMoeda() { G.moedas++; if (G.moedas >= 50) { G.moedas -= 50; G.vidas++; SFX.vida(); msg('+1 VIDA!'); } }
+// números de pontos que sobem
+const PONTOS = []; function pontinho(x, y, v) { PONTOS.push({ x, y, v, t: 0.8 }); }
 
 function atualizar() {
-  if (G.estado !== 'jogo') return;
-  // --- entrada
-  const pad = lerPad(); const ESQ = teclas.has('arrowleft') || teclas.has('a') || toque.esq || pad.esq;
+  const pad = lerPad();
+  const ESQ = teclas.has('arrowleft') || teclas.has('a') || toque.esq || pad.esq;
   const DIR = teclas.has('arrowright') || teclas.has('d') || toque.dir || pad.dir;
-  const COR = teclas.has('shift') || toque.b || pad.b;
+  const COR = teclas.has('shift') || teclas.has('x') || toque.b || pad.b;
   const PULA = teclas.has(' ') || teclas.has('arrowup') || teclas.has('w') || teclas.has('z') || toque.a || pad.a || pad.cima;
+  if (G.estado === 'intro') { G.introT -= dt; if (G.introT <= 0) { G.estado = 'jogo'; } return; }
+  if (G.estado === 'bandeira') return sequenciaBandeira(dt);
+  if (G.estado !== 'jogo') return;
   if (pad.nvST) return pausa();
-  if (P.morto > 0) { P.morto -= dt; P.vy += GRAV * dt; P.y += P.vy * dt; if (P.morto <= 0) reiniciarOuGameOver(); return; }
-  // --- mover
-  const vmax = COR ? V_COR : V_AND; let alvo = (DIR ? 1 : 0) - (ESQ ? 1 : 0);
-  if (alvo) { P.vx += alvo * 600 * dt; P.vx = clamp(P.vx, -vmax, vmax); P.dir = alvo; } else { P.vx *= P.chao ? 0.78 : 0.95; if (Math.abs(P.vx) < 4) P.vx = 0; }
-  // pulo com altura variável
-  if (PULA && P.chao && !P.pulando) { P.vy = -V_PULO; P.chao = false; P.pulando = true; segurA = true; SFX.pulo(); }
-  if (!PULA) { P.pulando = false; if (P.vy < -60 && segurA) { P.vy = -60; } segurA = false; }
-  P.vy += GRAV * dt; P.vy = Math.min(P.vy, 320);
-  P.bate = false; P.cabeca = bateBloco; colideTiles(P, nivel);
-  P.anim += Math.abs(P.vx) * dt * 0.12;
-  if (P.invenc > 0) P.invenc--;
-  // perigo (espinhos) e cair no buraco
-  const pi = Math.floor((P.x + P.w / 2) / T), pj = Math.floor((P.y + P.h) / T);
-  if (perigo(nivel, pi, pj) && P.invenc <= 0) ferir();
-  if (P.y > nivel.h * T + 20) matar();
-  // --- moeda que saltou do bloco
-  if (nivel.popMoeda) { const m = nivel.popMoeda; m.y += m.vy * dt; m.vy += 500 * dt; m.t--; if (m.t <= 0) nivel.popMoeda = null; }
-  // --- cacos dos tijolos
-  for (const k of CACOS) { k.vy += 600 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.t -= dt; }
-  for (let k = CACOS.length - 1; k >= 0; k--) if (CACOS[k].t <= 0) CACOS.splice(k, 1);
-  // --- moedas
-  for (const c of nivel.moedas) if (!c.pego && Math.abs((P.x + P.w / 2) - (c.x + 6)) < 11 && Math.abs((P.y + P.h / 2) - (c.y + 7)) < 13) { c.pego = true; G.moedas++; G.pontos += 10; SFX.moeda(); if (G.moedas % 20 === 0) { G.vidas++; SFX.vida(); } }
-  // --- inimigos
-  for (const en of nivel.inimigos) { if (!en.vivo) { en.morte = (en.morte || 0) + dt; continue; } en.t += dt; en.bate = true; en.vy += GRAV * dt;
-    // vira na beirada
+  // efeitos que continuam mesmo morrendo
+  for (const k of CACOS) { k.vy += 600 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.t -= dt; } for (let k = CACOS.length - 1; k >= 0; k--) if (CACOS[k].t <= 0) CACOS.splice(k, 1);
+  for (const q of PONTOS) { q.y -= 30 * dt; q.t -= dt; } for (let k = PONTOS.length - 1; k >= 0; k--) if (PONTOS[k].t <= 0) PONTOS.splice(k, 1);
+  if (P.morto > 0) { P.morto -= dt; if (P.morto < 1.2) { P.vy += GRAV * dt; P.y += P.vy * dt; } if (P.morto <= 0) depoisDeMorrer(); return; }
+  // relógio
+  G.tempoAcc += dt; if (G.tempoAcc >= 0.4) { G.tempoAcc -= 0.4; G.tempo--; if (G.tempo === 100) { msg('PRESSA!'); SFX.pressa(); } if (G.tempo <= 0) { G.tempo = 0; return morrer(true); } }
+  // mover
+  const vmax = COR ? V_COR : V_AND, alvo = (DIR ? 1 : 0) - (ESQ ? 1 : 0);
+  if (alvo) { P.vx += alvo * (P.chao ? 600 : 380) * dt; P.vx = clamp(P.vx, -vmax, vmax); P.dir = alvo; } else { P.vx *= P.chao ? 0.78 : 0.96; if (Math.abs(P.vx) < 4) P.vx = 0; }
+  if (PULA && P.chao && !P.pulando) { P.vy = -(V_PULO + Math.abs(P.vx) * 0.12); P.chao = false; P.pulando = true; SFX.pulo(); }
+  if (!PULA) { P.pulando = false; if (P.vy < -70) P.vy = -70; }
+  P.vy = Math.min(P.vy + GRAV * dt, 320);
+  P.yAnt = P.y; P.bate = false; P.cabeca = bateBloco; colideTiles(P, nivel);
+  // não sai pelas beiradas
+  if (P.x < 0) { P.x = 0; P.vx = 0; } const xmax = nivel.w * T - P.w; if (P.x > xmax) { P.x = xmax; P.vx = 0; }
+  P.anim += Math.abs(P.vx) * dt * 0.12; if (P.invenc > 0) P.invenc -= dt;
+  // buraco e espinhos
+  if (P.y > nivel.h * T + 8) return morrer(false);
+  const pi = Math.floor((P.x + P.w / 2) / T), pj = Math.floor((P.y + P.h - 1) / T);
+  if (perigo(nivel, pi, pj) && P.invenc <= 0) return morrer(true);
+  // checkpoint no meio da fase
+  if (!G.cp && P.x > nivel.w * T * 0.5 && P.chao) { G.cp = { x: P.x, y: P.y }; msg('CHECKPOINT ✔'); SFX.estrela(); }
+  if (nivel.popMoeda) { const m = nivel.popMoeda; m.y += m.vy * dt; m.vy += 500 * dt; m.t -= dt; if (m.t <= 0) nivel.popMoeda = null; }
+  // moedas
+  for (const c of nivel.moedas) if (!c.pego && Math.abs((P.x + P.w / 2) - (c.x + 6)) < 11 && Math.abs((P.y + P.h / 2) - (c.y + 7)) < 13) { c.pego = true; ganharMoeda(); G.pontos += 10; SFX.moeda(); }
+  // inimigos (só acordam quando aparecem na tela)
+  for (const en of nivel.inimigos) {
+    if (!en.acordado) { if (en.x < camX + LARG + 24) en.acordado = true; else continue; }
+    if (!en.vivo) { en.morte = (en.morte || 0) + dt; continue; }
+    en.t += dt; en.bate = true; en.vy = Math.min(en.vy + GRAV * dt, 320);
     const frente = Math.floor((en.x + (en.vx < 0 ? -1 : en.w + 1)) / T), pe = Math.floor((en.y + en.h + 2) / T);
     if (en.chao && !solido(nivel, frente, pe)) en.vx = -en.vx;
     if (en.tipo === 'salt') { en.pulo = (en.pulo || 0) - dt; if (en.chao && en.pulo <= 0) { en.vy = -150; en.pulo = 1.4; } }
     en.cabeca = null; colideTiles(en, nivel);
-    // colisão com o Pipo
-    if (P.morto <= 0 && en.x < P.x + P.w && en.x + en.w > P.x && en.y < P.y + P.h && en.y + en.h > P.y) {
-      if (P.vy > 40 && P.y + P.h - en.y < 10) { en.vivo = false; en.morte = 0; P.vy = -140; SFX.pisar(); G.pontos += 100; }
-      else if (P.invenc <= 0) ferir();
+    if (en.y > nivel.h * T + 40) { en.vivo = false; en.morte = 9; continue; }
+    if (en.x < P.x + P.w && en.x + en.w > P.x && en.y < P.y + P.h && en.y + en.h > P.y) {
+      const pisou = P.vy > 0 && (P.yAnt + P.h) <= en.y + 7;
+      if (pisou) { en.vivo = false; en.morte = 0; P.vy = PULA ? -250 : -160; P.y = en.y - P.h - 0.1; SFX.pisar(); G.combo = (P.chao ? 0 : (G.combo || 0)) + 1; const v = 100 * G.combo; G.pontos += v; pontinho(en.x, en.y, v); }
+      else if (P.invenc <= 0) return morrer(true);
     }
   }
+  if (P.chao) G.combo = 0;
   nivel.inimigos = nivel.inimigos.filter(e => e.vivo || (e.morte || 0) < 0.5);
-  // --- bandeira (fim da fase)
-  if (nivel.flag && P.x + P.w > nivel.flag.x && P.x < nivel.flag.x + T && !nivel.ganhou) { nivel.ganhou = true; G.pontos += 500; SFX.fase(); setTimeout(() => telaFim('FASE ' + (fase + 1) + ' OK!', fase + 1 < FASES.length ? 'Pontos: ' + G.pontos : '🏆 VOCÊ ZEROU O JOGO!', 'ganhou'), 700); }
-  // --- câmera
-  camX = clamp(P.x - LARG / 2 + 20, 0, nivel.w * T - LARG);
+  // bandeira
+  if (nivel.flag && P.x + P.w > nivel.flag.x + 6 && !nivel.ganhou) comecarBandeira();
+  camX = clamp(P.x - LARG / 2 + 20, 0, Math.max(0, nivel.w * T - LARG));
   if (msgT > 0) msgT--;
 }
-function ferir() { P.invenc = 90; P.vx = -P.dir * 80; P.vy = -120; perderVida(); }
-function matar() { if (P.morto > 0) return; P.morto = 1.1; P.vy = -200; P.vivo = false; SFX.morte(); }
-function perderVida() { G.vidas--; SFX.morte(); if (G.vidas < 0) { matar(); } }
-function reiniciarOuGameOver() { if (G.vidas < 0) { if (G.pontos > G.melhor) { G.melhor = G.pontos; try { localStorage.setItem('pulo-melhor', G.melhor); } catch (e) {} } telaFim('FIM DE JOGO', 'Pontos: ' + G.pontos + '  ·  Recorde: ' + G.melhor, 'gameover'); }
-  else { const px = P.x; iniciarFase(fase); } }
+function morrer(pulinho) { if (P.morto > 0) return; P.morto = 1.9; P.vx = 0; P.vy = pulinho ? -220 : 0; P.vivo = false; G.tocandoMusica = false; SFX.morte(); }
+function depoisDeMorrer() { G.vidas--; if (G.vidas <= 0) { if (G.pontos > G.melhor) { G.melhor = G.pontos; try { localStorage.setItem('pulo-melhor', G.melhor); } catch (e) {} } telaFim('FIM DE JOGO', 'Pontos: ' + G.pontos + '  ·  Recorde: ' + G.melhor, 'gameover'); }
+  else iniciarFase(fase, true); }
+// --- descida pela bandeira e caminhada até o fim
+function comecarBandeira() { nivel.ganhou = true; G.estado = 'bandeira'; const topo = 14, base = nivel.flag.y + T - P.h; const alt = clamp(1 - (P.y - topo) / (base - topo), 0, 1);
+  G.bonusBand = alt > 0.8 ? 5000 : alt > 0.55 ? 2000 : alt > 0.3 ? 800 : 400; G.pontos += G.bonusBand; pontinho(nivel.flag.x, P.y, G.bonusBand);
+  P.x = nivel.flag.x + 1; P.vx = 0; P.vy = 0; G.bandT = 0; G.bandFase = 0; msgT = 0; P.oculto = false; SFX.fase(); }
+function sequenciaBandeira(dt) { G.bandT += dt; const base = nivel.flag.y + T - P.h;
+  for (const q of PONTOS) { q.y -= 30 * dt; q.t -= dt; }
+  if (G.bandFase === 0) { P.y = Math.min(base, P.y + 110 * dt); if (P.y >= base && G.bandT > 0.6) { G.bandFase = 1; G.bandT = 0; P.dir = 1; } }
+  else if (G.bandFase === 1) { P.vx = 50; P.vy += GRAV * dt; colideTiles(P, nivel); P.x = Math.min(P.x, nivel.w * T - P.w); if (P.y > nivel.h * T) P.y = nivel.h * T; P.anim += P.vx * dt * 0.12; camX = clamp(P.x - LARG / 2 + 20, 0, Math.max(0, nivel.w * T - LARG));
+    if (P.x >= (nivel.flag.x + 4 * T) || G.bandT > 2.2) { G.bandFase = 2; G.bandT = 0; P.oculto = true; } }
+  else if (G.bandFase === 2) { if (G.tempo > 0) { const n = Math.min(G.tempo, 3); G.tempo -= n; G.pontos += n * 50; if ((G.bandT * 30 | 0) % 2) bip(880, 0.03, 'square', 0.04); }
+    else if (G.bandT > 0.8) { G.bandFase = 3; const ultima = fase + 1 >= FASES.length; telaFim(ultima ? '🏆 VOCÊ ZEROU!' : 'FASE ' + (fase + 1) + ' COMPLETA!', 'Pontos: ' + G.pontos + (ultima ? '  ·  Obrigado por jogar!' : ''), 'ganhou'); } } }
 
 // ---------------- desenho (pixel art bonito) ----------------
 function px(x, y, w, h, cor) { ctx.fillStyle = cor; ctx.fillRect(Math.round(x - camX), Math.round(y), w, h); }
@@ -300,7 +327,7 @@ function nuvem(x, y, s = 1) { ctx.fillStyle = '#fff'; const b = (dx, dy, r) => {
 function morro(x, baseY, s) { ctx.fillStyle = '#2a9d3a'; ctx.beginPath(); ctx.arc(x, baseY, 34 * s, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#3cb64a'; ctx.beginPath(); ctx.arc(x - 8 * s, baseY, 20 * s, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#1f7a2b'; ctx.fillRect(x - 34 * s, baseY, 68 * s, 2); }
 function arbusto(x, baseY) { ctx.fillStyle = '#2fae3e'; const b = (dx, r) => { ctx.beginPath(); ctx.arc(x + dx, baseY, r, Math.PI, 0); ctx.fill(); }; b(-10, 9); b(10, 9); b(0, 12); ctx.fillStyle = '#51cf66'; ctx.beginPath(); ctx.arc(x, baseY - 4, 5, Math.PI, 0); ctx.fill(); }
 
-function sprPipo() { let x = Math.round(P.x - camX), y = Math.round(P.y); if (P.invenc > 0 && Math.floor(P.invenc / 4) % 2) return; const dir = P.dir, no = P.morto > 0;
+function sprPipo() { if (P.oculto) return; let x = Math.round(P.x - camX), y = Math.round(P.y); if (P.invenc > 0 && P.morto <= 0 && Math.floor(P.invenc * 15) % 2) return; const dir = P.dir, no = P.morto > 0;
   const andando = P.chao && Math.abs(P.vx) > 8, passo = Math.floor(P.anim) % 2, voando = !P.chao && !no;
   ctx.save(); if (dir < 0) { ctx.translate(Math.round(x * 2 + P.w), 0); ctx.scale(-1, 1); ctx.translate(-Math.round(x), 0); } // espelha
   const R = (a, b, w, h, cor) => { ctx.fillStyle = cor; ctx.fillRect(x + a, y + b, w, h); };
@@ -348,14 +375,32 @@ function desenhar() {
   const i0 = Math.floor(camX / T) - 1, i1 = i0 + LARG / T + 2;
   for (let j = 0; j < nivel.h; j++) for (let i = Math.max(0, i0); i < Math.min(nivel.w, i1); i++) { const c = nivel.grade[j][i]; if (c !== ' ') tile(i, j, c); }
   if (nivel.flag) { const x = nivel.flag.x - camX; ctx.fillStyle = '#2a7d2e'; ctx.fillRect(x + 7, 14, 2, nivel.flag.y); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x + 8, 14, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#e0453b'; ctx.beginPath(); ctx.moveTo(x + 9, 18); ctx.lineTo(x + 24, 23); ctx.lineTo(x + 9, 28); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(x + 11, 22, 3, 2); }
+  if (nivel.flag) castelo(nivel.flag.x + 3 * T, nivel.flag.y + T);
   for (const c of nivel.moedas) sprMoeda(c);
   if (nivel.popMoeda) { ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(nivel.popMoeda.x - camX + 3, nivel.popMoeda.y + 6, 4, 0, 7); ctx.fill(); }
   for (const en of nivel.inimigos) sprInimigo(en);
   for (const k of CACOS) { ctx.fillStyle = '#5a2600'; ctx.fillRect(Math.round(k.x - camX) - 1, Math.round(k.y) - 1, 7, 7); ctx.fillStyle = '#d06818'; ctx.fillRect(Math.round(k.x - camX), Math.round(k.y), 5, 5); }
   sprPipo();
-  $('hud').innerHTML = `🧢 ${Math.max(0, G.vidas)}   🪙 ${G.moedas}   ⭐ ${G.pontos}`;
+  for (const q of PONTOS) { ctx.font = '700 8px monospace'; ctx.fillStyle = '#000'; ctx.fillText(q.v, Math.round(q.x - camX) + 1, Math.round(q.y) + 1); ctx.fillStyle = '#fff'; ctx.fillText(q.v, Math.round(q.x - camX), Math.round(q.y)); }
+  hud();
   if (msgT > 0) { ctx.fillStyle = '#000'; ctx.font = '900 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(msgTxt, LARG / 2 + 1, ALT / 2 + 1); ctx.fillStyle = '#ffd23f'; ctx.fillText(msgTxt, LARG / 2, ALT / 2); ctx.textAlign = 'left'; }
 }
+function castelo(x0, chao) { const x = Math.round(x0 - camX); if (x > LARG + 10 || x < -90) return; const tij = (a, b, w, h) => { ctx.fillStyle = '#b4540c'; ctx.fillRect(x + a, chao - b - h, w, h); ctx.fillStyle = '#d06818'; for (let yy = 0; yy < h; yy += 6) for (let xx = (yy / 6 % 2) * 5; xx < w - 2; xx += 10) ctx.fillRect(x + a + xx + 1, chao - b - h + yy + 1, Math.min(8, w - xx - 2), Math.min(4, h - yy - 1)); };
+  tij(0, 0, 72, 40); tij(14, 40, 44, 22); for (let k = 0; k < 6; k++) tij(k * 12 + 2, 40, 8, 6); for (let k = 0; k < 4; k++) tij(k * 12 + 15, 62, 7, 6);
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + 36, chao - 14, 9, Math.PI, 0); ctx.fill(); ctx.fillRect(x + 27, chao - 14, 18, 14); ctx.fillRect(x + 31, chao - 52, 4, 8); ctx.fillRect(x + 41, chao - 52, 4, 8); }
+// placar no topo (estilo clássico)
+function texto(t, x, y, cor = '#fff', tam = 9, al = 'left') { ctx.font = `700 ${tam}px monospace`; ctx.textAlign = al; ctx.fillStyle = '#000'; ctx.fillText(t, x + 1, y + 1); ctx.fillStyle = cor; ctx.fillText(t, x, y); ctx.textAlign = 'left'; }
+function hud() { const c = LARG / 4;
+  texto('PIPO', 10, 12); texto(String(G.pontos).padStart(6, '0'), 10, 23);
+  texto('🪙×' + String(G.moedas).padStart(2, '0'), c + 8, 23);
+  texto('FASE', c * 2, 12, '#fff', 9, 'center'); texto(' 1-' + (fase + 1), c * 2, 23, '#fff', 9, 'center');
+  texto('TEMPO', LARG - 10, 12, '#fff', 9, 'right'); texto(String(Math.max(0, G.tempo | 0)), LARG - 10, 23, G.tempo <= 100 ? '#ff6b5e' : '#fff', 9, 'right');
+  texto('🧢×' + Math.max(0, G.vidas), c + 8, 12); }
+function telaIntro() { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, LARG, ALT); texto('FASE 1-' + (fase + 1), LARG / 2, ALT / 2 - 24, '#fff', 14, 'center');
+  const x = LARG / 2 - 26, y = ALT / 2 - 4; const R = (a, b, w, h, cor) => { ctx.fillStyle = cor; ctx.fillRect(x + a, y + b, w, h); };
+  R(2, -1, 9, 16, '#20140a'); R(2, -1, 9, 3, '#1f8a2b'); R(2, 0, 9, 2, '#34c24a'); R(9, 1, 4, 2, '#1f8a2b'); R(3, 2, 7, 4, '#ffd3a0'); R(7, 3, 2, 2, '#1a1a1a'); R(3, 6, 7, 5, '#ff7a1a'); R(3, 6, 7, 1, '#ffd23f'); R(1, 7, 2, 3, '#ffd3a0'); R(10, 7, 2, 3, '#ffd3a0'); R(3, 11, 3, 3, '#5a2a00'); R(7, 11, 3, 3, '#5a2a00');
+  texto('×  ' + Math.max(0, G.vidas), LARG / 2 + 6, ALT / 2 + 8, '#fff', 12);
+  if (G.cp) texto('continuando do checkpoint', LARG / 2, ALT / 2 + 40, '#9fe6c0', 8, 'center'); }
 // cena bonita atrás do menu
 function cenaTitulo(t) { fundoCena(true); const chaoY = ALT - 32;
   const ci0 = Math.floor(camX / T) - 1; for (let i = ci0; i < ci0 + LARG / T + 3; i++) { tile(i, (chaoY) / T | 0, 'G'); tile(i, (chaoY) / T + 1 | 0, '#'); }
@@ -371,13 +416,13 @@ function cenaTitulo(t) { fundoCena(true); const chaoY = ALT - 32;
 // ---------------- laço principal ----------------
 let ultimo = performance.now(), dt = 0;
 function loop(t) { requestAnimationFrame(loop); dt = Math.min(0.033, (t - ultimo) / 1000) * (window.__vel || 1); ultimo = t;
-  if (G.estado === 'jogo') atualizar(); else if (G.estado === 'menu' || G.estado === 'painel') padMenu();
-  if (G.estado === 'jogo' || G.estado === 'fimtela' || G.estado === 'painel') desenhar(); else { camX = (t / 40) % 400; cenaTitulo(t / 1000); }
+  if (G.estado === 'jogo' || G.estado === 'intro' || G.estado === 'bandeira') atualizar(); else if (G.estado === 'menu' || G.estado === 'painel' || G.estado === 'fimtela') padMenu();
+  if (G.estado === 'intro') telaIntro(); else if (G.estado === 'jogo' || G.estado === 'bandeira' || G.estado === 'fimtela' || G.estado === 'painel') desenhar(); else { camX = (t / 40) % 400; cenaTitulo(t / 1000); }
   ctx.imageSmoothingEnabled = false;
 }
 requestAnimationFrame(loop);
 mostrarHUD(false); focoInicial();
-window.__pulo = { G, P, iniciarFase, get estado() { return G.estado; } };
+window.__pulo = { G, P, iniciarFase, get estado() { return G.estado; }, get nivel() { return nivel; }, get fase() { return fase; } };
 /* RYAN STATION · Configurar controle (cada jogo tem a SUA configuração, com os nomes das ações daquele jogo)
    O jogo diz quais ações tem em window.RS_CONTROLE = { jogo, titulo, acoes: [{ k, nome, tipo: 'botao' | 'gatilho' | 'eixo', dica }] } */
 (() => {
