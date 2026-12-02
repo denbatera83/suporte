@@ -43,7 +43,7 @@ button { font-family: inherit; }
 .tb { width: 76px; height: 76px; border-radius: 50%; border: 3px solid #fff; color: #fff; font: 900 22px monospace; }
 #t-a { right: 24px; bottom: 40px; background: rgba(46,160,80,.8); } #t-b { right: 110px; bottom: 90px; background: rgba(60,120,255,.8); }
 #t-p { right: 16px; top: 16px; width: 48px; height: 48px; font-size: 18px; background: rgba(0,0,0,.5); border-radius: 10px; }
-@media (min-width: 900px) and (pointer: fine) { #toque { display: none; } }
+
 </style>
 </head>
 <body>
@@ -204,7 +204,8 @@ $('b-como').addEventListener('click', painelAjuda);
 $('b-botoes').addEventListener('click', () => window.rsArrumarBotoes && window.rsArrumarBotoes());
 $('fim-bt').addEventListener('click', () => { $('fim').hidden = true; if (G._fim === 'ganhou') { if (fase + 1 < FASES.length) { G.cp = null; iniciarFase(fase + 1); } else { if (G.pontos > G.melhor) { G.melhor = G.pontos; try { localStorage.setItem('pulo-melhor', G.melhor); } catch (e) {} } irMenu(); } } else if (G._fim === 'gameover') irMenu(); else iniciarFase(fase); });
 function irMenu() { G.estado = 'menu'; $('menu').hidden = false; mostrarHUD(false); focoInicial(); }
-function mostrarHUD(v) { $('hud').hidden = true; $('toque').hidden = !v; }
+const temToque = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: coarse)').matches;
+function mostrarHUD(v) { $('hud').hidden = true; $('toque').hidden = !(v && temToque); }
 function telaFim(tit, sub, tipo) { G._fim = tipo; $('fim-tit').textContent = tit; $('fim-sub').textContent = sub; $('fim').hidden = false; G.estado = 'fimtela'; mostrarHUD(false); setTimeout(() => $('fim-bt').focus(), 30); }
 // ---------------- física e colisão ----------------
 const GRAV = 420, V_AND = 72, V_COR = 120, V_PULO = 208;
@@ -329,7 +330,7 @@ function arbusto(x, baseY) { ctx.fillStyle = '#2fae3e'; const b = (dx, r) => { c
 
 function sprPipo() { if (P.oculto) return; let x = Math.round(P.x - camX), y = Math.round(P.y); if (P.invenc > 0 && P.morto <= 0 && Math.floor(P.invenc * 15) % 2) return; const dir = P.dir, no = P.morto > 0;
   const andando = P.chao && Math.abs(P.vx) > 8, passo = Math.floor(P.anim) % 2, voando = !P.chao && !no;
-  ctx.save(); if (dir < 0) { ctx.translate(Math.round(x * 2 + P.w), 0); ctx.scale(-1, 1); ctx.translate(-Math.round(x), 0); } // espelha
+  ctx.save(); if (dir < 0) { ctx.translate(x * 2 + P.w, 0); ctx.scale(-1, 1); } // espelha em volta do próprio Pipo
   const R = (a, b, w, h, cor) => { ctx.fillStyle = cor; ctx.fillRect(x + a, y + b, w, h); };
   // sombra de contorno (preto) pra destacar
   R(2, -1, 9, 16, '#20140a');
