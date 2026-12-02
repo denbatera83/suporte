@@ -82,39 +82,9 @@ ajustar(); addEventListener('resize', ajustar);
 
 // ---------------- fases (cada letra é um bloco) ----------------
 // # chão/terra  = tijolo  ? bloco-estrela  o moeda  ^ cano  P pipo(início)  c carango(inimigo)  s saltador  F bandeira  _ grama-topo
-const FASES = [
-`
-                                                                      o o o
-                            ?                          o o          #######
-                                                  o o         ___
-        o o o        ? = ? =                 ___  ###      c                    F
-       _______      ________               #####                              #
-                                      c                              c        ##
- P        c          c       ^^                  s            c              ###
-_____________________________^^_____________________________________________####
-#############################^^#####################################################`,
-`
-                 o o o                          ?                        o o o
-                _______            o o      =========          c   c    #######
-          ?                       ####                   ___
-   o o o                    c              ^              ###         s          F
-  ______      c    ___            ____     ^                                    #
-           ______  ###    s      #####     ^      c      ___      c            ##
- P                                         ^             ###                  ###
-____________________^^^^^_________________ ^ ___________________________________###
-####################^^^^^#################^^^###################################_###`,
-`
-       o o o o o                      ? ? ?                            o
-      __________        c  c                          c  c  c      _______
-                 ?              ___________                       #
-  o o    ___            s      ###########         ^^^^       s              F
- ____   #####                                      ^^^^                     #
-           c              c            ___         ^^^^        c           ##
- P              ^^              c      ###    o o  ^^^^                    ###
-_______________^^^_________________________________^^^^_____________________####
-###############^^^#################################^^^^##########################`];
+const FASES = ["\n\n\n\n\n                     ?\n\n\n                                                  o o o                                             #\n              ?    =?=?=                          ==?==       ?=?                                  ##\n                                        o o                             o o                       ###\n                            o o o                                                                ####\n  P                      c                      c        c                        c       s     #####     F\n________________________________________   _____________________________   _____________________________________\n########################################   #############################   #####################################", "\n\n\n\n\n           ?                          o o o\n                                                                      =?=\n\n                                                                                                            #\n          =?=                       ?==?==?                       ==?                                      ##\n                              o o                         o o o                     o o                   ###\n                    o o o                                                                                ####\n  P               c                     c    s                      c     c                    s    c   #####   F\n______________________________   _________________________    ______________________   _______________________________\n##############################   #########################    ######################   ###############################", "\n\n\n\n\n          o o                   ?\n                                                                              o o\n\n                                                                                                                    #\n        ?=?=?                 ===?===                                       ?=?=?                                  ##\n                        o o                   o o                     o o                       o o               ###\n                                                                                                                 ####\n  P            c    s             c   c   ^^            s     c                 c     s                 c   c   #####   F\n________________________    __________________    ____________________    ______________________    ________________________\n########################    ##################    ####################    ######################    ########################"];
 
-const CANOS = [[16, 44, 62], [8, 58, 72], [24, 64]];
+const CANOS = [[33, 66, 86], [24, 52, 90], [52, 90]];
 let fase = 0, nivel = null, camX = 0;
 const G = { vidas: 3, moedas: 0, pontos: 0, melhor: 0, estado: 'menu' };
 try { G.melhor = +localStorage.getItem('pulo-melhor') || 0; } catch (e) {}
@@ -151,7 +121,7 @@ function iniciarFase(f) { fase = ((f % FASES.length) + FASES.length) % FASES.len
 let AC = null, master = null;
 function audio() { if (AC) { if (AC.state !== 'running') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination); tocarMusica(); } catch (e) {} }
 function bip(f, d, tipo = 'square', v = 0.12, fim) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (fim) o.frequency.exponentialRampToValueAtTime(fim, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02); }
-const SFX = { pulo: () => bip(320, 0.15, 'square', 0.1, 620), moeda: () => { bip(988, 0.07, 'square', 0.09); bip(1319, 0.14, 'square', 0.09); }, pisar: () => bip(200, 0.1, 'square', 0.12, 80), estrela: () => { bip(523, 0.08); bip(784, 0.1); bip(1047, 0.14); }, morte: () => { bip(400, 0.2, 'sawtooth', 0.14, 80); bip(200, 0.4, 'sawtooth', 0.1, 50); }, fase: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => bip(f, 0.2, 'triangle', 0.12), i * 120)), vida: () => [659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bip(f, 0.12), i * 70)) };
+const SFX = { pulo: () => bip(320, 0.15, 'square', 0.1, 620), moeda: () => { bip(988, 0.07, 'square', 0.09); bip(1319, 0.14, 'square', 0.09); }, pisar: () => bip(200, 0.1, 'square', 0.12, 80), quebra: () => { bip(180, 0.08, 'square', 0.14, 60); bip(120, 0.12, 'sawtooth', 0.1, 50); }, estrela: () => { bip(523, 0.08); bip(784, 0.1); bip(1047, 0.14); }, morte: () => { bip(400, 0.2, 'sawtooth', 0.14, 80); bip(200, 0.4, 'sawtooth', 0.1, 50); }, fase: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => bip(f, 0.2, 'triangle', 0.12), i * 120)), vida: () => [659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bip(f, 0.12), i * 70)) };
 // musiquinha de fundo simples em loop
 let musT = 0; const MEL = [523, 523, 0, 523, 0, 415, 523, 0, 659, 0, 0, 0, 392, 0, 0, 0];
 function tocarMusica() { if (!AC) return; let i = 0; setInterval(() => { if (G.estado !== 'jogo' || !G.musica) return; const f = MEL[i % MEL.length]; if (f) bip(f, 0.12, 'triangle', 0.04); i++; }, 180); }
@@ -189,12 +159,12 @@ function direcoes(g) { const ax = g.axes; for (let i = 0; i < ax.length; i++) if
   r.b = perto(-0.143) || perto(0.143) || perto(0.428); r.e = perto(0.428) || perto(0.714) || perto(1); return r; }
 function botoes(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), std = g.mapping === 'standard', ax = g.axes, dh = direcoes(g);
   const mx = window.rsEixo ? window.rsEixo(g, 'MX') : undefined, sx = mx !== undefined ? mx : (Math.abs(ax[0] || 0) <= 1 ? ax[0] || 0 : 0), sy = Math.abs(ax[1] || 0) <= 1 ? ax[1] || 0 : 0;
-  const base = { A: std ? p(0) : p(2), B: p(1), ST: p(9), ESQ: p(14) || sx < -0.4 || dh.e, DIR: p(15) || sx > 0.4 || dh.d, CIMA: p(12) || dh.c || sy < -0.5, BAIXO: p(13) || dh.b || sy > 0.5 };
+  const base = { A: std ? (p(0) || p(3)) : (p(0) || p(2) || p(3)), B: std ? (p(1) || p(2)) : p(1), ST: p(9), ESQ: p(14) || sx < -0.4 || dh.e, DIR: p(15) || sx > 0.4 || dh.d, CIMA: p(12) || dh.c || sy < -0.5, BAIXO: p(13) || dh.b || sy > 0.5 };
   const r = window.rsAplicar ? window.rsAplicar(g, Object.assign({}, base)) : base;
   // direções: o que você configurou OU o direcional/analógico normal (nunca fica sem andar)
-  r.ESQ = r.ESQ || base.ESQ; r.DIR = r.DIR || base.DIR; r.CIMA = base.CIMA; r.BAIXO = base.BAIXO; return r; }
-function lerPad() { const g = padAtual(); const IN = { esq: false, dir: false, a: false, b: false, nvA: false, nvST: false };
-  if (g) { const b = botoes(g); IN.esq = b.ESQ; IN.dir = b.DIR; IN.a = b.A; IN.b = b.B; IN.nvA = b.A && !PAD.ant.A; IN.nvST = b.ST && !PAD.ant.ST; PAD.ant = b; } else PAD.ant = {};
+  r.ESQ = r.ESQ || base.ESQ; r.DIR = r.DIR || base.DIR; r.CIMA = base.CIMA; r.BAIXO = base.BAIXO; r.CIMAD = p(12) || dh.c; return r; }
+function lerPad() { const g = padAtual(); const IN = { esq: false, dir: false, a: false, b: false, cima: false, nvA: false, nvST: false };
+  if (g) { const b = botoes(g); IN.esq = b.ESQ; IN.dir = b.DIR; IN.a = b.A; IN.b = b.B; IN.cima = b.CIMAD; IN.nvA = b.A && !PAD.ant.A; IN.nvST = b.ST && !PAD.ant.ST; PAD.ant = b; } else PAD.ant = {};
   return IN; }
 
 // ---------------- menus ----------------
@@ -208,9 +178,9 @@ function pausa() { if (G.estado === 'jogo') abrirPainel('⏸ PAUSA', `<div class
   { p: v => { if (v === 'voltar') fecharPainel(); if (v === 'musica') { G.musica = !G.musica; pausa(); } if (v === 'botoes') { fecharPainel(); window.rsArrumarBotoes && window.rsArrumarBotoes(); } if (v === 'sair') { $('painel').hidden = true; irMenu(); } } });
   else if (G.estado === 'painel') fecharPainel(); }
 function painelAjuda() { abrirPainel('📖 COMO JOGAR', `<p><b>Pipo</b> precisa pegar as moedas 🪙 e chegar na <b>bandeira 🚩</b> no fim de cada fase.</p>
-  <p><b>🎮 Controle:</b> direcional anda · <b>A</b> pula (segure pra pular mais alto) · <b>B</b> corre · START pausa</p>
-  <p><b>⌨️ Teclado:</b> ← → andam · <b>Espaço</b> ou <b>↑</b> pula · <b>Shift</b> corre · P pausa</p>
-  <p><b>Dicas:</b> pule em cima dos <b>carangos</b> 🐛 pra derrotar · bata embaixo dos <b>blocos ★</b> pra soltar moedas · cuidado com os <b>espinhos</b> e os <b>buracos</b>!</p>`); }
+  <p><b>🎮 Controle:</b> direcional anda · <b>A</b> (ou ↑) pula, segure pra pular mais alto · <b>B</b> corre · START pausa</p>
+  <p><b>⌨️ Teclado:</b> ← → andam · <b>Espaço</b>, <b>↑</b> ou <b>Z</b> pula · <b>Shift</b> corre · P pausa</p>
+  <p><b>Dicas:</b> pule em cima dos <b>carangos</b> 🐛 pra derrotar · bata a cabeça embaixo dos <b>blocos ?</b> pra soltar moedas e <b>quebre os tijolos</b> 🧱 · cuidado com os <b>espinhos</b> e os <b>buracos</b>!</p>`); }
 function focaveis() { const c = !$('painel').hidden ? $('painel') : G.estado === 'menu' ? $('menu') : null; return c ? [...c.querySelectorAll('button')].filter(b => b.offsetParent !== null) : []; }
 function focar(el) { document.querySelectorAll('.pad-foco').forEach(e => e.classList.remove('pad-foco')); if (el) { el.classList.add('pad-foco'); try { el.focus({ preventScroll: true }); } catch (e) {} } }
 function focoInicial() { setTimeout(() => { const l = focaveis(); focar(l.find(b => b.classList.contains('principal')) || l[0]); }, 0); }
@@ -228,7 +198,7 @@ function irMenu() { G.estado = 'menu'; $('menu').hidden = false; mostrarHUD(fals
 function mostrarHUD(v) { $('hud').hidden = !v; $('toque').hidden = !v; }
 function telaFim(tit, sub, tipo) { G._fim = tipo; $('fim-tit').textContent = tit; $('fim-sub').textContent = sub; $('fim').hidden = false; G.estado = 'fimtela'; mostrarHUD(false); setTimeout(() => $('fim-bt').focus(), 30); }
 // ---------------- física e colisão ----------------
-const GRAV = 420, V_AND = 70, V_COR = 118, V_PULO = 185;
+const GRAV = 420, V_AND = 72, V_COR = 120, V_PULO = 208;
 let segurA = false;
 function colideTiles(e, n) { // move em x e y separados, resolvendo contra blocos sólidos
   e.chao = false;
@@ -239,7 +209,10 @@ function colideTiles(e, n) { // move em x e y separados, resolvendo contra bloco
   e.y += e.vy * dt; i0 = Math.floor(e.x / T); i1 = Math.floor((e.x + e.w) / T); j0 = Math.floor(e.y / T); j1 = Math.floor((e.y + e.h) / T);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (solido(n, i, j)) { if (e.vy > 0) { e.y = j * T - e.h - 0.01; e.vy = 0; e.chao = true; } else if (e.vy < 0) { e.y = (j + 1) * T + 0.01; e.vy = 0; if (e.cabeca) e.cabeca(i, j); } }
 }
+const CACOS = [];
 function bateBloco(i, j) { const c = nivel.grade[j][i];
+  if (c === 'B') { nivel.grade[j][i] = ' '; G.pontos += 50; SFX.quebra(); for (let k = 0; k < 4; k++) CACOS.push({ x: i * T + 4 + (k % 2) * 8, y: j * T + 4 + (k > 1 ? 8 : 0), vx: (k % 2 ? 1 : -1) * (40 + Math.random() * 30), vy: -160 - (k > 1 ? 0 : 60), t: 1.2 });
+    for (const en of nivel.inimigos) if (en.vivo && Math.abs(en.x + en.w / 2 - (i * T + 8)) < 14 && Math.abs(en.y + en.h - j * T) < 4) { en.vivo = false; en.morte = 0; G.pontos += 100; } return; }
   if (c === '?') { nivel.grade[j][i] = 'X'; SFX.estrela(); G.moedas++; G.pontos += 50; nivel.popMoeda = { x: i * T + 4, y: j * T - 8, vy: -120, t: 40 }; if (G.moedas % 20 === 0) { G.vidas++; SFX.vida(); } }
 }
 P.cabeca = bateBloco; P.bate = false;
@@ -250,7 +223,7 @@ function atualizar() {
   const pad = lerPad(); const ESQ = teclas.has('arrowleft') || teclas.has('a') || toque.esq || pad.esq;
   const DIR = teclas.has('arrowright') || teclas.has('d') || toque.dir || pad.dir;
   const COR = teclas.has('shift') || toque.b || pad.b;
-  const PULA = teclas.has(' ') || teclas.has('arrowup') || teclas.has('w') || toque.a || pad.a;
+  const PULA = teclas.has(' ') || teclas.has('arrowup') || teclas.has('w') || teclas.has('z') || toque.a || pad.a || pad.cima;
   if (pad.nvST) return pausa();
   if (P.morto > 0) { P.morto -= dt; P.vy += GRAV * dt; P.y += P.vy * dt; if (P.morto <= 0) reiniciarOuGameOver(); return; }
   // --- mover
@@ -269,6 +242,9 @@ function atualizar() {
   if (P.y > nivel.h * T + 20) matar();
   // --- moeda que saltou do bloco
   if (nivel.popMoeda) { const m = nivel.popMoeda; m.y += m.vy * dt; m.vy += 500 * dt; m.t--; if (m.t <= 0) nivel.popMoeda = null; }
+  // --- cacos dos tijolos
+  for (const k of CACOS) { k.vy += 600 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.t -= dt; }
+  for (let k = CACOS.length - 1; k >= 0; k--) if (CACOS[k].t <= 0) CACOS.splice(k, 1);
   // --- moedas
   for (const c of nivel.moedas) if (!c.pego && Math.abs((P.x + P.w / 2) - (c.x + 6)) < 11 && Math.abs((P.y + P.h / 2) - (c.y + 7)) < 13) { c.pego = true; G.moedas++; G.pontos += 10; SFX.moeda(); if (G.moedas % 20 === 0) { G.vidas++; SFX.vida(); } }
   // --- inimigos
@@ -375,6 +351,7 @@ function desenhar() {
   for (const c of nivel.moedas) sprMoeda(c);
   if (nivel.popMoeda) { ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(nivel.popMoeda.x - camX + 3, nivel.popMoeda.y + 6, 4, 0, 7); ctx.fill(); }
   for (const en of nivel.inimigos) sprInimigo(en);
+  for (const k of CACOS) { ctx.fillStyle = '#5a2600'; ctx.fillRect(Math.round(k.x - camX) - 1, Math.round(k.y) - 1, 7, 7); ctx.fillStyle = '#d06818'; ctx.fillRect(Math.round(k.x - camX), Math.round(k.y), 5, 5); }
   sprPipo();
   $('hud').innerHTML = `🧢 ${Math.max(0, G.vidas)}   🪙 ${G.moedas}   ⭐ ${G.pontos}`;
   if (msgT > 0) { ctx.fillStyle = '#000'; ctx.font = '900 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(msgTxt, LARG / 2 + 1, ALT / 2 + 1); ctx.fillStyle = '#ffd23f'; ctx.fillText(msgTxt, LARG / 2, ALT / 2); ctx.textAlign = 'left'; }
