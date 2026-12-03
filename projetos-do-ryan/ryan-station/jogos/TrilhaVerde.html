@@ -46,7 +46,7 @@ button { font-family: inherit; }
 .tecla { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--papel); color: #1a120a; font: 800 14px "Segoe UI", sans-serif; box-shadow: 0 3px 0 rgba(0,0,0,.5); }
 .tecla.redonda { border-radius: 50%; padding: 0; width: 30px; }
 #legenda { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); width: min(90vw, 760px); text-align: center; font: 600 clamp(16px, 2.1vw, 21px)/1.45 "Segoe UI", sans-serif; text-shadow: 0 2px 6px #000, 0 0 18px rgba(0,0,0,.8); transition: opacity .3s; }
-#legenda b { color: var(--sol); } #legenda b.nina { color: #8fe0ff; }
+#legenda b { color: var(--sol); } #legenda b.nina { color: #8fe0ff; } #legenda b.julia { color: #ffb070; } #legenda b.davi { color: #ff7060; }
 #olho { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); font: 800 13px "Segoe UI", sans-serif; letter-spacing: .2em; padding: 6px 14px; border-radius: 999px; transition: opacity .25s; }
 #olho.escondido { background: rgba(60,120,60,.55); } #olho.suspeita { background: rgba(200,150,30,.7); } #olho.visto { background: rgba(200,40,30,.8); }
 #vinheta { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); transition: background .5s; }
@@ -110,7 +110,7 @@ button { font-family: inherit; }
 
 <div class="painel" id="painel" hidden><div class="caixa"><h2 id="p-tit"></h2><div id="p-corpo" style="display:grid;gap:8px"></div></div></div>
 <div class="painel" id="nota" hidden><div class="caixa"><h2 id="n-tit"></h2><p id="n-txt"></p><p style="font-style:normal;font-size:13px;color:#7a5a30;margin-top:8px">Aperte qualquer botão para fechar</p></div></div>
-<div id="creditos" hidden><div class="rolo"><h1>TRILHA <span>VERDE</span></h1><p>Uma história de Ricardo e Nina</p><p>&nbsp;</p><p>Ideia: Ryan</p><p>Feito para o RYAN STATION</p><p>&nbsp;</p><p>Obrigado por jogar!</p><p>&nbsp;</p><p style="font-size:15px;opacity:.7">Aperte um botão para voltar ao menu</p></div></div>
+<div id="creditos" hidden><div class="rolo"><h1>TRILHA <span>VERDE</span></h1><p>Uma história de Ricardo e Nina</p><p>com Júlia, a exploradora, e Davi, o rapaz do lenço vermelho</p><p>&nbsp;</p><p>Ideia: Ryan</p><p>Feito para o RYAN STATION</p><p>&nbsp;</p><p>Obrigado por jogar!</p><p>&nbsp;</p><p style="font-size:15px;opacity:.7">Aperte um botão para voltar ao menu</p></div></div>
 
 <div id="toque" hidden>
   <div id="t-cam"></div>
@@ -178,20 +178,33 @@ const SOM = {
   objetivo: () => [523, 659, 784].forEach((f, i) => tom(f, 0.5, 'triangle', 0.06, null, i * 0.12)),
   passaro: () => { const f = rnd(2200, 3400); for (let i = 0; i < 3; i++) tom(f + rnd(-200, 200), 0.08, 'sine', 0.025, f * 1.25, i * 0.11); },
   pulo: () => ruido(0.1, 800, 0.08, 'bandpass'),
-  queda: () => ruido(0.2, 300, 0.2) };
+  queda: () => ruido(0.2, 300, 0.2),
+  escala: () => { ruido(0.15, 600, 0.12, 'bandpass', 0, 2); tom(160, 0.18, 'triangle', 0.05, 120, 0.05); },
+  arrasta: () => { ruido(0.3, 220, 0.18, 'bandpass', 0, 3); tom(70, 0.25, 'sawtooth', 0.025, 60); },
+  alarme: (k) => tom(k % 2 ? 1500 : 1000, 0.28, 'square', 0.05),
+  trovao: () => { ruido(2.6, 110, 0.7); ruido(1.2, 300, 0.25, 'lowpass', 0.05); },
+  rangido: () => { const f = rnd(70, 110); tom(f, 1.6, 'sawtooth', 0.02, f * 0.7); ruido(1.4, 180, 0.05, 'bandpass', 0, 6); },
+  sussurro: () => { for (let i = 0; i < 3; i++) ruido(0.5, rnd(1500, 2600), 0.035, 'bandpass', i * 0.35, 8); },
+  estalo: () => { ruido(0.08, 2000, 0.25, 'highpass'); ruido(0.6, 400, 0.12, 'lowpass', 0.05); },
+  susto: () => { tom(220, 0.9, 'sawtooth', 0.07, 90); tom(233, 0.9, 'sawtooth', 0.05, 95); ruido(0.7, 900, 0.15, 'bandpass', 0, 2); },
+  rugido: () => { tom(55, 2.2, 'sawtooth', 0.14, 38); tom(82, 1.8, 'sawtooth', 0.08, 50); ruido(2, 250, 0.35, 'lowpass'); },
+  passosLonge: () => { for (let i = 0; i < 4; i++) ruido(0.06, 900, 0.03, 'bandpass', i * 0.42, 2); },
+  luzOn: () => { tom(120, 0.6, 'square', 0.05, 240); ruido(0.3, 3000, 0.1, 'highpass', 0.1); } };
 // música: acordes suaves de violão (arpejos)
 const ACORDES = [[57, 64, 69, 72, 76], [53, 60, 65, 69, 72], [48, 55, 60, 64, 67], [55, 62, 67, 71, 74]];
-let musOn = false, musT = 0, musI = 0;
+const ACORDES_NOITE = [[52, 59, 64, 67, 71], [48, 55, 60, 63, 67], [50, 57, 62, 65, 69], [47, 54, 59, 62, 66]], ACORDES_TENSOS = [[45, 51, 57, 60, 63], [44, 50, 56, 59, 62], [46, 52, 58, 61, 64], [45, 48, 54, 57, 60]];
+let musOn = false, musT = 0, musI = 0, musModo = 0, falandoAgora = null;
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
-function tickMusica() { if (!AC || !musOn) return; if (AC.currentTime < musT) return; const a = ACORDES[(musI / 6 | 0) % ACORDES.length], k = musI % 6, n = a[[0, 2, 3, 4, 3, 2][k]];
+function tickMusica() { if (!AC || !musOn) return; if (AC.currentTime < musT) return; const A = [ACORDES, ACORDES_NOITE, ACORDES_TENSOS][musModo] || ACORDES, a = A[(musI / 6 | 0) % A.length], k = musI % 6, n = a[[0, 2, 3, 4, 3, 2][k]];
   const t = Math.max(AC.currentTime, musT); tom(midi(n), 2.2, 'triangle', 0.09, null, t - AC.currentTime, musGain); if (k === 0) tom(midi(a[0] - 12), 3.5, 'sine', 0.12, null, t - AC.currentTime, musGain);
-  musI++; musT = t + 0.42; }
+  if (musModo === 2 && k % 3 === 0) tom(midi(a[0] - 24), 1.4, 'sawtooth', 0.035, null, t - AC.currentTime, musGain);
+  musI++; musT = t + [0.42, 0.5, 0.26][musModo]; }
 // vozes (narração opcional) e legendas
 let falaFila = [], falaAte = 0;
 function falar(quem, txt, dur) { falaFila.push({ quem, txt, dur: dur || Math.max(2.2, txt.length * 0.065) }); }
-function tickFala(t) { const el = $('legenda'); if (t < falaAte) return; if (!falaFila.length) { if (el.innerHTML) { el.style.opacity = 0; setTimeout(() => { if (t >= falaAte && !falaFila.length) el.innerHTML = ''; }, 300); } return; }
-  const f = falaFila.shift(); falaAte = t + f.dur; el.style.opacity = 1; el.innerHTML = f.quem ? `<b class="${f.quem === 'Nina' ? 'nina' : ''}">${f.quem}:</b> ${f.txt}` : f.txt;
-  if (OPC.voz && 'speechSynthesis' in window && f.quem) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(f.txt); u.lang = 'pt-BR'; u.rate = 1.02; u.pitch = f.quem === 'Nina' ? 1.6 : 0.75; u.volume = 0.9; speechSynthesis.speak(u); } catch (e) {} } }
+function tickFala(t) { const el = $('legenda'); if (t < falaAte) return; falandoAgora = null; if (!falaFila.length) { if (el.innerHTML) { el.style.opacity = 0; setTimeout(() => { if (t >= falaAte && !falaFila.length) el.innerHTML = ''; }, 300); } return; }
+  const f = falaFila.shift(); falaAte = t + f.dur; falandoAgora = f.quem; el.style.opacity = 1; el.innerHTML = f.quem ? `<b class="${{ Nina: 'nina', 'Júlia': 'julia', Davi: 'davi' }[f.quem] || ''}">${f.quem}:</b> ${f.txt}` : f.txt;
+  if (OPC.voz && 'speechSynthesis' in window && f.quem) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(f.txt); u.lang = 'pt-BR'; u.rate = 1.02; u.pitch = { Nina: 1.6, 'Júlia': 1.2, Davi: 0.95 }[f.quem] || 0.75; u.volume = 0.9; speechSynthesis.speak(u); } catch (e) {} } }
 
 // =================== CONTROLES ===================
 window.RS_CONTROLE = { jogo: 'trilha-verde', titulo: 'Trilha Verde', acoes: [
@@ -318,7 +331,7 @@ function predio(x, z, w, d, h, i) { const m = MAT.predios[i % MAT.predios.length
   return me; }
 function arvore(x, z, s = 1, y = 0) { const g = new THREE.Group(); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.3 * s, 3.2 * s, 7), MAT.tronco); t.position.y = 1.6 * s; t.castShadow = true; g.add(t);
   for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(1.1, 1.7) * s, 0), k % 2 ? MAT.copa : MAT.copa2); c.position.set(rnd(-0.9, 0.9) * s, (3.2 + rnd(0, 1.6)) * s, rnd(-0.9, 0.9) * s); c.castShadow = true; g.add(c); }
-  g.position.set(x, y, z); cena.add(g); L.solidos.push({ x1: x - 0.3 * s, x2: x + 0.3 * s, y1: y, y2: y + 3 * s, z1: z - 0.3 * s, z2: z + 0.3 * s }); return g; }
+  g.position.set(x, y, z); cena.add(g); if (L.arvores) L.arvores.push({ g, f: Math.random() * 6, v: 0.6 + Math.random() * 0.5, a: 0.01 + Math.random() * 0.01 }); L.solidos.push({ x1: x - 0.3 * s, x2: x + 0.3 * s, y1: y, y2: y + 3 * s, z1: z - 0.3 * s, z2: z + 0.3 * s }); return g; }
 const CORES_CARRO = [0xb83a2a, 0x2a5a8a, 0xd0b040, 0x5a6a5a, 0x8a8a8a, 0x3a6a3a];
 function carro(x, z, rot = 0, cor) { const g = new THREE.Group(), m = mat(cor !== undefined ? cor : CORES_CARRO[(Math.random() * CORES_CARRO.length) | 0], { roughness: 0.6, metalness: 0.3 });
   const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 4.2), m); b.position.y = 0.65; g.add(b); const c = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 2.2), m); c.position.set(0, 1.35, -0.2); g.add(c);
@@ -377,6 +390,11 @@ function animar(p, an, dt) { const j = p.userData.j, s = j.s; an.f = (an.f || 0)
   if (nada) { alvo = Object.assign(alvo, { q: 0.55 * s, tr: 1.2, pE: Math.sin(f * 1.5) * 0.4, pD: -Math.sin(f * 1.5) * 0.4, jE: 0.3, jD: 0.3, bE: -2.6 + Math.sin(f) * 0.8, bD: -2.6 - Math.sin(f) * 0.8, cE: -0.4, cD: -0.4, cab: -0.9 }); }
   if (an.pose === 'levanta') Object.assign(alvo, { q: 0.75 * s, tr: 0.35, pE: -0.6, pD: -0.6, jE: 1.1, jD: 1.1, bE: -1.3, bD: -1.3, cE: -1.2, cD: -1.2, bEz: 0.4, bDz: -0.4 });
   if (an.pose === 'sobe') Object.assign(alvo, { tr: -0.1, bE: -2.8 + Math.sin(f * 2) * 0.4, bD: -2.8 - Math.sin(f * 2) * 0.4, pE: -0.9 + Math.sin(f * 2) * 0.5, pD: -0.9 - Math.sin(f * 2) * 0.5, jE: 1.2, jD: 1.2, cab: -0.3 });
+  if (an.ar && !nada && !an.pose) Object.assign(alvo, { tr: 0.12, pE: -0.75, pD: 0.2, jE: 1.25, jD: 0.45, bE: -0.9, bD: 0.5, cE: -0.5, cD: -0.4, bEz: 0.45, bDz: -0.45 });
+  if (an.pose === 'escala') Object.assign(alvo, { q: 0.85 * s, tr: 0.35, bE: -2.7, bD: -2.7, cE: -0.5, cD: -0.5, pE: -1.3, pD: -0.35, jE: 1.7, jD: 0.7, cab: 0.2, bEz: 0.15, bDz: -0.15 });
+  if (an.pose === 'empurra') Object.assign(alvo, { tr: 0.5, bE: -1.45, bD: -1.45, cE: -0.3, cD: -0.3, bEz: 0.12, bDz: -0.12, cab: 0.2 });
+  if (an.pose === 'medo') Object.assign(alvo, { tr: 0.25, bE: -1.1, bD: -1.1, cE: -1.9, cD: -1.9, bEz: -0.3, bDz: 0.3, cab: 0.1 });
+  if (an.pose === 'aponta') Object.assign(alvo, { bD: -1.6, cD: -0.05, bDz: 0.1 });
   if (an.pose === 'senta') Object.assign(alvo, { q: 0.48 * s, tr: 0.1, pE: -1.5, pD: -1.5, jE: 1.5, jD: 1.5, bE: -0.3, bD: -0.3, cE: -0.6, cD: -0.6 });
   if (an.pose === 'lanterna') { alvo.bD = -1.45; alvo.cD = -0.1; alvo.bDz = 0.05; }
   if (an.pose === 'carinho') Object.assign(alvo, { bD: -2.4, cD: -0.3, cab: -0.5 });
@@ -389,6 +407,14 @@ function animar(p, an, dt) { const j = p.userData.j, s = j.s; an.f = (an.f || 0)
   L2(j.quadril.position, 'y', alvo.q); L2(j.tronco.rotation, 'x', alvo.tr); L2(j.cabeca.rotation, 'x', alvo.cab - alvo.tr * 0.5);
   L2(j.pE.qu.rotation, 'x', alvo.pE); L2(j.pD.qu.rotation, 'x', alvo.pD); L2(j.pE.jo.rotation, 'x', alvo.jE); L2(j.pD.jo.rotation, 'x', alvo.jD);
   L2(j.bE.om.rotation, 'x', alvo.bE); L2(j.bD.om.rotation, 'x', alvo.bD); L2(j.bE.co.rotation, 'x', alvo.cE); L2(j.bD.co.rotation, 'x', alvo.cD); L2(j.bE.om.rotation, 'z', -alvo.bEz); L2(j.bD.om.rotation, 'z', -alvo.bDz);
+  // olhar em volta quando parado, piscar e mexer a boca ao falar
+  an.olhaT = (an.olhaT || 0) - dt; if (an.olhaT <= 0) { an.olhaT = 1.5 + Math.random() * 3.5; an.olhaAlvo = anda || an.pose ? 0 : (Math.random() - 0.5) * 1.1; }
+  j.cabeca.rotation.y = lerp(j.cabeca.rotation.y, an.olhaAlvo || 0, Math.min(1, dt * 3));
+  if (j.olhos) { an.piscaT = (an.piscaT === undefined ? Math.random() * 4 : an.piscaT) - dt; if (an.piscaT <= 0) an.piscaT = 2.2 + Math.random() * 3.5;
+    const fe = an.piscaT < 0.13 ? 0.1 : 1; j.olhos.forEach(o => { o.scale.y = lerp(o.scale.y, fe, Math.min(1, dt * 40)); }); }
+  if (j.bocaA) { const ab = an.fala ? 0.15 + Math.abs(Math.sin(an.t * 13)) * 0.85 * (0.6 + 0.4 * Math.sin(an.t * 5.3)) : 0.05; j.bocaA.scale.y = lerp(j.bocaA.scale.y, ab, Math.min(1, dt * 20)); }
+  if (p.userData.tranca) { const tr = p.userData.tranca; tr.rotation.x = lerp(tr.rotation.x, 0.15 + v * 0.45 + alvo.tr * 0.6 + Math.sin(f * 2) * 0.12 * anda + (an.ar ? -0.5 : 0), Math.min(1, dt * 6)); tr.rotation.z = Math.sin(f) * 0.15 * anda + Math.sin(an.t * 1.3) * 0.03; }
+  if (p.userData.cachecol) { const c = p.userData.cachecol; c.rotation.x = lerp(c.rotation.x, 0.15 + v * 1.0 + Math.sin(an.t * 8) * 0.1 * v + (an.ar ? -0.6 : 0), Math.min(1, dt * 6)); c.rotation.z = Math.sin(an.t * 2.1) * 0.08; }
   if (p.userData.rabos) p.userData.rabos.forEach((rb, i) => { const l = i ? 1 : -1; rb.rotation.x = Math.sin(f * 2 + i) * 0.22 * anda + 0.1 + ag * 0.3; rb.rotation.z = l * 0.5 + Math.sin(f + i) * 0.25 * anda; }); }
 
 // girafa (gentil)
@@ -431,15 +457,15 @@ function membro(r1, r2, comp, musc = 0, mPos = 0.35, seg = 18) { const p = [];
   for (let i = 1; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([r2 * Math.cos(a), -comp - r2 * Math.sin(a) * 0.7]); }
   return torno(p.reverse(), seg); }
 // deforma uma esfera para ter formato de cabeça (queixo, mandíbula, nuca, testa)
-function deformarCabeca(g, r, crianca) { const p = g.attributes.position, v = new THREE.Vector3();
+function deformarCabeca(g, r, crianca) { const p = g.attributes.position, v = new THREE.Vector3(), fj = typeof crianca === 'number' ? crianca : crianca ? 0.16 : 0.3;
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const ny = v.y / r, nz = v.z / r; let x = v.x, y = v.y * 1.1, z = v.z;
-    if (ny < 0) { const k = Math.pow(-ny, 1.4); x *= 1 - (crianca ? 0.16 : 0.3) * k; if (nz < 0) z *= 1 - 0.25 * k; else z += r * 0.05 * k * nz; }
+    if (ny < 0) { const k = Math.pow(-ny, 1.4); x *= 1 - fj * k; if (nz < 0) z *= 1 - 0.25 * k; else z += r * 0.05 * k * nz; }
     z *= nz < 0 ? 1.08 : 0.94; p.setXYZ(i, x, y, z); }
   g.computeVertexNormals(); return g; }
 const esfera = (r, w = 16, h = 12, ...a) => new THREE.SphereGeometry(r, w, h, ...a);
 
 function pessoa(o) {
-  const s = o.escala, g = new THREE.Group(), C = o.cores, crianca = !!o.crianca, gr = o.guerreiro ? 1.32 : 1;
+  const s = o.escala, g = new THREE.Group(), C = o.cores, crianca = !!o.crianca, fem = !!o.mulher, gr = o.guerreiro ? 1.32 : 1, formaCab = crianca ? true : fem ? 0.22 : false;
   const M = (cor, extra) => mat(cor, Object.assign({ roughness: 0.75 }, extra || {}));
   const pele = M(C.pele, { roughness: 0.55 }), camisa = M(C.camisa), calca = M(C.calca), sapato = M(C.sapato, { roughness: 0.6 }), cab = M(C.cabelo, { roughness: 0.9 });
   const parte = (geo, m, pai, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; pai.add(me); return me; };
@@ -451,6 +477,7 @@ function pessoa(o) {
   const pelve = parte(torno(P([[0, -0.13], [0.1, -0.125], [0.148, -0.07], [0.158, 0], [0.152, 0.08], [0, 0.09]])), calca, quadril); pelve.scale.z = 0.7;
   const tronco = piv(quadril, 0, 0.08 * s, 0);
   const perfilTronco = o.guerreiro ? [[0, -0.02], [0.15, 0], [0.158, 0.06], [0.152, 0.13], [0.156, 0.2], [0.176, 0.29], [0.202, 0.38], [0.218, 0.45], [0.212, 0.5], [0.17, 0.55], [0.09, 0.585], [0, 0.59]]
+    : fem ? [[0, -0.02], [0.15, 0], [0.148, 0.08], [0.128, 0.18], [0.132, 0.27], [0.152, 0.36], [0.158, 0.43], [0.148, 0.49], [0.112, 0.535], [0.058, 0.56], [0, 0.565]]
     : crianca ? [[0, -0.02], [0.15, 0], [0.158, 0.08], [0.152, 0.2], [0.16, 0.32], [0.17, 0.42], [0.165, 0.48], [0.13, 0.53], [0.06, 0.565], [0, 0.57]]
     : [[0, -0.02], [0.15, 0], [0.155, 0.1], [0.155, 0.22], [0.175, 0.35], [0.19, 0.45], [0.18, 0.51], [0.13, 0.56], [0.06, 0.585], [0, 0.59]];
   const geoT = torno(P(perfilTronco), 40);
@@ -459,6 +486,9 @@ function pessoa(o) {
       const sulco = (y > 0.12 * s && y < 0.47 * s) ? Math.exp(-Math.pow(x / (0.018 * s), 2)) * 0.012 * s : 0;
       const abd = (y > 0.12 * s && y < 0.34 * s) ? Math.exp(-Math.pow((Math.abs(x) - 0.04 * s) / (0.03 * s), 2)) * (0.5 + 0.5 * Math.cos((y - 0.12 * s) / (0.068 * s) * Math.PI * 2)) * 0.012 * s : 0;
       p.setZ(i, z + (peit + abd - sulco) * Math.min(1, z / (0.05 * s))); }
+    geoT.computeVertexNormals(); }
+  if (fem) { const p = geoT.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (z <= 0) continue;
+      const b = Math.exp(-Math.pow((y - 0.375 * s) / (0.055 * s), 2)) * Math.exp(-Math.pow((Math.abs(x) - 0.062 * s) / (0.055 * s), 2)) * 0.032 * s; p.setZ(i, z + b * Math.min(1, z / (0.05 * s))); }
     geoT.computeVertexNormals(); }
   const peito = parte(geoT, o.guerreiro ? pele : camisa, tronco); peito.scale.z = 0.64;
   if (o.guerreiro) {
@@ -475,22 +505,25 @@ function pessoa(o) {
   const pesc = piv(tronco, 0, 0.56 * s, 0);
   parte(torno(P([[0, -0.03], [0.07, -0.03], [0.06, 0.03], [0.054, 0.1], [0, 0.11]]), 16), pele, pesc);
   const cabeca = piv(pesc, 0, 0.16 * s, 0.01 * s);
-  const r = (crianca ? 0.15 : 0.115) * s;
-  parte(deformarCabeca(esfera(r, 30, 24), r, crianca), pele, cabeca);
+  const r = (crianca ? 0.15 : fem ? 0.108 : 0.115) * s;
+  parte(deformarCabeca(esfera(r, 30, 24), r, formaCab), pele, cabeca);
+  const olhosP = [];
   // olhos
   const er = r * (crianca ? 0.2 : 0.15), branco = M(0xf4efe8, { roughness: 0.3 }), iris = M(C.olhos || 0x5a3a1e, { roughness: 0.3 }), preto = M(0x0a0806, { roughness: 0.2 }), luzOlho = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (const lx of [-1, 1]) { const ex = lx * r * 0.36, ey = r * 0.08, ez = r * 0.86 - er * 0.45;
-    const ol = piv(cabeca, ex, ey, ez);
+    const ol = piv(cabeca, ex, ey, ez); olhosP.push(ol);
     parte(esfera(er, 14, 10), branco, ol).scale.z = 0.75;
     const ir = parte(esfera(er * 0.62, 12, 8), iris, ol, 0, 0, er * 0.55); ir.scale.z = 0.45;
     const pu = parte(esfera(er * 0.32, 10, 6), preto, ol, 0, 0, er * 0.68); pu.scale.z = 0.4;
     const br = new THREE.Mesh(esfera(er * 0.13, 6, 4), luzOlho); br.position.set(er * 0.22, er * 0.25, er * 0.78); ol.add(br);
     const palp = parte(esfera(er * 1.08, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.3), pele, ol); palp.rotation.x = -0.15;
-    const sob = parte(new THREE.BoxGeometry(er * 2.5, er * 0.42, er * 0.6), cab, cabeca, ex, ey + er * 1.45, r * 0.83); sob.rotation.set(-0.25, 0, -lx * 0.12);
+    const sob = parte(new THREE.BoxGeometry(er * 2.5, er * (fem ? 0.26 : 0.42), er * 0.6), cab, cabeca, ex, ey + er * 1.45, r * 0.83); sob.rotation.set(-0.25, 0, -lx * (o.bravo ? -0.1 : 0.12));
     const ore = parte(esfera(r * 0.2, 10, 8), pele, cabeca, lx * r * 0.95, -r * 0.02, -r * 0.05); ore.scale.set(0.42, 1, 0.68); }
-  const nariz = parte(esfera(r, 12, 10), pele, cabeca, 0, -r * 0.12, r * 0.9); nariz.scale.set(0.13, crianca ? 0.16 : 0.22, crianca ? 0.13 : 0.17);
-  const labio = M(crianca ? 0xc0605a : 0x9a5448, { roughness: 0.5 });
-  const boca = parte(new THREE.TorusGeometry(r * 0.17, r * 0.035, 6, 14, Math.PI), labio, cabeca, 0, -r * 0.4, r * (crianca ? 0.86 : 0.88)); boca.rotation.z = Math.PI; boca.scale.y = 0.55;
+  const nariz = parte(esfera(r, 12, 10), pele, cabeca, 0, -r * 0.12, r * 0.9); nariz.scale.set(fem ? 0.11 : 0.13, crianca ? 0.16 : fem ? 0.18 : 0.22, crianca ? 0.13 : fem ? 0.14 : 0.17);
+  const labio = M(crianca ? 0xc0605a : fem ? 0xb05a52 : 0x9a5448, { roughness: 0.5 });
+  const boca = parte(new THREE.TorusGeometry(r * 0.17, r * 0.035, 6, 14, Math.PI), labio, cabeca, 0, -r * 0.4, r * (crianca ? 0.86 : 0.88)); boca.rotation.z = Math.PI; boca.scale.y = 0.55; if (fem) boca.scale.set(1.05, 0.7, 1);
+  // boca aberta (aparece quando fala)
+  const bocaA = new THREE.Mesh(esfera(r * 0.12, 10, 6), M(0x4a1a18, { roughness: 0.6 })); bocaA.position.set(0, -r * 0.43, r * 0.86); bocaA.scale.set(1.2, 0.05, 0.4); cabeca.add(bocaA);
   if (crianca) for (const lx of [-1, 1]) { const bo = new THREE.Mesh(esfera(r * 0.14, 10, 6), new THREE.MeshBasicMaterial({ color: 0xff8a80, transparent: true, opacity: 0.28, depthWrite: false })); bo.position.set(lx * r * 0.52, -r * 0.2, r * 0.76); bo.scale.z = 0.3; cabeca.add(bo); }
   // cabelo / barba
   if (o.barba) { const b = parte(deformarCabeca(esfera(r * 1.04, 26, 16, 0, Math.PI, Math.PI * 0.6, Math.PI * 0.4), r * 1.04, false), cab, cabeca, 0, 0, r * 0.005);
@@ -499,10 +532,21 @@ function pessoa(o) {
     const big = parte(new THREE.TorusGeometry(r * 0.22, r * 0.055, 6, 16, Math.PI), cab, cabeca, 0, -r * 0.3, r * 0.9); big.scale.y = 0.5;
     boca.position.z = r * 0.99; boca.position.y = -r * 0.47; b.userData.barba = true; }
   if (o.careca) { const sombraCab = new THREE.Mesh(deformarCabeca(esfera(r * 1.005, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), r * 1.005, false), new THREE.MeshStandardMaterial({ color: 0x2a1a10, transparent: true, opacity: 0.12, depthWrite: false })); sombraCab.position.y = 0; cabeca.add(sombraCab); }
-  else { const topo = parte(deformarCabeca(esfera(r * 1.06, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), r * 1.06, crianca), cab, cabeca);
-    const tras = parte(deformarCabeca(esfera(r * 1.06, 22, 14, Math.PI, Math.PI, Math.PI * 0.3, Math.PI * 0.42), r * 1.06, crianca), cab, cabeca);
-    for (let k = 0; k < 5; k++) { const f = parte(esfera(r * 0.22, 10, 8), cab, cabeca, (k - 2) * r * 0.22, r * 0.84 - Math.abs(k - 2) * r * 0.06, r * 0.52 - Math.abs(k - 2) * r * 0.08); f.scale.set(1.1, 0.45, 0.6); f.rotation.z = (k - 2) * -0.25; }
-    for (const lx of [-1, 1]) { const lt = parte(esfera(r * 0.3, 10, 8), cab, cabeca, lx * r * 0.86, r * 0.2, r * 0.05); lt.scale.set(0.45, 1.1, 0.9); }
+  else { const topo = parte(deformarCabeca(esfera(r * 1.06, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.47), r * 1.06, formaCab), cab, cabeca);
+    const tras = parte(deformarCabeca(esfera(r * 1.06, 22, 14, Math.PI, Math.PI, Math.PI * 0.3, Math.PI * 0.42), r * 1.06, formaCab), cab, cabeca);
+    if (o.tranca || o.topete) { topo.rotation.x = -0.2; }
+    if (o.tranca) { // cabelo preso para trás, risca no meio, mechas soltas e trança comprida
+      for (const lx of [-1, 1]) { const sw = parte(esfera(r * 0.62, 16, 10), cab, cabeca, lx * r * 0.32, r * 0.62, r * 0.38); sw.scale.set(0.95, 0.5, 0.82); sw.rotation.z = lx * 0.5;
+        const me = parte(esfera(r * 0.2, 10, 8), cab, cabeca, lx * r * 0.86, -r * 0.42, r * 0.34); me.scale.set(0.32, 2.0, 0.42); me.rotation.z = lx * 0.12; }
+      const coque = parte(esfera(r * 0.34, 12, 10), cab, cabeca, 0, r * 0.15, -r * 1.0);
+      const tr = piv(cabeca, 0, -r * 0.05, -r * 1.12); g.userData.tranca = tr;
+      for (let k = 0; k < 10; k++) { const b = parte(esfera(r * (0.2 - k * 0.009), 10, 8), cab, tr, (k % 2 ? 1 : -1) * r * 0.05, -k * r * 0.3, -k * r * 0.17); b.scale.set(1, 1.3, 0.9); }
+      parte(new THREE.TorusGeometry(r * 0.1, r * 0.035, 6, 12), M(0x2a2420), tr, 0, -10 * r * 0.3 + r * 0.15, -r * 0.4).rotation.x = Math.PI / 2;
+    } else if (o.topete) { // topete para cima e lados curtos
+      for (let k = 0; k < 3; k++) { const f = parte(esfera(r * 0.3, 12, 10), cab, cabeca, (k - 1) * r * 0.3, r * 0.98 - Math.abs(k - 1) * r * 0.05, r * 0.5); f.scale.set(0.95, 1.05, 0.85); f.rotation.x = 0.7; f.rotation.z = (k - 1) * -0.25; }
+      const big = parte(esfera(r * 0.55, 14, 10), cab, cabeca, 0, r * 0.92, r * 0.05); big.scale.set(1.2, 0.42, 1.25);
+    } else for (let k = 0; k < 5; k++) { const f = parte(esfera(r * 0.22, 10, 8), cab, cabeca, (k - 2) * r * 0.22, r * 0.84 - Math.abs(k - 2) * r * 0.06, r * 0.52 - Math.abs(k - 2) * r * 0.08); f.scale.set(1.1, 0.45, 0.6); f.rotation.z = (k - 2) * -0.25; }
+    for (const lx of [-1, 1]) { const lt = parte(esfera(r * 0.3, 10, 8), cab, cabeca, lx * r * 0.86, r * 0.2, r * 0.05); lt.scale.set(o.topete ? 0.32 : 0.45, o.topete ? 0.8 : 1.1, 0.9); }
     if (o.rabo) { const cabD = M(C.cabelo, { roughness: 0.85, side: THREE.DoubleSide }), laco = M(C.lacinho, { roughness: 0.5 });
       // cabelo comprido caindo nas costas e dos lados
       const cortina = parte(new THREE.CylinderGeometry(r * 1.02, r * 1.2, r * 2.3, 24, 6, true, Math.PI * 0.42, Math.PI * 1.16), cabD, cabeca, 0, -r * 0.95, -r * 0.1); cortina.scale.z = 0.92;
@@ -518,22 +562,22 @@ function pessoa(o) {
         g.userData.rabos.push(tr); } } }
 
   // ----- braços com ombro, cotovelo e mão -----
-  const ombroX = (o.guerreiro ? 0.235 : crianca ? 0.19 : 0.205) * s;
+  const ombroX = (o.guerreiro ? 0.235 : crianca ? 0.19 : fem ? 0.178 : 0.205) * s, semManga = o.guerreiro || o.regata, maoM = C.luva !== undefined ? M(C.luva, { roughness: 0.7 }) : pele;
   const braco = lado => { const om = piv(tronco, lado * ombroX, 0.485 * s, 0);
-    parte(esfera(0.066 * s * gr, 14, 10), o.guerreiro || o.mangaCurta ? pele : camisa, om).scale.set(1, 1.05, 0.95);
-    parte(membro(0.054 * s * gr, 0.044 * s * gr, 0.27 * s, 0.01 * s * gr, 0.45), pele, om);
-    if (!o.guerreiro) { const manga = parte(membro(0.066 * s, 0.06 * s, (o.mangaCurta ? 0.1 : 0.27) * s), camisa, om); manga.position.y = 0.01 * s; }
+    parte(esfera((fem ? 0.056 : 0.066) * s * gr, 14, 10), semManga || o.mangaCurta ? pele : camisa, om).scale.set(1, 1.05, 0.95);
+    parte(membro((fem ? 0.046 : 0.054) * s * gr, (fem ? 0.038 : 0.044) * s * gr, 0.27 * s, (fem ? 0.005 : 0.01) * s * gr, 0.45), pele, om);
+    if (!semManga) { const manga = parte(membro(0.066 * s, 0.06 * s, (o.mangaCurta ? 0.1 : 0.27) * s), camisa, om); manga.position.y = 0.01 * s; }
     const co = piv(om, 0, -0.29 * s, 0);
     parte(esfera(0.045 * s * gr, 12, 8), pele, co);
-    parte(membro(0.046 * s * gr, 0.033 * s * gr, 0.25 * s, 0.009 * s * gr, 0.22), pele, co);
+    parte(membro((fem ? 0.039 : 0.046) * s * gr, (fem ? 0.029 : 0.033) * s * gr, 0.25 * s, (fem ? 0.005 : 0.009) * s * gr, 0.22), o.mangaLonga ? camisa : pele, co);
     const mao = piv(co, 0, -0.28 * s, 0), hs = s * Math.sqrt(gr);
-    const palma = parte(esfera(1, 12, 8), pele, mao, 0, -0.01 * hs, 0); palma.scale.set(0.022 * hs, 0.05 * hs, 0.04 * hs);
-    const dedos = parte(esfera(1, 12, 8), pele, mao, 0, -0.06 * hs, 0.005 * hs); dedos.scale.set(0.019 * hs, 0.042 * hs, 0.037 * hs); dedos.rotation.x = 0.25;
-    const ded = parte(esfera(1, 8, 6), pele, mao, -lado * 0.004 * hs, -0.02 * hs, 0.038 * hs); ded.scale.set(0.013 * hs, 0.032 * hs, 0.013 * hs); ded.rotation.x = -0.5;
+    const palma = parte(esfera(1, 12, 8), maoM, mao, 0, -0.01 * hs, 0); palma.scale.set(0.022 * hs, 0.05 * hs, 0.04 * hs);
+    const dedos = parte(esfera(1, 12, 8), maoM, mao, 0, -0.06 * hs, 0.005 * hs); dedos.scale.set(0.019 * hs, 0.042 * hs, 0.037 * hs); dedos.rotation.x = 0.25;
+    const ded = parte(esfera(1, 8, 6), maoM, mao, -lado * 0.004 * hs, -0.02 * hs, 0.038 * hs); ded.scale.set(0.013 * hs, 0.032 * hs, 0.013 * hs); ded.rotation.x = -0.5;
     return { om, co, mao }; };
   // ----- pernas com joelho e calçado -----
   const perna = lado => { const qu = piv(quadril, lado * 0.092 * s, -0.04 * s, 0);
-    parte(membro(0.084 * s, 0.06 * s, 0.42 * s, 0.01 * s, 0.25), calca, qu);
+    parte(membro((fem ? 0.078 : 0.084) * s, (fem ? 0.056 : 0.06) * s, 0.42 * s, 0.01 * s, 0.25), calca, qu);
     const jo = piv(qu, 0, -0.44 * s, 0);
     parte(membro(0.061 * s, 0.043 * s, 0.4 * s, 0.012 * s, 0.22), calca, jo);
     const pe = piv(jo, 0, -0.43 * s, 0);
@@ -542,8 +586,10 @@ function pessoa(o) {
     if (C.sola !== undefined) { const so = parte(esfera(1, 14, 6, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), M(C.sola), pe, 0, -0.01 * s, 0.035 * s); so.scale.set(0.062 * s, 0.03 * s, 0.135 * s); }
     return { qu, jo, pe }; };
   const bE = braco(-1), bD = braco(1), pE = perna(-1), pD = perna(1);
-  const j = { quadril, tronco, cabeca, bE, bD, pE, pD, s, peito, pesc };
+  const j = { quadril, tronco, cabeca, bE, bD, pE, pD, s, peito, pesc, olhos: olhosP, boca, bocaA };
   if (o.guerreiro) armadura(s, j, parte, piv, g, gr);
+  if (o.equip === 'exploradora') equipExploradora(s, j, parte, piv, g, M);
+  if (o.equip === 'lenco') equipLenco(s, j, parte, piv, g, M);
   g.userData.j = j;
   return g; }
 
@@ -587,6 +633,54 @@ function armadura(s, j, parte, piv, g, gr) {
   g.userData.machadoCostas = mc; g.userData.machadoMao = mm;
 }
 
+// Júlia, a exploradora: mochila com alças, alça cruzada, cinto com bolsinhas, bolso de perna com lanterna-rádio, botas altas e munhequeira
+function equipExploradora(s, j, parte, piv, g, M) {
+  const alca = M(0x3a3430, { roughness: 0.8 }), couro = M(0x6a4428, { roughness: 0.7 }), mochila = M(0x4a4844, { roughness: 0.85 }), verde = M(0x5a6038, { roughness: 0.9 }), metal = M(0x9a9a9a, { metalness: 0.6, roughness: 0.4 }), bota = M(0x5e4026, { roughness: 0.65 });
+  for (const lx of [-1, 1]) { const a = parte(new THREE.TorusGeometry(0.085 * s, 0.013 * s, 5, 16, Math.PI), alca, j.tronco, lx * 0.085 * s, 0.47 * s, -0.01 * s); a.rotation.y = Math.PI / 2; a.scale.set(1, 1, 1.3);
+    const f = parte(new THREE.BoxGeometry(0.024 * s, 0.2 * s, 0.012 * s), alca, j.tronco, lx * 0.085 * s, 0.37 * s, 0.1 * s); f.rotation.x = -0.25; parte(new THREE.BoxGeometry(0.03 * s, 0.018 * s, 0.016 * s), metal, f, 0, -0.05 * s, 0.004 * s); }
+  const mo = parte(new THREE.BoxGeometry(0.25 * s, 0.3 * s, 0.12 * s), mochila, j.tronco, 0, 0.33 * s, -0.16 * s); mo.rotation.x = 0.06;
+  const tampa = parte(esfera(0.13 * s, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mochila, mo, 0, 0.14 * s, 0); tampa.scale.set(0.98, 0.35, 0.5);
+  const rolo = parte(new THREE.CylinderGeometry(0.045 * s, 0.045 * s, 0.3 * s, 12), verde, mo, 0, 0.19 * s, -0.01 * s); rolo.rotation.z = Math.PI / 2;
+  parte(new THREE.BoxGeometry(0.17 * s, 0.11 * s, 0.04 * s), mochila, mo, 0, -0.07 * s, -0.075 * s); parte(new THREE.BoxGeometry(0.06 * s, 0.14 * s, 0.07 * s), verde, mo, 0.15 * s, -0.03 * s, 0);
+  const ga = piv(j.tronco, 0, 0.32 * s, 0); ga.rotation.z = -0.62; const anel = parte(new THREE.TorusGeometry(0.17 * s, 0.011 * s, 5, 40), couro, ga); anel.rotation.x = Math.PI / 2; anel.scale.set(1.05, 0.72, 1.55);
+  const cinto = parte(new THREE.CylinderGeometry(0.155 * s, 0.155 * s, 0.05 * s, 22, 1, true), couro, j.quadril, 0, 0.06 * s, 0); cinto.scale.z = 0.72; cinto.material.side = THREE.DoubleSide;
+  parte(new THREE.BoxGeometry(0.05 * s, 0.045 * s, 0.012 * s), metal, j.quadril, 0, 0.06 * s, 0.115 * s);
+  for (const [x, z] of [[-0.12, 0.05], [0.1, -0.08], [-0.05, -0.11]]) parte(new THREE.BoxGeometry(0.06 * s, 0.07 * s, 0.04 * s), couro, j.quadril, x * s, 0.03 * s, z * s);
+  // bolso na perna direita com lanterna-rádio
+  const bp = parte(new THREE.BoxGeometry(0.05 * s, 0.13 * s, 0.09 * s), couro, j.pD.qu, 0.075 * s, -0.16 * s, 0.01 * s);
+  for (const y of [-0.12, -0.22]) { const t = parte(new THREE.TorusGeometry(0.083 * s, 0.008 * s, 5, 16), couro, j.pD.qu, 0, y * s, 0); t.rotation.x = Math.PI / 2; }
+  const ant = parte(new THREE.CylinderGeometry(0.006 * s, 0.006 * s, 0.07 * s, 6), alca, bp, 0, 0.09 * s, 0.025 * s);
+  parte(new THREE.BoxGeometry(0.02 * s, 0.12 * s, 0.1 * s), M(0x7a6a48), j.pE.qu, -0.08 * s, -0.22 * s, 0.01 * s);
+  for (const p of [j.pE, j.pD]) { parte(torno([[0.058 * s, -0.43 * s], [0.06 * s, -0.33 * s], [0.064 * s, -0.24 * s], [0.07 * s, -0.22 * s]], 16), bota, p.jo);
+    const dob = parte(new THREE.TorusGeometry(0.066 * s, 0.01 * s, 5, 16), bota, p.jo, 0, -0.225 * s, 0); dob.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 3; k++) parte(new THREE.BoxGeometry(0.05 * s, 0.006 * s, 0.01 * s), alca, p.jo, 0, -(0.27 + k * 0.05) * s, 0.06 * s); }
+  const mu = parte(new THREE.TorusGeometry(0.034 * s, 0.012 * s, 6, 14), alca, j.bE.co, 0, -0.22 * s, 0); mu.rotation.x = Math.PI / 2;
+  const pu = parte(new THREE.TorusGeometry(0.032 * s, 0.006 * s, 6, 14), couro, j.bD.co, 0, -0.23 * s, 0); pu.rotation.x = Math.PI / 2; }
+// Davi, o rapaz do lenço vermelho: cachecol que cobre os ombros, tiras de couro no peito, faixa e saiote vermelhos, luvas, braçadeiras, joelheiras e botas
+function equipLenco(s, j, parte, piv, g, M) {
+  const verm = M(0xb02a1c, { roughness: 0.85, side: THREE.DoubleSide }), verm2 = M(0x7a1a12, { roughness: 0.85 }), couro = M(0x5a3820, { roughness: 0.7 }), metal = M(0xa8a8b0, { metalness: 0.7, roughness: 0.35 }), bota = M(0x5a3a22, { roughness: 0.6 });
+  const gola = parte(new THREE.TorusGeometry(0.075 * s, 0.032 * s, 8, 20), verm, j.tronco, 0, 0.56 * s, 0); gola.rotation.x = Math.PI / 2; gola.scale.y = 0.85;
+  const capa = parte(esfera(0.215 * s, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.36), verm, j.tronco, 0, 0.41 * s, 0); capa.scale.set(1.08, 0.75, 0.82);
+  const ponta = parte(new THREE.ConeGeometry(0.09 * s, 0.14 * s, 3), verm, j.tronco, 0, 0.42 * s, 0.13 * s); ponta.rotation.set(Math.PI + 0.25, 0, 0); ponta.scale.z = 0.35;
+  const cauda = piv(j.tronco, 0.05 * s, 0.53 * s, -0.12 * s); g.userData.cachecol = cauda;
+  const ca = parte(new THREE.BoxGeometry(0.08 * s, 0.26 * s, 0.015 * s), verm, cauda, 0, -0.13 * s, 0); ca.rotation.z = 0.08;
+  parte(new THREE.BoxGeometry(0.09 * s, 0.03 * s, 0.02 * s), verm2, cauda, 0.01 * s, -0.27 * s, 0);
+  for (const y of [0.28, 0.36]) { const t = parte(new THREE.TorusGeometry(0.16 * s, 0.012 * s, 5, 28), couro, j.tronco, 0, y * s, 0); t.rotation.x = Math.PI / 2; t.scale.y = 0.68;
+    parte(new THREE.BoxGeometry(0.035 * s, 0.03 * s, 0.012 * s), metal, j.tronco, 0.05 * s, y * s, 0.112 * s); }
+  parte(new THREE.BoxGeometry(0.008 * s, 0.4 * s, 0.01 * s), M(0x1e1e22), j.tronco, -0.015 * s, 0.22 * s, 0.112 * s);
+  for (const [b, lado] of [[j.bE, -1], [j.bD, 1]]) { const om = parte(esfera(0.066 * s, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), couro, b.om, lado * 0.005 * s, 0.005 * s, 0); om.scale.set(1, 0.55, 1.05); om.rotation.z = -lado * 0.4;
+    parte(torno([[0.042 * s, -0.25 * s], [0.046 * s, -0.17 * s], [0.052 * s, -0.08 * s], [0.05 * s, -0.06 * s]], 14), couro, b.co);
+    const t = parte(new THREE.TorusGeometry(0.05 * s, 0.006 * s, 5, 14), metal, b.co, 0, -0.1 * s, 0); t.rotation.x = Math.PI / 2; }
+  const faixa = parte(new THREE.CylinderGeometry(0.16 * s, 0.16 * s, 0.07 * s, 22, 1, true), verm2, j.quadril, 0, 0.06 * s, 0); faixa.scale.z = 0.72; faixa.material.side = THREE.DoubleSide;
+  const cinto = parte(new THREE.CylinderGeometry(0.163 * s, 0.163 * s, 0.025 * s, 22, 1, true), couro, j.quadril, 0, 0.02 * s, 0); cinto.scale.z = 0.73; cinto.material.side = THREE.DoubleSide;
+  parte(new THREE.BoxGeometry(0.06 * s, 0.07 * s, 0.05 * s), couro, j.quadril, 0.13 * s, 0, 0.03 * s);
+  const aba = (z, larg, alt) => { const p2 = piv(j.quadril, 0, 0.02 * s, z); const pl = parte(new THREE.BoxGeometry(larg * s, alt * s, 0.014 * s), verm, p2, 0, -alt / 2 * s, 0);
+    parte(new THREE.BoxGeometry(larg * s * 1.02, 0.016 * s, 0.02 * s), couro, pl, 0, -alt / 2 * s, 0); return p2; };
+  g.userData.avental = [aba(0.11 * s, 0.15, 0.3), aba(-0.11 * s, 0.2, 0.28)];
+  for (const p of [j.pE, j.pD]) { const jo = parte(esfera(0.055 * s, 12, 8), couro, p.jo, 0, 0.005 * s, 0.04 * s); jo.scale.set(1, 1.1, 0.6);
+    parte(torno([[0.058 * s, -0.43 * s], [0.061 * s, -0.3 * s], [0.068 * s, -0.17 * s], [0.074 * s, -0.15 * s]], 16), bota, p.jo);
+    const dob = parte(new THREE.TorusGeometry(0.072 * s, 0.013 * s, 5, 16), bota, p.jo, 0, -0.155 * s, 0); dob.rotation.x = Math.PI / 2; } }
+
 // =================== PEÇAS ESPECIAIS DAS FASES ===================
 function bloco(x1, z1, x2, z2, h, m, y = 0) { return caixa(x2 - x1, h, z2 - z1, m, (x1 + x2) / 2, y, (z1 + z2) / 2); }
 // barreira de tábuas pregadas (o machado quebra)
@@ -627,11 +721,83 @@ function vagalumes(x1, z1, x2, z2, n, cor = 0xd8ff70) { const geo = new THREE.Bu
 function placa(txt, x, y, z, rotY, cor = '#e8d8b0', fundo = '#3a2a1a', w = 3) { const t = texCanvas(512, 128, (g, W, H) => { g.fillStyle = fundo; g.fillRect(0, 0, W, H); g.strokeStyle = cor; g.lineWidth = 6; g.strokeRect(8, 8, W - 16, H - 16); g.fillStyle = cor; g.font = 'bold 54px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H / 2 + 4); });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 })); m.position.set(x, y, z); m.rotation.y = rotY; cena.add(m); return m; }
 
+// =================== PEÇAS DA CIDADE GIGANTE (noite com chuva) ===================
+const TEXN = [];
+function prepTexNoite() { if (TEXN.length) return;
+  const bases = ['#3a3e48', '#4a4238', '#2e3440', '#463a3a'];
+  for (let k = 0; k < 4; k++) { const acesas = []; const map = texCanvas(256, 256, (g, w, h) => { g.fillStyle = bases[k]; g.fillRect(0, 0, w, h); pintaRuido(g, w, h, ['rgba(0,0,0,.35)', 'rgba(255,255,255,.08)'], 900, 3);
+      for (let y = 14; y < h - 10; y += 32) for (let x = 12; x < w - 8; x += 30) { const on = Math.random() < 0.13; acesas.push([x, y, on]); g.fillStyle = on ? ['#ffd890', '#ffe8b8', '#ffc070', '#c8e0ff'][(Math.random() * 4) | 0] : (Math.random() < 0.5 ? '#141820' : '#1e2430'); g.fillRect(x, y, 18, 20); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x, y + 20, 18, 3); }
+      if (Math.random() < 0.7) { g.fillStyle = 'rgba(60,100,40,.3)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(Math.random() * w, h - Math.random() * 90, 20 + Math.random() * 30, 30 + Math.random() * 50, 0, 0, 7); g.fill(); } } });
+    const emis = texCanvas(256, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); for (const [x, y, on] of acesas) if (on) { g.fillStyle = '#ffd890'; g.fillRect(x, y, 18, 20); } });
+    for (const t of [map, emis]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } TEXN.push({ map, emis, mat: null }); } }
+function matNoite(k) { const t = TEXN[k % TEXN.length]; if (!t.mat || t.matQ !== OPC.q) { t.mat = mat(0xffffff, { map: t.map, emissive: 0xffffff, emissiveMap: t.emis, emissiveIntensity: 0.85, roughness: 0.9 }); t.matQ = OPC.q; } return t.mat; }
+// caixa com janelas do tamanho certo (escala as coordenadas da textura em vez de clonar a textura)
+function geoPredio(w, h, d) { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, lados = [d, d, w, w, w, w], alt = [h, h, d, d, h, h];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * Math.max(1, Math.round(lados[f] / 7.5)), uv.getY(k) * Math.max(1, Math.round(alt[f] / 7.5))); } return g; }
+function predioNoite(x1, z1, x2, z2, h, k) { const w = x2 - x1, d = z2 - z1, me = new THREE.Mesh(geoPredio(w, h, d), matNoite(k)); me.position.set((x1 + x2) / 2, h / 2, (z1 + z2) / 2); me.receiveShadow = true; cena.add(me);
+  L.solidos.push({ x1, x2, y1: 0, y2: h, z1, z2, mesh: me });
+  const bt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3), MAT.concreto); bt.position.set((x1 + x2) / 2, h + 0.25, (z1 + z2) / 2); cena.add(bt);
+  if (Math.random() < 0.4) { const an = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, rnd(4, 9), 5), MAT.metal); an.position.set(x1 + w * rnd(0.2, 0.8), h + 3, z1 + d * rnd(0.2, 0.8)); cena.add(an);
+    const lu = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); lu.position.set(an.position.x, h + 3 + an.geometry.parameters.height / 2, an.position.z); cena.add(lu); L.piscas.push({ m: lu, f: Math.random() * 6, v: rnd(1, 2) }); }
+  return me; }
+// fileira de prédios de um lado da rua
+function quarteirao(x1, x2, z1, z2, hMin, hMax) { let z = z1; let k = (Math.random() * 4) | 0; while (z > z2 + 0.5) { const d = Math.min(z - z2, rnd(9, 16)); predioNoite(x1, z - d, x2, z, rnd(hMin, hMax), k++); z -= d; } }
+// cidade enorme ao fundo (uma só malha instanciada)
+function horizonteCidade(n) { const tex = texCanvas(128, 256, (g, w, h) => { g.fillStyle = '#20242e'; g.fillRect(0, 0, w, h); for (let y = 6; y < h - 4; y += 12) for (let x = 6; x < w - 4; x += 12) { const on = Math.random() < 0.22; g.fillStyle = on ? ['#ffd890', '#ffe8b8', '#ffc070', '#b8d0ff'][(Math.random() * 4) | 0] : '#161a22'; g.fillRect(x, y, 6, 7); } });
+  tex.repeat.set(3, 8); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0); const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: tex, fog: false }), n), d = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { let x, z; do { x = rnd(-260, 260); z = rnd(-560, 140); } while (Math.abs(x) < 45 && z > -350); const h = rnd(30, 150) * (Math.abs(x) < 90 ? 1.2 : 1);
+    d.position.set(x, -2, z); d.scale.set(rnd(14, 30), h, rnd(14, 30)); d.rotation.y = Math.random() < 0.3 ? rnd(0, 1) : 0; d.updateMatrix(); im.setMatrixAt(i, d.matrix); c.setScalar(rnd(0.55, 1)); im.setColorAt(i, c); }
+  cena.add(im); }
+// carro com alarme: se pisar em cima, toca e chama as sombras
+function carroAlarme(x, z, rot) { const g = carro(x, z, rot, 0xc02018), s = L.solidos[L.solidos.length - 1]; s.alarme = true; s.luzes = [];
+  for (const dx of [-0.6, 0.6]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa020 })); l.position.set(dx, 0.75, 2.12); l.visible = false; g.add(l); s.luzes.push(l); } return g; }
+function dispararAlarme(s) { if (s.tocando) return; s.tocando = true; aviso('🚨 O alarme do carro! As sombras ouviram!'); tremor = Math.max(tremor, 0.1);
+  const cx = (s.x1 + s.x2) / 2, cz = (s.z1 + s.z2) / 2; for (const e of inimigos) if (Math.hypot(e.pos.x - cx, e.pos.z - cz) < 45 && e.estado !== 'caca') { e.estado = 'suspeita'; e.alvo.set(cx, 0, cz); e.t = 0; e.alerta = Math.max(e.alerta, 0.6); }
+  if (!FLAGS.dicaAlarme) { FLAGS.dicaAlarme = true; falar('Júlia', 'Saiam do carro vermelho! Esconde no mato, rápido!'); }
+  let t = 0, k = 0; L.anim.push(dt => { t += dt; if (t > k * 0.32) { SOM.alarme(k); s.luzes.forEach(l => { l.visible = k % 2 === 0; }); k++; } if (t > 5) { s.luzes.forEach(l => { l.visible = false; }); setTimeout(() => { s.tocando = false; }, 6000); return true; } }); }
+// caçamba que dá para empurrar
+function cacamba(x, z) { const g = new THREE.Group(), verde = mat(0x2e5a3a, { roughness: 0.6, metalness: 0.3 });
+  const c = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.3), verde); c.position.y = 0.75; g.add(c); const tampa = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.38), mat(0x1e3a26)); tampa.position.y = 1.39; tampa.rotation.x = -0.05; g.add(tampa);
+  for (const [dx, dz] of [[-0.9, -0.5], [0.9, -0.5], [-0.9, 0.5], [0.9, 0.5]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 10), MAT.escuro); r.rotation.z = Math.PI / 2; r.position.set(dx, 0.15, dz); g.add(r); }
+  const tx = placa('EMPURRE', 0, 0.8, 0.66, 0, '#f0e0a0', '#2e5a3a', 1.4); cena.remove(tx); g.add(tx);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); cena.add(g);
+  const s = { x1: x - 1.1, x2: x + 1.1, y1: 0, y2: 1.4, z1: z - 0.65, z2: z + 0.65, empurra: g.position }; L.solidos.push(s); return s; }
+// chuva que acompanha a câmera e raios
+function chuva(n) { const pos = new Float32Array(n * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const lin = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9ab0d0, transparent: true, opacity: 0.35 })); lin.frustumCulled = false; cena.add(lin);
+  const gotas = []; for (let i = 0; i < n; i++) gotas.push([rnd(-22, 22), rnd(-2, 22), rnd(-22, 22), rnd(18, 26)]);
+  L.anim.push(dt => { const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (let i = 0; i < n; i++) { const g = gotas[i]; g[1] -= g[3] * dt; if (g[1] < -4) { g[1] = 20; g[0] = rnd(-22, 22); g[2] = rnd(-22, 22); }
+      const k = i * 6; pos[k] = cx + g[0]; pos[k + 1] = cy + g[1]; pos[k + 2] = cz + g[2]; pos[k + 3] = cx + g[0] + 0.05; pos[k + 4] = cy + g[1] + 0.55; pos[k + 5] = cz + g[2]; }
+    geo.attributes.position.needsUpdate = true; }); }
+function tempestade() { let prox = rnd(6, 12), flash = 0;
+  L.anim.push(dt => { prox -= dt; if (prox <= 0 && !cutsceneAtiva) { prox = rnd(9, 22); flash = 0.35; setTimeout(() => SOM.trovao(), rnd(300, 1400)); }
+    if (flash > 0) { flash -= dt; const k = flash > 0.22 || (flash < 0.15 && flash > 0.08) ? 1 : 0.2; hemi.intensity = L.hemiBase + k * 2.6 * (L.noTunel ? 0.15 : 1); }
+    else hemi.intensity = lerp(hemi.intensity, L.hemiBase, Math.min(1, dt * 6)); }); }
+// olhos brilhando nas janelas escuras (somem quando você chega perto)
+function olhosJanelas(lista) { const m = new THREE.MeshBasicMaterial({ color: 0xff4a3a }); const pares = [];
+  for (const [x, y, z, rotY] of lista) { const g = new THREE.Group(); for (const dx of [-0.13, 0.13]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), m); o.position.x = dx; o.scale.y = 0.6; g.add(o); } g.position.set(x, y, z); g.rotation.y = rotY; cena.add(g); pares.push({ g, t: rnd(0, 5) }); }
+  L.anim.push(dt => { for (const p of pares) { p.t -= dt; const d = Math.hypot(p.g.position.x - J.pos.x, p.g.position.z - J.pos.z); if (p.t < 0) p.t = rnd(2, 6);
+      p.g.visible = d > 13 && p.t > 0.15; p.g.lookAt(J.pos.x, p.g.position.y, J.pos.z); } }); }
+// barulhos que dão medo de vez em quando
+function sonsAssustadores() { let t = 8; L.anim.push(dt => { t -= dt; if (t <= 0) { t = rnd(10, 20); if (cutsceneAtiva || !emJogo) return; [SOM.rangido, SOM.sussurro, SOM.passosLonge, SOM.estalo][(Math.random() * 4) | 0](); } }); }
+// papéis voando com o vento
+function papeis(n, x1, x2, z1, z2) { const m = new THREE.MeshLambertMaterial({ color: 0xd8d0c0, side: THREE.DoubleSide }), ps = [];
+  for (let i = 0; i < n; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), m); p.position.set(rnd(x1, x2), rnd(0.1, 2), rnd(z1, z2)); cena.add(p); ps.push({ p, v: V3(rnd(1, 3), 0, rnd(-1, 1)), f: rnd(0, 6) }); }
+  L.anim.push(dt => { for (const o of ps) { o.f += dt; o.p.position.x += o.v.x * dt; o.p.position.z += o.v.z * dt; o.p.position.y = 0.3 + Math.abs(Math.sin(o.f * 1.3)) * 1.6; o.p.rotation.set(o.f * 3, o.f * 2, o.f); if (o.p.position.x > x2) o.p.position.x = x1; } }); }
+// pássaros voando em bando (dias de sol)
+function passaros(n, cx, cz, raio, alt) { const m = new THREE.MeshBasicMaterial({ color: 0x2a2420, side: THREE.DoubleSide }), bs = [];
+  for (let i = 0; i < n; i++) { const g = new THREE.Group(); const asas = []; for (const l of [-1, 1]) { const piv = new THREE.Group(); const a = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.18), m); a.position.x = l * 0.28; a.rotation.x = -Math.PI / 2; piv.add(a); g.add(piv); asas.push([piv, l]); }
+    const corpo = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), m); corpo.scale.z = 2.2; g.add(corpo); cena.add(g); bs.push({ g, asas, a: rnd(0, 6.3), r: raio * rnd(0.7, 1.1), y: alt + rnd(-3, 3), v: rnd(0.25, 0.4), f: rnd(0, 6) }); }
+  L.anim.push(dt => { for (const b of bs) { b.a += dt * b.v; b.f += dt * 11; const x = cx + Math.cos(b.a) * b.r, z = cz + Math.sin(b.a) * b.r; b.g.position.set(x, b.y + Math.sin(b.a * 3) * 1.5, z); b.g.rotation.y = -b.a; b.asas.forEach(([p, l]) => { p.rotation.z = l * Math.sin(b.f) * 0.7; }); } }); }
+
 const NOTAS = {
   n1: { t: 'Diário de uma jardineira', txt: 'As plantas cresceram tão rápido que cobriram as ruas em uma semana. Depois vieram as sombras. Elas não gostam de luz! Guardem lanternas e pilhas. E cuidem das crianças.' },
   n2: { t: 'Aviso do shopping', txt: 'ATENÇÃO: o andar de baixo alagou. Usem a jangada de paletes para atravessar a água. Crianças não devem nadar sozinhas! A saída é pela porta grande do fundo.' },
   n3: { t: 'Bilhete do Seu Zé, o lenhador', txt: 'A ponte caiu na última chuva. Deixei uma tábua e uma corda aqui na cabana. Com duas tábuas e uma corda dá para arrumar. Boa viagem, viajante!' },
-  n4: { t: 'Recado na cerca', txt: 'As girafas deste campo são mansas. Elas adoram folhas fresquinhas! A cidade das luzes fica depois do morro. Vocês estão quase lá.' } };
+  n4: { t: 'Recado na cerca', txt: 'As girafas deste campo são mansas. Elas adoram folhas fresquinhas! A cidade das luzes fica depois do morro. Vocês estão quase lá.' },
+  n5: { t: 'Mapa rabiscado', txt: 'A TORRE DA LUZ fica no fim da Avenida Central. Os holofotes dela espantam qualquer sombra, até a GIGANTE. Cuidado: NÃO pise nos carros vermelhos, o alarme ainda funciona! O túnel do metrô é escuro: andem abaixados.' } };
 
 // =================== CAPÍTULOS ===================
 const FASES = [null,
@@ -649,7 +815,7 @@ const FASES = [null,
   // carros e árvores na rua
   const amarelo = carro(-3.5, -12, 0.3, 0xd8b030); carro(4, -6, 1.4); carro(-5, 3, -0.2); carro(3.6, -17.5, 0.1); carro(-4.2, -35, 2.9); carro(4.5, -42, 1.7); carro(1.5, -31, -0.4);
   arvore(6.6, -2.5, 1.1); arvore(-7, -16, 1.2); arvore(7, -33, 1); arvore(-6.8, -45, 1.3); poste(7.6, -8); poste(-7.6, -27); poste(7.6, -46);
-  caixote(-6.5, -40, 1); caixote(6.2, -21, 0.9);
+  caixote(-6.5, -40, 1); caixote(6.2, -21, 0.9); passaros(7, 0, -40, 26, 24);
   // passo 1: lanterna no porta-malas do carro amarelo
   if (!INV.lanterna) { const it = itemMesh('lanterna'); it.position.set(-3.5 + Math.sin(0.3) * -2.3, 1.0, -12 + Math.cos(0.3) * -2.3); cena.add(it); L.brilhos.push(it);
     inter({ x: -4.2, z: -14.3, r: 2.2, txt: 'Abrir o porta-malas', fn: async () => { cena.remove(it); SOM.porta(); await espera(0.4); pegarLanterna();
@@ -662,7 +828,7 @@ const FASES = [null,
   gatilho(-9, -30, 9, -26, () => checkpoint('c1b'));
   // passo 3: muro com portão trancado e janela alta
   bloco(-19, -50.5, -1.6, -49.5, 3.4, MAT.concreto); bloco(5.9, -50.5, 19, -49.5, 3.4, MAT.concreto); bloco(1.6, -50.5, 4.1, -49.5, 3.4, MAT.concreto);
-  bloco(4.1, -50.5, 5.9, -49.5, 2.05, MAT.concreto); caixa(1.8, 0.4, 1, MAT.concreto, 5, 3.0, -50, false);
+  bloco(4.1, -50.5, 5.9, -49.5, 2.05, MAT.concreto); L.solidos[L.solidos.length - 1].semEscalar = true; caixa(1.8, 0.4, 1, MAT.concreto, 5, 3.0, -50, false);
   trepadeira(-6, 0, -49.45, 6, 3.2, 0); trepadeira(12, 0, -49.45, 6, 3, 0);
   const portao = new THREE.Group(); for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 6), MAT.ferrugem); b.position.set(-1.45 + k * 0.36, 1.5, 0); portao.add(b); }
   for (const y of [0.4, 2.6]) { const t = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.08), MAT.ferrugem); t.position.y = y; portao.add(t); } portao.position.set(0, 0, -50); cena.add(portao);
@@ -818,7 +984,7 @@ const FASES = [null,
     if (Math.random() < 0.35) { const an = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5040, fog: false })); an.position.set(x, h - 5.5, z); cena.add(an); } }
   for (let k = 0; k < 7; k++) { const mo = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshLambertMaterial({ color: 0x4e6a3a, fog: false })); mo.position.set(-150 + k * 50 + rnd(-10, 10), -9, rnd(-205, -195)); mo.scale.set(rnd(40, 60), rnd(12, 17), 18); cena.add(mo); }
   const campo = new THREE.Mesh(new THREE.CircleGeometry(420, 40), mat(0x6a8434)); campo.rotation.x = -Math.PI / 2; campo.position.y = -0.6; campo.receiveShadow = true; cena.add(campo);
-  item('nota', 2.8, -22, L.relevo(2.8, -22) + 0.02, 'n4');
+  item('nota', 2.8, -22, L.relevo(2.8, -22) + 0.02, 'n4'); passaros(9, 0, -40, 34, 22); passaros(5, -20, -70, 18, 30);
   if (!FLAGS.folhas) inter({ x: -7, z: -12.2, r: 2.4, txt: 'Pegar folhas', fn: async () => { FLAGS.folhas = true; SOM.pegar(); aviso('🌿 Você pegou folhas fresquinhas'); falar('Nina', 'Agora vamos dar pra girafa da cerca!'); objetivo('Leve a Nina até a girafa da cerquinha'); } });
   if (!FLAGS.girafa) inter({ x: 3.3, z: -32, r: 2.4, txt: 'Levantar a Nina até a girafa', cond: () => FLAGS.folhas, nao: 'Primeiro pegue folhas na árvore baixinha', fn: async () => {
     await cutscene(async () => { pararNina(); const y0 = L.relevo(3.3, -32); J.pos.set(3.2, y0, -32); J.rot = Math.PI / 2; NINA.pos.set(3.65, y0, -32); NINA.rot = Math.PI / 2;
@@ -830,6 +996,174 @@ const FASES = [null,
   gatilho(-8, -84, 8, -72, () => { if (!FLAGS.girafa) return false; final(); });
   L.cps = { c4a: [0, 4, Math.PI], c4b: [2, -30, Math.PI] };
   if (cp === 'c4a') L.inicio = async () => { await espera(1); falar('Nina', 'Ricardo! Olha! GIRAFAS DE VERDADE!'); falar('Ricardo', 'Calma, calma. Elas são mansas.'); objetivo('Pegue folhas na árvore baixinha'); };
+} },
+// ---------- CAPÍTULO 5 ----------
+{ nome: 'A Cidade Gigante', montar(cp) {
+  L.amb = { ceu: [0x04060c, 0x161c2c, 0x3a4458], solDir: V3(0.3, 0.75, -0.5), solCor: 0x8a9ac8, solInt: 0.85, hemi: [0x485478, 0x121418, 0.5], neblina: [0x0c1018, 0.014], exp: 1.25, escuro: true, lua: false };
+  prepTexNoite(); L.piscas = []; L.hemiBase = 0.5;
+  const carroN = (x, z, r) => carro(x, z, r, [0x2a5a8a, 0xd0b040, 0x5a6a5a, 0x8a8a8a, 0x3a6a3a, 0xe0e0d8][(Math.random() * 6) | 0]);
+  const asfalto = mat(0x8a8a90, { map: TEX.asfalto, roughness: OPC.q >= 2 ? 0.35 : 0.85, metalness: 0.1 }); // asfalto molhado
+  const chaoA = (x1, z1, x2, z2) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), texRep(asfalto, (x2 - x1) / 6, (z2 - z1) / 6)); me.rotation.x = -Math.PI / 2; me.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); me.receiveShadow = true; cena.add(me); };
+  chaoA(-12, -112, 12, 14); chaoA(-12, -182, 12, -112); chaoA(-10, -312, 10, -232);
+  for (const x of [-10.5, 10.5]) chaoRet(x - 1.5, -110, x + 1.5, 12, MAT.calcada, 0.02, 4, false);
+  // ===== prédios enormes dos dois lados =====
+  predioNoite(-14, 12, 14, 22, 40, 2);
+  quarteirao(-34, -12, 12, -110, 24, 70); quarteirao(12, 34, 12, -110, 28, 80);
+  quarteirao(-34, -12, -120, -182, 30, 70); quarteirao(12, 34, -120, -182, 30, 75);
+  quarteirao(-32, -10, -236, -305, 26, 85); quarteirao(10, 32, -236, -305, 30, 90);
+  horizonteCidade([70, 130, 220, 280][OPC.q]);
+  const chaoLonge = new THREE.Mesh(new THREE.CircleGeometry(600, 32), new THREE.MeshBasicMaterial({ color: 0x07090e })); chaoLonge.rotation.x = -Math.PI / 2; chaoLonge.position.y = -2.2; cena.add(chaoLonge);
+  // ===== Torre da Luz (dá para ver de qualquer lugar) =====
+  const torre = new THREE.Group(), tz = -345;
+  const corpoT = new THREE.Mesh(new THREE.CylinderGeometry(7, 10, 120, 16), new THREE.MeshBasicMaterial({ color: 0x2a3040, fog: false })); corpoT.position.y = 60; torre.add(corpoT);
+  for (let y = 10; y < 118; y += 8) { const a = new THREE.Mesh(new THREE.CylinderGeometry(7.2 + (120 - y) / 40, 7.2 + (120 - y) / 40, 0.8, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd890, fog: false })); a.position.y = y; torre.add(a); }
+  const coroa = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff0b0, fog: false })); coroa.position.y = 124; torre.add(coroa);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.18, fog: false, depthWrite: false })); halo.position.y = 124; torre.add(halo);
+  const feixe = new THREE.Mesh(new THREE.ConeGeometry(30, 260, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.08, fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  feixe.geometry.translate(0, -130, 0); const pivF = new THREE.Group(); pivF.position.y = 124; pivF.add(feixe); feixe.rotation.x = Math.PI / 2 + 0.25; torre.add(pivF);
+  torre.position.set(0, -2, tz); cena.add(torre);
+  L.anim.push(dt => { pivF.rotation.y += dt * 0.35; halo.scale.setScalar(1 + Math.sin(tempo * 2) * 0.06); for (const p of L.piscas) p.m.visible = Math.sin(tempo * p.v * 3 + p.f) > 0; });
+  // ===== clima: chuva, raios, olhos nas janelas, barulhos e papéis =====
+  chuva([350, 800, 1600, 2400][OPC.q]); tempestade(); sonsAssustadores(); papeis(OPC.q ? 10 : 4, -11, 11, -100, 8);
+  olhosJanelas([[-11.95, 7, -20, Math.PI / 2], [11.95, 11, -55, -Math.PI / 2], [-11.95, 4.5, -78, Math.PI / 2], [11.95, 6, -100, -Math.PI / 2], [-11.95, 9, -140, Math.PI / 2], [11.95, 5, -175, -Math.PI / 2], [-9.95, 6, -250, Math.PI / 2], [9.95, 8, -275, -Math.PI / 2], [-9.95, 12, -290, Math.PI / 2]]);
+  // postes com luz piscando
+  const lampM = new THREE.MeshBasicMaterial({ color: 0xffd8a0 }), lamps = [];
+  for (const [x, z] of [[-9, -6], [9, -26], [-9, -58], [9, -82], [-9, -104], [9, -176], [-8, -250], [8, -272], [-8, -294]]) { poste(x, z); const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lampM.clone()); l.position.set(x + 0.95 * Math.sign(-x) * -1 + (x < 0 ? 1 : -0.05), 5.75, z); l.position.x = x + 0.95; cena.add(l); lamps.push({ l, f: Math.random() * 9 }); }
+  const lampLuz = OPC.q > 0 ? [new THREE.PointLight(0xffc880, 1.1, 14), new THREE.PointLight(0xffc880, 1.1, 14)] : [];
+  lampLuz.forEach(p => cena.add(p));
+  L.anim.push(dt => { for (const o of lamps) { o.f += dt; const on = Math.sin(o.f * 7) + Math.sin(o.f * 13.3) > -1.4; o.l.material.color.setHex(on ? 0xffd8a0 : 0x302820); }
+    // as 2 luzes de verdade vão para os postes mais perto do jogador
+    if (lampLuz.length) { const perto = lamps.slice().sort((a, b) => a.l.position.distanceToSquared(J.pos) - b.l.position.distanceToSquared(J.pos)); lampLuz.forEach((p, i) => { p.position.copy(perto[i].l.position); p.position.y -= 0.4; p.intensity = perto[i].l.material.color.r > 0.5 ? 1.1 : 0.05; }); } });
+  // árvores de praça balançando na tempestade
+  for (const [x, z] of [[-10, -30], [10, -64], [-10, -96], [9.5, -170], [-9.5, -178]]) arvore(x, z, 1.1);
+  // ====== TRECHO 1: avenida da entrada e o paredão de carros ======
+  carroN(-4, -6, 0.2); carroN(5, 2, -0.3); carroN(-6.5, -20, 1.4); carroN(3.5, -24, 2.9); caixote(-10, -12, 1); caixote(10.4, -16, 0.9); caixote(10.4, -17.1, 0.8);
+  for (const [k, x] of [-10, -5.8, -1.6, 2.6, 6.8, 11].entries()) carroN(x, -44 + (k % 2 ? 0.25 : -0.2), Math.PI / 2 + rnd(-0.04, 0.04));
+  placa('AVENIDA CENTRAL', 0, 6.5, 11.9, Math.PI, '#e8f0ff', '#1a3060', 5);
+  item('pilha', 8, -8, 0, 'p5a'); item('pilha', -9, -33, 0, 'p5b');
+  const julia = criarAmigo('Júlia', pessoa({ escala: 0.98, cores: CORES_JULIA, mulher: true, regata: true, tranca: true, equip: 'exploradora' }), 2.6, -44, Math.PI * 0, FLAGS.julia, 2.6);
+  if (!FLAGS.julia) { julia.pos.y = 1.7; julia.rot = 0;
+    gatilho(-12, -30, 12, -24, () => { (async () => { await cutscene(async () => { pararNina(); camFoco(V3(2.6, 2.2, -44), V3(-1.5, 2.8, -33)); julia.pose = 'aceno';
+        falar('Júlia', 'Ei! Vocês aí! Aqui em cima!', 2.4); await espera(2.4); julia.pose = null; pularPara(julia, V3(2.4, 0, -40.6)); await espera(1);
+        await moverAmigo(julia, [[1.4, 0, -36]], 1.4); camFoco(V3(1.2, 1.5, -36), V3(-1.8, 2.3, -31));
+        falar('Júlia', 'Eu sou a Júlia. Exploro esta cidade faz tempo.', 3); await espera(3); falar('Ricardo', 'Eu sou o Ricardo. E essa é a Nina.', 2.6); await espera(2.6);
+        falar('Nina', 'Oi! Você é bem legal!', 2); await espera(2); falar('Júlia', 'Vocês querem chegar na Torre da Luz, né? Eu levo vocês.', 3.2); await espera(3.2);
+        falar('Júlia', 'Mas presta atenção: aqui tem que ESCALAR. Pula perto de um carro e você segura na beirada!', 4.2); await espera(4.2);
+        camFoco(null); soltarNina(); soltarAmigo(julia); FLAGS.julia = true; });
+      objetivo('Escale o paredão de carros'); dica('acao', 'Pule perto do carro: você segura na beirada e sobe sozinho!', 8); checkpoint('c5b'); })(); }); }
+  gatilho(-12, -16, 12, -12, () => { // susto: uma sombra atravessa a rua lá na frente
+    const m = criaturaSombra(); if (m.userData.luz.isLight) m.remove(m.userData.luz); m.position.set(-12, 0, -33); cena.add(m); SOM.susto(); tremor = 0.12; let t = 0;
+    L.anim.push(dt => { t += dt; m.position.x = -12 + t * 22; m.rotation.y = Math.PI / 2; if (t > 1.1) { cena.remove(m); return true; } });
+    falar('Nina', 'RICARDO! Você viu aquilo?!', 2); falar('Ricardo', 'Vi. Fica pertinho de mim.', 2.4); });
+  // ====== TRECHO 2: rua das sombras, carros com alarme e o muro ======
+  carroAlarme(-3, -66, 0.15); carroAlarme(7, -88, -0.1); carroN(-8, -84, 1.2); carroN(8.5, -56, -0.2); carroN(-2, -100.5, 1.57); caixote(-10.5, -74, 1.2); caixote(10, -103, 1);
+  matoAlto(-11, -72, -5, -58); matoAlto(4, -84, 11, -72); matoAlto(-11.5, -98, -4.5, -88);
+  item('pilha', -9, -62, 0, 'p5c'); item('nota', -10.5, -74, 1.22, 'n5'); item('pilha', 10, -103, 1, 'p5d');
+  sombra([[-6, -62], [6, -62], [7, -78], [-7, -78]]); sombra([[-8, -92], [8, -92], [2, -84]]);
+  gatilho(-12, -54, 12, -50, () => { objetivo('Atravesse a rua sem ser visto'); falar('Júlia', 'Duas sombras. E cuidado com os carros vermelhos: eles têm alarme!', 3.6); dica('agachar', 'Agachado no mato alto ninguém te vê', 6); });
+  bloco(-12, -111, -1.6, -110, 3.4, MAT.concreto); bloco(1.6, -111, 12, -110, 3.4, MAT.concreto);
+  caixa(3.2, 0.5, 1, MAT.concreto, 0, 3.0, -110.5, false);
+  trepadeira(-6, 0, -109.95, 7, 3.3, 0); trepadeira(7, 0, -109.95, 6, 3.2, 0);
+  const portao5 = new THREE.Group(); for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), MAT.ferrugem); b.position.set(-1.45 + k * 0.36, 1.5, 0); portao5.add(b); }
+  for (const y of [0.3, 1.5, 2.8]) { const t = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.1), MAT.ferrugem); t.position.y = y; portao5.add(t); } portao5.position.set(0, 0, -110.5); cena.add(portao5);
+  const solP5 = { x1: -1.6, x2: 1.6, y1: 0, y2: 3.0, z1: -110.9, z2: -110.1, semEscalar: true };
+  if (FLAGS.portao5) portao5.position.y = 2.9; else { L.solidos.push(solP5);
+    cacamba(6.5, -97);
+    gatilho(-12, -96, 12, -92, () => { objetivo('Empurre a caçamba até o muro e suba'); falar('Júlia', 'O portão tá trancado. Empurra aquela caçamba verde até o muro e sobe nela!', 4); dica('correr', 'Ande contra a caçamba para EMPURRAR', 6); });
+    inter({ x: 2.6, z: -112.4, r: 2, txt: 'Abrir o portão', fn: async () => { await cutscene(async () => { J.rot = 0; J.pose = 'empurra'; SOM.porta(); await animar01(1.6, u => { portao5.position.y = u * 2.9; }); J.pose = null;
+        L.solidos = L.solidos.filter(x => x !== solP5); FLAGS.portao5 = true; falar('Nina', 'Abriu! Você é demais!', 2); });
+      checkpoint('c5c'); objetivo('Entre no túnel do metrô'); } }); }
+  // ====== TRECHO 3: túnel escuro do metrô ======
+  bloco(-12, -120, -4, -118, 14, MAT.concreto); bloco(4, -120, 12, -118, 14, MAT.concreto); caixa(8, 10.4, 2, MAT.concreto, 0, 3.6, -119, false);
+  placa('METRÔ', 0, 4.6, -117.9, 0, '#f0f0f0', '#1a4a8a', 3.2);
+  bloco(-6, -168, -4, -120, 4.2, MAT.concreto); bloco(4, -168, 6, -120, 4.2, MAT.concreto);
+  caixa(10, 0.5, 48, MAT.concreto, 0, 3.6, -144, true, false); L.solidos[L.solidos.length - 1].semEscalar = true;
+  chaoRet(-4, -168, 4, -120, MAT.piso, 0.01, 3, false);
+  const cano = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 8, 10), MAT.ferrugem); cano.rotation.z = Math.PI / 2; cano.position.set(0, 1.3, -128); cena.add(cano);
+  L.solidos.push({ x1: -4, x2: 4, y1: 1.08, y2: 1.55, z1: -128.25, z2: -127.75 });
+  for (let x = -3.5; x <= 3.5; x += 1) { caixa(0.15, 1.0, 0.6, MAT.metal, x, 0, -136, false); } L.solidos.push({ x1: -4, x2: 4, y1: 0, y2: 1.0, z1: -136.3, z2: -135.7 });
+  const vagao = caixa(3, 3.1, 14, mat(0x8a9aa8, { metalness: 0.4, roughness: 0.5 }), 2.5, 0, -149); for (let k = 0; k < 4; k++) { const j2 = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ color: 0x223040 })); j2.position.set(0.99, 2, -143.5 - k * 3.4); j2.rotation.y = -Math.PI / 2; cena.add(j2); }
+  matoAlto(-4, -150, -2.2, -144); matoAlto(-4, -160, -2.4, -155);
+  for (let k = 0; k < 3; k++) { const v = new THREE.Mesh(new THREE.BoxGeometry(8, 0.25, 0.3), MAT.madeira); v.position.set(rnd(-0.3, 0.3), 1.25 + k * 0.28, -161 - k * 0.2); v.rotation.z = rnd(-0.12, 0.12); cena.add(v); }
+  L.solidos.push({ x1: -4, x2: 4, y1: 1.08, y2: 2.0, z1: -161.6, z2: -160.6 });
+  sombra([[-2.8, -140], [-2.8, -158], [0.4, -158], [-2.8, -150]]);
+  item('pilha', -3.2, -131, 0, 'p5e'); item('pilha', 0.5, -165, 0, 'p5f');
+  const luzesT = OPC.q > 0 ? [new THREE.PointLight(0xff6048, 0.5, 9), new THREE.PointLight(0xff6048, 0.5, 9)] : []; luzesT.forEach((l, i) => { l.position.set(i ? 2 : -2, 3.2, -132 - i * 22); cena.add(l); });
+  const lampT = []; for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.15, 0.25), new THREE.MeshBasicMaterial({ color: 0xff4030 })); l.position.set(k % 2 ? 3.8 : -3.8, 3.3, -126 - k * 11); cena.add(l); lampT.push(l); }
+  let apagou = false;
+  gatilho(-4, -124, 4, -121, () => { apagou = true; SOM.estalo(); tremor = 0.15; falar('Nina', 'Ricardo!! Apagou tudo!', 2); falar('Júlia', 'Liga a lanterna. E anda abaixado embaixo dos canos.', 3.2); objetivo('Atravesse o túnel escuro'); dica('agachar', 'Agachado você passa embaixo dos canos', 6); });
+  L.anim.push(dt => { const dentro = J.pos.z < -119.5 && J.pos.z > -167.5 && Math.abs(J.pos.x) < 4.2; L.noTunel = dentro;
+    L.hemiBase = lerp(L.hemiBase, L.fim ? 1.4 : dentro ? 0.08 : 0.5, Math.min(1, dt * 2)); if (sol) sol.intensity = lerp(sol.intensity, dentro ? 0.05 : 0.85, Math.min(1, dt * 2));
+    const pisc = apagou ? (Math.sin(tempo * 9) + Math.sin(tempo * 23) > 1.2 ? 1 : 0.08) : 1; luzesT.forEach(l => { l.intensity = 0.5 * pisc; }); lampT.forEach(l => l.material.color.setHex(pisc > 0.5 ? 0xff4030 : 0x301010)); });
+  // ====== TRECHO 4: a praça, o Davi e o viaduto quebrado ======
+  carroN(-6.5, -176, 0.1); carroN(6, -172, 1.3); caixote(10, -180, 1);
+  const davi = criarAmigo('Davi', pessoa({ escala: 1.02, cores: CORES_DAVI, topete: true, mangaLonga: true, bravo: true, equip: 'lenco' }), -6.5, -178.6, Math.PI, FLAGS.davi, 3.4);
+  if (!FLAGS.davi) { davi.pose = 'medo';
+    gatilho(-12, -172, 12, -168, () => { (async () => { await cutscene(async () => { pararNina(); davi.pose = null; pularPara(davi, V3(-4.4, 0, -174.2)); SOM.susto(); tremor = 0.25; falar('Nina', 'AAAAH!', 1.2); await espera(0.9);
+        camFoco(V3(-3.6, 1.6, -174), V3(0.5, 2.4, -168.5)); falar('Davi', 'Calma, calma! Eu sou do bem!', 2.4); await espera(2.4); falar('Júlia', 'Davi?! Você tá vivo!', 2); await espera(2);
+        falar('Davi', 'Júlia! Eu tava esperando vocês. Conheço o caminho pelo viaduto.', 3.4); await espera(3.4); falar('Ricardo', 'Prazer, Davi. Bonito o lenço.', 2.4); await espera(2.4);
+        falar('Davi', 'Era do meu avô! Agora vem: o viaduto tá cheio de buracos. CORRE antes de pular!', 3.8); await espera(3.8); camFoco(null); soltarNina(); soltarAmigo(davi); FLAGS.davi = true; });
+      checkpoint('c5d'); objetivo('Suba no viaduto e pule os buracos'); dica('correr', 'Segure CORRER e pule: o pulo vai bem mais longe!', 7); })(); }); }
+  // escadaria até o viaduto (altura 4.2)
+  for (let k = 0; k < 14; k++) caixa(6, 0.3 * (k + 1), 0.6, MAT.concreto, 0, 0, -182.3 - k * 0.6);
+  bloco(-3.6, -190.4, -3, -182, 4.6, MAT.concreto); bloco(3, -190.4, 3.6, -182, 4.6, MAT.concreto);
+  L.buracos.push({ x1: -12, x2: 12, z1: -232, z2: -190.4 });
+  bloco(-12, -190.4, -3.6, -189.8, 4.6, MAT.concreto); bloco(3.6, -190.4, 12, -189.8, 4.6, MAT.concreto); bloco(-12, -236, -4, -232, 4.6, MAT.concreto); bloco(4, -236, 12, -232, 4.6, MAT.concreto);
+  quarteirao(-34, -12, -182, -236, 26, 60); quarteirao(12, 34, -182, -236, 26, 60);
+  const vao = new THREE.Mesh(new THREE.PlaneGeometry(24, 42), MAT.agua); vao.rotation.x = -Math.PI / 2; vao.position.set(0, -14, -211); cena.add(vao);
+  for (const x of [-12, 12]) { const pa = new THREE.Mesh(new THREE.BoxGeometry(0.5, 16, 42), MAT.concreto); pa.position.set(x, -6, -211); cena.add(pa); }
+  const deck = (z1, z2, x1 = -4, x2 = 4, grade = true) => { caixa(x2 - x1, 0.6, z1 - z2, MAT.concreto, (x1 + x2) / 2, 3.6, (z1 + z2) / 2);
+    const fx = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z1 - z2), texRep(MAT.asfalto, (x2 - x1) / 6, (z1 - z2) / 6)); fx.rotation.x = -Math.PI / 2; fx.position.set((x1 + x2) / 2, 4.21, (z1 + z2) / 2); fx.receiveShadow = true; cena.add(fx);
+    if (grade) for (const gx of [x1, x2]) { caixa(0.25, 0.9, z1 - z2, MAT.metal, gx + (gx === x1 ? -0.12 : 0.12), 4.2, (z1 + z2) / 2); L.solidos[L.solidos.length - 1].semEscalar = true; }
+    for (const pz of [z1 - 1, z2 + 1]) { const pi = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 18, 8), MAT.concreto); pi.position.set(0, -5.4, pz); cena.add(pi); } };
+  deck(-190.4, -198); deck(-200.6, -210); deck(-213, -218); deck(-218, -224, -0.55, 0.55, false); deck(-224, -232);
+  for (let k = 0; k < 6; k++) { const pe = new THREE.Mesh(new THREE.BoxGeometry(rnd(0.4, 1), 0.4, rnd(0.4, 1)), MAT.concreto); pe.position.set(rnd(-3, 3), -13.6, rnd(-228, -195)); pe.rotation.y = rnd(0, 3); cena.add(pe); }
+  placa('PERIGO', 2.4, 5.2, -198.2, 0, '#ffe040', '#402000', 1.6);
+  gatilho(-4, -217, 4, -214, () => { checkpoint('c5e'); falar('Davi', 'Agora a viga fina! Anda devagar pelo meio.', 3); });
+  for (let k = 0; k < 14; k++) caixa(8, 4.2 - 0.3 * (k + 1), 0.6, MAT.concreto, 0, 0, -232.3 - k * 0.6);
+  // ====== TRECHO 5: a Avenida Central e a SOMBRA GIGANTE ======
+  for (let k = 0; k < 5; k++) carroN(-8.4 + k * 4.2, -257 + (k % 2 ? 0.2 : -0.2), Math.PI / 2 + rnd(-0.04, 0.04));
+  const placaoG = new THREE.Group(); const tela = new THREE.Mesh(new THREE.BoxGeometry(20, 2.6, 0.3), mat(0x2a3a50)); tela.position.y = 2.4; placaoG.add(tela);
+  const telaTx = placa('CIDADE DAS LUZES', 0, 2.4, 0.17, 0, '#ffd890', '#1a2a40', 9); cena.remove(telaTx); placaoG.add(telaTx);
+  for (const x of [-9.6, 9.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 0.3), MAT.metal); p.position.set(x, 2, 0); placaoG.add(p); } placaoG.position.set(0, 0, -268); placaoG.rotation.x = 0.05; cena.add(placaoG);
+  L.solidos.push({ x1: -10, x2: 10, y1: 1.08, y2: 3.8, z1: -268.4, z2: -267.6, semEscalar: true });
+  L.buracos.push({ x1: -10, x2: 10, z1: -282.6, z2: -280 });
+  const fosso = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.6), new THREE.MeshBasicMaterial({ color: 0x020203 })); fosso.rotation.x = -Math.PI / 2; fosso.position.set(0, 0.02, -281.3); cena.add(fosso);
+  for (let k = 0; k < 12; k++) { const sc = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), mat(0x8a7a58)); sc.scale.set(1.6, 0.7, 1); sc.position.set(-9.2 + k * 1.67, 0.35 + (k % 2) * 0.35, -292); cena.add(sc); const s2 = sc.clone(); s2.position.y += 0.6; s2.position.x += 0.8; if (k < 11) cena.add(s2); }
+  L.solidos.push({ x1: -10, x2: 10, y1: 0, y2: 1.15, z1: -292.6, z2: -291.4 });
+  // portão da torre e holofotes
+  bloco(-10, -301, -3, -299, 6, MAT.concreto); bloco(3, -301, 10, -299, 6, MAT.concreto); const portaoT = caixa(6, 5, 0.4, MAT.ferrugem, 0, 0, -300); const solPT = L.solidos[L.solidos.length - 1];
+  const holos = []; for (const x of [-7, 7]) { const cone = new THREE.Mesh(new THREE.ConeGeometry(3, 16, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff4d0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    cone.geometry.translate(0, -8, 0); cone.position.set(x, 6.4, -300); cone.rotation.x = -1.15; cena.add(cone); const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 0.9, 12), MAT.metal); cab.position.set(x, 6.4, -300); cab.rotation.x = -1.15; cena.add(cab); holos.push(cone); }
+  const G = L.gigante = { m: criaturaSombra(), ativo: false, dist: 99, lento: 0, rugeT: 3, espera: 1.5 }; G.m.scale.setScalar(2.7); G.m.position.set(0, -60, -236); cena.add(G.m); // fica escondida embaixo do chão (sem trocar o número de luzes)
+  G.m.userData.olhos.children.forEach(o => o.material = new THREE.MeshBasicMaterial({ color: 0xff2010 }));
+  L.anim.push(dt => { if (!G.ativo) return; const dx = J.pos.x - G.m.position.x, dz = J.pos.z - G.m.position.z, d = Math.hypot(dx, dz); G.dist = d;
+    G.lento = Math.max(0, G.lento - dt); const parado = cutsceneAtiva || !emJogo || pausado; if (!parado) G.espera -= dt; const v = parado || G.espera > 0 ? 0 : G.lento > 0 ? 1.6 : 4.4;
+    if (d > 0.1) { G.m.position.x += dx / d * v * dt; G.m.position.z += dz / d * v * dt; G.m.rotation.y = Math.atan2(dx, dz); }
+    G.m.position.y = Math.sin(tempo * 2) * 0.3; G.m.userData.partes.forEach(p => { p.m.position.y = p.y + Math.sin(tempo * 4 + p.f) * 0.1; });
+    if (d < 12) tremor = Math.max(tremor, (12 - d) / 60); G.rugeT -= dt; if (G.rugeT <= 0) { G.rugeT = rnd(3, 5); SOM.rugido(); }
+    if (d < 2.4 && emJogo && !cutsceneAtiva) { G.ativo = false; pego(); } });
+  gatilho(-10, -248, 10, -244, () => { cutscene(async () => { pararNina(); SOM.rugido(); tremor = 0.6; G.m.position.set(0, -6, -234);
+      camFoco(V3(0, 4, -236), V3(2, 3, -249)); await animar01(1.6, u => { G.m.position.y = -6 + u * 6; }); G.espera = 1.5; falar('Nina', 'O QUE É AQUILO?!', 1.8); await espera(1.6);
+      falar('Davi', 'A SOMBRA GIGANTE! CORRAM PRA TORRE!', 2.4); await espera(1.8); camFoco(null); soltarNina(); G.ativo = true; musOn = true; });
+    objetivo('CORRA até a Torre da Luz!'); dica('correr', 'Segure CORRER! Luz forte deixa a gigante mais lenta', 7); });
+  gatilho(-3, -299, 3, -296, () => { finalCidade(); });
+  async function finalCidade() { G.ativo = false; objetivo('', true); await cutscene(async () => { pararNina(); AMIGOS.forEach(a => { a.script = true; });
+      SOM.luzOn(); holos.forEach(h => { h.material.opacity = 0.22; }); L.fim = true; renderer.toneMappingExposure = 1.4; camFoco(G.m.position.clone().setY(3), V3(4, 4, -288));
+      SOM.foge(); await animar01(1.8, u => { G.m.scale.setScalar(2.7 * (1 - u) + 0.01); G.m.position.y = u * 4; }); G.m.position.y = -60; await espera(0.4);
+      SOM.porta(); await animar01(1.6, u => { portaoT.position.y = 2.5 + u * 4.8; }); L.solidos = L.solidos.filter(x => x !== solPT);
+      J.pos.set(0, 0, -296); J.rot = Math.PI; NINA.pos.set(1, 0, -295.2); NINA.rot = Math.PI; const ju = amigo('Júlia'), dv = amigo('Davi'); ju.pos.set(-1.4, 0, -294.6); ju.rot = Math.PI; dv.pos.set(2.3, 0, -294.4); dv.rot = Math.PI;
+      camFoco(V3(0, 1.5, -295.5), V3(0.5, 2.3, -289.5)); falar('Nina', 'A luz espantou ela! A GENTE CONSEGUIU!', 3); NINA.pose = 'aceno'; await espera(3); NINA.pose = null;
+      falar('Júlia', 'Vocês foram muito corajosos.', 2.4); await espera(2.4); falar('Davi', 'Bem-vindos à Torre da Luz. Aqui ninguém fica no escuro.', 3.2); await espera(3.2);
+      falar('Ricardo', 'Nina... a gente tem uma casa de novo.', 2.8); await espera(2.8); falar('Nina', 'E agora a gente tem amigos também!', 2.6); ju.pose = 'aceno'; dv.pose = 'aceno'; await espera(2.8);
+      camFoco(V3(0, 30, tz), V3(0, 3, -286)); await espera(2.5); await fadeTela(1, 2000); });
+    creditosFinais(); }
+  L.cps = { c5a: [0, 6, Math.PI], c5b: [0, -36, Math.PI], c5c: [0, -114, Math.PI], c5d: [0, -176, Math.PI], c5e: [0, -216.5, Math.PI], c5f: [0, -242, Math.PI] };
+  gatilho(-10, -242, 10, -238, () => checkpoint('c5f'));
+  L.ninaBloq = (x, z) => z < -110.3 && !FLAGS.portao5;
+  if (cp === 'c5a') L.inicio = async () => { await cutscene(async () => { camFoco(V3(0, 40, tz), V3(1.5, 2.2, 9)); falar('Nina', 'Ricardo... essa cidade é ENORME.', 2.6); await espera(2.8);
+      falar('Ricardo', 'Tá vendo aquela torre brilhando? É a Torre da Luz. É pra lá que a gente vai.', 4); await espera(4.2); falar('Nina', 'Tá chovendo... e tá tão escuro...', 2.6); await espera(2.4); camFoco(null); });
+    objetivo('Siga pela avenida até a Torre da Luz'); dica('luz', 'Ligue a lanterna. Está muito escuro!', 6); };
 } } ];
 
 // =================== ESTADO DO JOGO ===================
@@ -839,8 +1173,10 @@ let CAP = 1, CPATUAL = 'c1a', FLAGS = {}, INV = novoInv(), inimigos = [], tempo 
 const J = { pos: V3(), vy: 0, rot: Math.PI, vel: 0, ag: 0, agachado: false, noChao: true, nadando: false, pose: null, gt: 0, an: { t: 0 }, ruido: 0, escondido: false, passoD: 0, flash: 0, mesh: null };
 const NINA = { pos: V3(), rot: Math.PI, an: { t: 0 }, pose: null, script: false, mig: [], idx: 0, ult: V3(), mesh: null, falaT: 30, esperaT: 0, travada: 0 };
 const CORES_RIC = { pele: 0xb27a52, calca: 0x2e2620, sapato: 0x3a2414, cabelo: 0x2a1a10, olhos: 0x4a3018 };
+const CORES_JULIA = { pele: 0xb07850, camisa: 0xece8e0, camisa2: 0xd8d2c8, calca: 0x8c7a56, sapato: 0x5e4026, cabelo: 0x2a1a12, olhos: 0x3a2414 };
+const CORES_DAVI = { pele: 0xe2b48c, camisa: 0x36363e, camisa2: 0x2a2a30, calca: 0x2c2a30, sapato: 0x5a3a22, cabelo: 0x5a3a22, olhos: 0x4a3a2a, luva: 0x6a4428 };
 const CORES_NINA = { pele: 0xd6a27a, camisa: 0xe8b030, calca: 0x3a5a8a, sapato: 0xd04040, sola: 0xf0f0f0, cabelo: 0x3a2214, mochila: 0x8a4ab0, lacinho: 0xe04060, olhos: 0x3a5a2a };
-let camYaw = 0, camPitch = 0.28, camDist = 3.4, tremor = 0, camOver = null;
+let camYaw = 0, camPitch = 0.28, camDist = 3.4, tremor = 0, camOver = null, tensao = 0;
 let sol = null, hemi = null, lanterna = null, ceuMesh = null;
 const esperas = [], tweens = [];
 
@@ -878,8 +1214,8 @@ function montarCapitulo(n, cp) {
   geracao++; esperas.length = 0; tweens.length = 0; cutsceneAtiva = false; controleLivre = true; camOver = null; pausado = false;
   falaFila = []; falaAte = 0; try { speechSynthesis.cancel(); } catch (e) {} $('legenda').innerHTML = '';
   limparCena(); CAP = n; CPATUAL = cp;
-  L = { solidos: [], pisos: [], aguas: [], matos: [], buracos: [], inter: [], gatilhos: [], anim: [], itens: [], brilhos: [], girafas: [], jangada: null, cps: {}, ninaBloq: () => false, inicio: null, relevo: null, amb: null };
-  inimigos = [];
+  L = { solidos: [], pisos: [], aguas: [], matos: [], buracos: [], inter: [], gatilhos: [], anim: [], itens: [], brilhos: [], girafas: [], arvores: [], jangada: null, cps: {}, ninaBloq: () => false, inicio: null, relevo: null, amb: null, gigante: null };
+  inimigos = []; AMIGOS.length = 0; J.escala = null; NINA.hop = null; J.empurrando = false;
   FASES[n].montar(cp);
   ambiente(L.amb);
   J.mesh = pessoa({ escala: 1.05, cores: CORES_RIC, barba: true, careca: true, guerreiro: true }); cena.add(J.mesh);
@@ -892,8 +1228,9 @@ function montarCapitulo(n, cp) {
   camYaw = J.rot - Math.PI; camPitch = 0.28; tremor = 0;
   camera.position.set(J.pos.x - Math.sin(J.rot) * 3.4, J.pos.y + 2.2, J.pos.z - Math.cos(J.rot) * 3.4);
   for (const e of inimigos) e.pos.y = chaoEm(e.pos.x, e.pos.z, 2);
+  AMIGOS.filter(a => a.segue).forEach((a, i) => { const px = x - Math.sin(c[2]) * (2.2 + i * 1.1) + (i ? -1 : 1) * 1.1, pz = z - Math.cos(c[2]) * (2.2 + i * 1.1); a.pos.set(px, chaoEm(px, pz, J.pos.y + 0.5), pz); a.rot = c[2]; a.mig = [J.pos.clone()]; a.idx = 0; });
   atualizarMochila(); objetivo(FLAGS._obj || '', true);
-  if (ambGain) ambGain.gain.value = n === 2 ? 0.08 : 0.22;
+  if (ambGain) ambGain.gain.value = n === 2 ? 0.08 : n === 5 ? 0.3 : 0.22; if (ventoF) ventoF.frequency.value = n === 5 ? 2600 : 500; musModo = n === 5 ? 1 : 0;
 }
 function ambiente(a) {
   ceuMesh = ceu(a.ceu[0], a.ceu[1], a.ceu[2], a.solDir);
@@ -916,7 +1253,7 @@ function chaoEm(x, z, yRef) { let g = L.relevo ? L.relevo(x, z) : 0;
   for (const s of L.solidos) if (dentroR(x, z, s) && s.y2 <= yRef + 0.5 && s.y2 > g) g = s.y2;
   return g; }
 const aguaEm = (x, z) => { for (const a of L.aguas) if (dentroR(x, z, a)) return a; return null; };
-function colidir(p, y, r) { for (let pass = 0; pass < 2; pass++) for (const s of L.solidos) { if (s.y2 <= y + 0.5 || s.y1 >= y + 1.6) continue;
+function colidir(p, y, r, h = 1.6) { for (let pass = 0; pass < 2; pass++) for (const s of L.solidos) { if (s.y2 <= y + 0.5 || s.y1 >= y + h) continue;
   const cx = clamp(p.x, s.x1, s.x2), cz = clamp(p.z, s.z1, s.z2), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue;
   if (d2 < 1e-9) { const e = p.x - s.x1, d = s.x2 - p.x, f = p.z - s.z1, t = s.z2 - p.z, m = Math.min(e, d, f, t); if (m === e) p.x = s.x1 - r; else if (m === d) p.x = s.x2 + r; else if (m === f) p.z = s.z1 - r; else p.z = s.z2 + r; }
   else { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } } }
@@ -928,40 +1265,79 @@ function raio3D(o, d, max) { let tm = max; for (const s of L.solidos) { let t0 =
 const emMato = (x, z) => L.matos.some(m => dentroR(x, z, m));
 
 // =================== JOGADOR ===================
+// teto baixo em cima da cabeça? (para não levantar embaixo de canos e placas)
+function tetoBaixo() { for (const s of L.solidos) { if (s.y1 <= J.pos.y + 0.5 || s.y1 > J.pos.y + 1.7) continue; const cx = clamp(J.pos.x, s.x1, s.x2), cz = clamp(J.pos.z, s.z1, s.z2); if ((J.pos.x - cx) ** 2 + (J.pos.z - cz) ** 2 < 0.09) return true; } return false; }
+// escalar: segura na beirada e sobe (carros, muros baixos, caçambas, caixas)
+function tentarEscalar(d) { const px = J.pos.x + d[0] * 0.55, pz = J.pos.z + d[1] * 0.55; let alvo = null;
+  for (const s of L.solidos) { if (s.semEscalar || !(px > s.x1 - 0.05 && px < s.x2 + 0.05 && pz > s.z1 - 0.05 && pz < s.z2 + 0.05)) continue; const alt = s.y2 - J.pos.y; if (alt < 0.45 || alt > 1.4) continue; if (!alvo || s.y2 > alvo.y2) alvo = s; }
+  if (!alvo) return false; const top = alvo.y2, bx = J.pos.x + d[0] * 0.85, bz = J.pos.z + d[1] * 0.85;
+  if (Math.abs(chaoEm(bx, bz, top) - top) > 0.06) return false;
+  for (const s of L.solidos) if (bx > s.x1 - 0.3 && bx < s.x2 + 0.3 && bz > s.z1 - 0.3 && bz < s.z2 + 0.3 && s.y1 < top + 1.0 && s.y2 > top + 0.1) return false;
+  J.escala = { t: 0, dur: 0.45 + (top - J.pos.y) * 0.18, a: J.pos.clone(), b: V3(bx, top, bz), y0: J.pos.y }; J.vy = 0; J.noChao = false; J.vel = 0; J.rot = Math.atan2(d[0], d[1]);
+  SOM.escala(); return true; }
+// empurrar caixas e caçambas
+function empurrar(d, dt) { J.empurrando = false; if (!J.noChao || J.vel < 0.4 || J.agachado) return;
+  for (const s of L.solidos) { if (!s.empurra || s.y2 <= J.pos.y + 0.5 || s.y1 >= J.pos.y + 1.6) continue;
+    const cx = clamp(J.pos.x, s.x1, s.x2), cz = clamp(J.pos.z, s.z1, s.z2); if ((J.pos.x - cx) ** 2 + (J.pos.z - cz) ** 2 > 0.4 * 0.4) continue;
+    let ax = 0, az = 0; if (J.pos.x <= s.x1 && d[0] > 0.6) ax = 1; else if (J.pos.x >= s.x2 && d[0] < -0.6) ax = -1; else if (J.pos.z <= s.z1 && d[1] > 0.6) az = 1; else if (J.pos.z >= s.z2 && d[1] < -0.6) az = -1; if (!ax && !az) continue;
+    const m = 1.5 * dt, n = { x1: s.x1 + ax * m, x2: s.x2 + ax * m, z1: s.z1 + az * m, z2: s.z2 + az * m };
+    const bate = L.solidos.some(o => o !== s && o.y2 > s.y1 + 0.1 && o.y1 < s.y2 && n.x1 < o.x2 && n.x2 > o.x1 && n.z1 < o.z2 && n.z2 > o.z1) || L.buracos.some(b => n.x1 < b.x2 && n.x2 > b.x1 && n.z1 < b.z2 && n.z2 > b.z1);
+    J.empurrando = true; J.vel = Math.min(J.vel, 1.5);
+    if (!bate) { Object.assign(s, n); s.empurra.x += ax * m; s.empurra.z += az * m; J.raspa = (J.raspa || 0) - dt; if (J.raspa <= 0) { J.raspa = 0.35; SOM.arrasta(); } J.ruido = Math.max(J.ruido, 5); }
+    else if (!s.avisou) { s.avisou = true; aviso('Bateu! Empurre por outro lado.'); }
+    return; } }
 function atualizarJogador(dt) {
-  const livre = emJogo && controleLivre && !cutsceneAtiva && !pausado;
+  const livre = emJogo && controleLivre && !cutsceneAtiva && !pausado && !J.escala;
   let mx = livre ? ENT.mx : 0, my = livre ? ENT.my : 0;
-  if (livre && ENT.novo.agachar) { J.agachado = !J.agachado; SOM.clique(); }
-  if (livre && ENT.correr && Math.hypot(mx, my) > 0.3) J.agachado = false;
+  // subindo numa beirada
+  if (J.escala && !cutsceneAtiva) { const e = J.escala; e.t += dt; const u = Math.min(1, e.t / e.dur), k = Math.min(1, u / 0.62), k2 = Math.max(0, (u - 0.62) / 0.38);
+    J.pos.y = lerp(e.y0, e.b.y, k * k * (3 - 2 * k)); J.pos.x = lerp(e.a.x, e.b.x, k2 * 0.9 + k * 0.1); J.pos.z = lerp(e.a.z, e.b.z, k2 * 0.9 + k * 0.1); J.pose = 'escala';
+    if (u >= 1) { J.escala = null; J.pose = null; J.pos.copy(e.b); J.noChao = true; J.vy = 0; }
+    Object.assign(J.an, { vel: 1.5, ag: 0, nada: 0, ar: false, pose: J.pose, gt: J.gt, luz: false }); J.an.t += dt; animar(J.mesh, J.an, dt); J.mesh.position.copy(J.pos); J.mesh.rotation.y = J.rot; return; }
+  if (livre && ENT.novo.agachar) { if (J.agachado && tetoBaixo()) aviso('Não dá para levantar aqui!'); else { J.agachado = !J.agachado; SOM.clique(); } }
+  if (livre && ENT.correr && Math.hypot(mx, my) > 0.3 && !tetoBaixo()) J.agachado = false;
   const agua = aguaEm(J.pos.x, J.pos.z), fundo = chaoEm(J.pos.x, J.pos.z, J.pos.y);
   J.nadando = !!(agua && agua.nivel - fundo > 1.1 && J.pos.y < agua.nivel - 0.6);
   if (J.nadando) J.agachado = false;
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
   let dx = rx * mx + fx * -my, dz = rz * mx + fz * -my; const forca = Math.min(1, Math.hypot(dx, dz));
   const vmax = J.nadando ? 2.4 : J.agachado ? 1.7 : (ENT.correr && livre ? 6.0 : 3.3);
-  const alvoV = forca * vmax; J.vel = lerp(J.vel, alvoV, Math.min(1, dt * (alvoV > J.vel ? 9 : 12)));
-  if (forca > 0.05) { const ang = Math.atan2(dx, dz); J.rot += angDif(J.rot, ang) * Math.min(1, dt * 11); dx /= forca; dz /= forca; J.dir = [dx, dz]; }
+  const alvoV = forca * vmax, noAr = !J.noChao && !J.nadando;
+  // no ar a pessoa mantém o embalo e muda de direção devagar
+  J.vel = lerp(J.vel, noAr ? Math.max(alvoV, J.vel * 0.985) : alvoV, Math.min(1, dt * (noAr ? 1.8 : alvoV > J.vel ? 9 : 12)));
+  if (forca > 0.05) { const ang = Math.atan2(dx, dz); J.rot += angDif(J.rot, ang) * Math.min(1, dt * (noAr ? 4 : 11)); dx /= forca; dz /= forca;
+    if (noAr && J.dir) { const k = Math.min(1, dt * 3.5); J.dir = [lerp(J.dir[0], dx, k), lerp(J.dir[1], dz, k)]; const n = Math.hypot(J.dir[0], J.dir[1]) || 1; J.dir = [J.dir[0] / n, J.dir[1] / n]; } else J.dir = [dx, dz]; }
   const d = J.dir || [Math.sin(J.rot), Math.cos(J.rot)];
+  if (livre && forca > 0.05) empurrar(d, dt); else J.empurrando = false;
   if (J.vel > 0.01 && !cutsceneAtiva) { J.pos.x += d[0] * J.vel * dt; J.pos.z += d[1] * J.vel * dt; }
-  // pulo
-  if (livre && ENT.novo.acao && !J.interPronta && J.noChao && !J.nadando) { J.vy = 6.4; J.noChao = false; J.agachado = false; SOM.pulo(); }
-  if (!cutsceneAtiva) colidir(J.pos, J.pos.y, 0.32);
-  // gravidade / chão / água
+  // pulo com "tempo de coiote" e memória do botão; soltar cedo = pulo baixinho
+  if (J.noChao) J.coy = 0.13; else J.coy = (J.coy || 0) - dt;
+  if (livre && ENT.novo.acao && !J.interPronta) J.buf = 0.16; else J.buf = (J.buf || 0) - dt;
+  if (livre && J.buf > 0 && J.coy > 0 && !J.nadando && !tetoBaixo()) { J.vy = 6.6; J.noChao = false; J.coy = 0; J.buf = 0; J.agachado = false; SOM.pulo(); }
+  if (noAr && J.vy > 1.5 && !ENT.acao) J.vy -= 16 * dt;
+  if (!cutsceneAtiva) colidir(J.pos, J.pos.y, 0.32, J.agachado ? 1.05 : 1.6);
+  // segurar na beirada
+  if (livre && noAr && J.vy < 4.5 && forca > 0.3 && tentarEscalar(d)) return;
+  // gravidade / chão / água / cabeçada no teto
   if (!cutsceneAtiva) {
     const yRef = J.nadando ? agua.nivel : J.pos.y, ch = chaoEm(J.pos.x, J.pos.z, yRef);
     if (J.nadando) { J.pos.y = lerp(J.pos.y, agua.nivel - 1.15, Math.min(1, dt * 6)); J.vy = 0; J.noChao = true; if (ch > agua.nivel - 0.7) { J.pos.y = ch; J.nadando = false; } }
-    else { J.vy -= 18 * dt; J.pos.y += J.vy * dt; if (J.pos.y <= ch) { if (!J.noChao && J.vy < -7) SOM.queda(); J.pos.y = ch; J.vy = 0; J.noChao = true; } else if (J.pos.y - ch > 0.05 && J.vy <= 0) { if (J.pos.y - ch < 0.35 && J.noChao) J.pos.y = ch; else J.noChao = false; } }
+    else { J.vy -= 18 * dt; if (J.vy > 0 && tetoBaixo()) J.vy = 0; J.pos.y += J.vy * dt;
+      if (J.pos.y <= ch) { if (!J.noChao) { if (J.vy < -10) { SOM.queda(); tremor = Math.max(tremor, 0.22); J.vel *= 0.3; } else if (J.vy < -4) SOM.passo(false); pousou(); } J.pos.y = ch; J.vy = 0; J.noChao = true; }
+      else if (J.pos.y - ch > 0.05 && J.vy <= 0) { if (J.pos.y - ch < 0.35 && J.noChao) J.pos.y = ch; else J.noChao = false; } }
     const ag2 = aguaEm(J.pos.x, J.pos.z); if (ag2 && !J.nadando && ag2.nivel - chaoEm(J.pos.x, J.pos.z, ag2.nivel) > 1.1 && J.pos.y < ag2.nivel - 0.3) { J.nadando = true; SOM.agua(); }
     if (J.pos.y < -6 && emJogo) caiu();
   }
   // passos e barulho
   J.passoD += J.vel * dt; const passoLen = J.vel > 4.5 ? 1.4 : 0.85; if (J.passoD > passoLen && J.noChao) { J.passoD = 0; if (!J.agachado) SOM.passo(J.nadando || !!aguaEm(J.pos.x, J.pos.z)); }
-  J.ruido = J.vel < 0.3 ? 0 : J.agachado ? 0.6 : J.nadando ? 4 : J.vel > 4.5 ? 9 : 3.2;
+  J.ruido = Math.max(J.empurrando ? 5 : 0, J.vel < 0.3 ? 0 : J.agachado ? 0.6 : J.nadando ? 4 : J.vel > 4.5 ? 9 : 3.2);
   J.escondido = J.agachado && emMato(J.pos.x, J.pos.z);
   J.ag = lerp(J.ag, J.agachado ? 1 : 0, Math.min(1, dt * 10));
-  Object.assign(J.an, { vel: J.pose === 'sobe' ? 2 : cutsceneAtiva ? 0 : J.vel, ag: J.ag, nada: J.nadando ? 1 : 0, pose: J.pose, gt: J.gt, luz: INV.luzOn, olhaY: -camPitch * 0.5 + 0.2 }); J.an.t += dt;
+  Object.assign(J.an, { vel: J.pose === 'sobe' ? 2 : cutsceneAtiva ? 0 : J.vel, ag: J.ag, nada: J.nadando ? 1 : 0, ar: !J.noChao && !J.nadando && !cutsceneAtiva, pose: J.pose || (J.empurrando ? 'empurra' : null), gt: J.gt, luz: INV.luzOn, olhaY: -camPitch * 0.5 + 0.2, fala: falandoAgora === 'Ricardo' }); J.an.t += dt;
   animar(J.mesh, J.an, dt); J.mesh.position.copy(J.pos); J.mesh.rotation.y = J.rot;
 }
+// ao pousar: alarme de carro (capítulo 5)
+function pousou() { for (const s of L.solidos) if (s.alarme && Math.abs(s.y2 - J.pos.y) < 0.3 && dentroR(J.pos.x, J.pos.z, s)) { dispararAlarme(s); break; } }
 // lanterna
 function atualizarLanterna(dt) {
   if (!lanterna) return;
@@ -981,13 +1357,15 @@ function atualizarLanterna(dt) {
   if (++atualizarMochila.n % 15 === 0) atualizarMochila();
 }
 function assustar() { for (const e of inimigos) { const v = e.pos.clone().sub(J.pos); const d = v.length(); v.y = 0; v.normalize(); const ang = Math.acos(clamp(v.dot(V3(L.dirLuz.x, 0, L.dirLuz.z).normalize()), -1, 1));
-  if (d < 13 && (ang < 0.6 || d < 2.5) && linhaLivre(J.pos, e.pos)) { e.estado = 'foge'; e.fogeT = 6; e.alerta = 0; SOM.foge(); } } }
+  if (d < 13 && (ang < 0.6 || d < 2.5) && linhaLivre(J.pos, e.pos)) { e.estado = 'foge'; e.fogeT = 6; e.alerta = 0; SOM.foge(); } }
+  const G = L.gigante; if (G && G.ativo && G.dist < 18) { G.lento = 2.5; SOM.foge(); aviso('💡 A luz forte deixou a Sombra Gigante mais lenta!'); } }
 async function caiu() { if (cutsceneAtiva) return; await cutscene(async () => { SOM.queda(); await fadeTela(1, 500); aviso('Cuidado! Tente de novo.'); }); recarregar(); }
 
 // =================== NINA ===================
 function atualizarNina(dt) {
   const jg = L.jangada; let vel = 0;
   if (jg && jg.nina) { NINA.pos.set(jg.pos.x, jg.g.position.y + 0.12, jg.pos.z); NINA.pose = 'senta'; }
+  else if (NINA.hop) { andarPulo(NINA, dt); vel = 2; }
   else if (NINA.script) { vel = NINA.velScript || 0; }
   else {
     if (J.noChao && !J.nadando && J.pos.distanceTo(NINA.mig[NINA.mig.length - 1] || J.pos) > 0.7) { NINA.mig.push(J.pos.clone()); if (NINA.mig.length > 120) { NINA.mig.shift(); NINA.idx = Math.max(0, NINA.idx - 1); } }
@@ -995,23 +1373,70 @@ function atualizarNina(dt) {
     let alvo = null; while (NINA.idx < NINA.mig.length) { const m = NINA.mig[NINA.idx]; if (Math.hypot(m.x - NINA.pos.x, m.z - NINA.pos.z) < 0.4) NINA.idx++; else { alvo = m; break; } }
     if (alvo && (Math.hypot(alvo.x - J.pos.x, alvo.z - J.pos.z) < 1.6 && dJ < 2.4)) alvo = null;
     if (alvo && L.ninaBloq(alvo.x, alvo.z)) { alvo = null; NINA.esperaT -= dt; if (dJ > 7 && NINA.esperaT <= 0 && emJogo) { NINA.esperaT = 14; falar('Nina', ['Ricardo, me espera!', 'Eu não consigo passar por aí!', 'Não me deixa aqui sozinha!'][(Math.random() * 3) | 0]); } }
+    if (alvo && precisaPular(NINA.pos, alvo)) { pularPara(NINA, alvo); alvo = null; }
     if (alvo) { const dx = alvo.x - NINA.pos.x, dz = alvo.z - NINA.pos.z, d = Math.hypot(dx, dz); vel = J.agachado ? 1.8 : dJ > 5 ? 5.6 : 3.3; vel = Math.min(vel, d / dt);
       NINA.pos.x += dx / d * vel * dt; NINA.pos.z += dz / d * vel * dt; NINA.rot += angDif(NINA.rot, Math.atan2(dx, dz)) * Math.min(1, dt * 10); }
     else if (dJ < 6) NINA.rot += angDif(NINA.rot, Math.atan2(J.pos.x - NINA.pos.x, J.pos.z - NINA.pos.z)) * Math.min(1, dt * 3);
-    colidir(NINA.pos, NINA.pos.y, 0.24);
-    const ch = chaoEm(NINA.pos.x, NINA.pos.z, NINA.pos.y); NINA.pos.y = ch > NINA.pos.y ? ch : Math.max(ch, NINA.pos.y - 9 * dt);
+    if (!NINA.hop) { colidir(NINA.pos, NINA.pos.y, 0.24, 1.0);
+      const ch = chaoEm(NINA.pos.x, NINA.pos.z, NINA.pos.y); NINA.pos.y = ch > NINA.pos.y ? ch : Math.max(ch, NINA.pos.y - 9 * dt); }
     if (NINA.pos.y < -3) teleNina();
     // presa ou muito longe: aparece perto
     if (dJ > 6 && vel < 0.2) NINA.travada += dt; else NINA.travada = 0;
-    if ((dJ > 24 || NINA.travada > 4) && emJogo && !L.ninaBloq(J.pos.x, J.pos.z)) teleNina();
+    if ((dJ > (CAP === 5 ? 16 : 24) || NINA.travada > (CAP === 5 ? 2.5 : 4)) && emJogo && !NINA.hop && !L.ninaBloq(J.pos.x, J.pos.z)) teleNina();
     // conversa
     NINA.falaT -= dt; if (NINA.falaT <= 0 && emJogo && !cutsceneAtiva && !falaFila.length && !inimigos.some(e => e.estado === 'caca')) { NINA.falaT = rnd(45, 75);
+      if (CAP === 5) falar('Nina', ['Ricardo... ouviu esse barulho?', 'Eu não gosto dessa cidade escura...', 'A Torre da Luz tá longe ainda?', 'Segura minha mão, tá?', 'Acho que alguma coisa tá olhando pra gente...', 'A Júlia é muito corajosa!', 'O lenço do Davi parece de super-herói!'][(Math.random() * 7) | 0]); else
       falar('Nina', ['Ricardo, você já viu o mar?', 'Tô com um pouquinho de fome...', 'Olha aquele passarinho!', 'Será que na cidade tem escola?', 'Obrigada por cuidar de mim.', 'Meus pés tão cansados...', 'Quando eu crescer vou ser forte igual você!'][(Math.random() * 7) | 0]); }
     NINA.pose = null;
   }
-  Object.assign(NINA.an, { vel: NINA.pose === 'sobe' ? 2 : jg && jg.nina ? 0 : vel, ag: J.agachado && !NINA.script ? 1 : 0, pose: NINA.pose }); NINA.an.t += dt;
+  Object.assign(NINA.an, { vel: NINA.pose === 'sobe' ? 2 : jg && jg.nina ? 0 : vel, ag: J.agachado && !NINA.script ? 1 : 0, pose: NINA.pose || (!NINA.hop && medoPerto() ? 'medo' : null), ar: !!NINA.hop, fala: falandoAgora === 'Nina' }); NINA.an.t += dt;
   animar(NINA.mesh, NINA.an, dt); NINA.mesh.position.copy(NINA.pos); NINA.mesh.rotation.y = NINA.rot;
 }
+// pulos dos ajudantes: sobem em carros, atravessam buracos e descem de muros sozinhos
+function precisaPular(p, a) { const dxz = Math.hypot(a.x - p.x, a.z - p.z); if (dxz > 5.2 || dxz < 0.25) return false; const dy = a.y - p.y; if (dy > 1.85) return false;
+  if (Math.abs(dy) > 0.45) return true;
+  for (const u of [0.25, 0.5, 0.75]) { const g = chaoEm(lerp(p.x, a.x, u), lerp(p.z, a.z, u), p.y + 0.5); if (Math.abs(g - p.y) > 0.45) return true; } return false; }
+function pularPara(ag, alvo) { const a = ag.pos.clone(), b = alvo.clone(); b.y = chaoEm(b.x, b.z, b.y + 0.3); const dd = Math.hypot(b.x - a.x, b.z - a.z);
+  ag.hop = { t: 0, dur: 0.32 + dd * 0.08 + Math.max(0, b.y - a.y) * 0.12, a, b, h: 0.4 + Math.max(0, b.y - a.y) * 0.75 + dd * 0.05 }; ag.rot = Math.atan2(b.x - a.x, b.z - a.z); if (ag === NINA || dd > 1.5) SOM.pulo(); }
+function andarPulo(ag, dt) { const h = ag.hop; h.t += dt; const u = Math.min(1, h.t / h.dur); ag.pos.x = lerp(h.a.x, h.b.x, u); ag.pos.z = lerp(h.a.z, h.b.z, u); ag.pos.y = lerp(h.a.y, h.b.y, u) + 4 * h.h * u * (1 - u);
+  if (u >= 1) { ag.hop = null; ag.pos.copy(h.b); } }
+const medoPerto = () => inimigos.some(e => e.estado === 'caca') || (L.gigante && L.gigante.ativo);
+// amigos que andam junto (Júlia e Davi)
+const AMIGOS = [];
+function criarAmigo(nome, mesh, x, z, rot, segue, dist) { mesh.traverse(o => { if (o.isMesh) o.castShadow = true; }); cena.add(mesh);
+  const a = { nome, mesh, pos: V3(x, 0, z), rot, an: { t: Math.random() * 5 }, segue, dist, mig: [], idx: 0, travada: 0, script: false, hop: null, pose: null, velScript: 0, falaT: rnd(30, 60) };
+  a.pos.y = chaoEm(x, z, 50); AMIGOS.push(a); return a; }
+const amigo = nome => AMIGOS.find(a => a.nome === nome);
+function soltarAmigo(a) { a.script = false; a.segue = true; a.mig = [a.pos.clone()]; a.idx = 0; a.pose = null; }
+async function moverAmigo(a, pts, dur) { a.script = true; const ini = a.pos.clone(), lista = [ini, ...pts.map(p => V3(p[0], p[1], p[2]))], seg = lista.length - 1;
+  await animar01(dur, u => { const f = Math.min(seg - 1e-6, u * seg), i = Math.floor(f), k = f - i; const ant = a.pos.clone(); a.pos.lerpVectors(lista[i], lista[i + 1], k);
+    const dx = a.pos.x - ant.x, dz = a.pos.z - ant.z; if (Math.hypot(dx, dz) > 0.001) a.rot = Math.atan2(dx, dz); a.velScript = Math.hypot(dx, dz) * 60; }); a.velScript = 0; }
+function teleAmigo(a) { let p = null; for (let i = a.mig.length - 1; i >= 0; i--) { const m = a.mig[i], d = m.distanceTo(J.pos); if (d > 2 && d < 6 && !L.ninaBloq(m.x, m.z)) { p = m; a.idx = i; break; } }
+  if (!p) { p = J.pos.clone().add(V3(-Math.sin(J.rot) * 2.2 + rnd(-1, 1), 0, -Math.cos(J.rot) * 2.2 + rnd(-1, 1))); a.mig = [J.pos.clone()]; a.idx = 0; }
+  a.pos.copy(p); a.pos.y = chaoEm(p.x, p.z, p.y + 0.5); a.travada = 0; }
+function atualizarAmigos(dt) {
+  for (const a of AMIGOS) { let vel = 0; const dJ = Math.hypot(J.pos.x - a.pos.x, J.pos.z - a.pos.z);
+    if (a.hop) { andarPulo(a, dt); vel = 2; }
+    else if (a.script) vel = a.velScript;
+    else if (a.segue) {
+      if (J.noChao && !J.nadando && !J.escala && J.pos.distanceTo(a.mig[a.mig.length - 1] || J.pos) > 0.7) { a.mig.push(J.pos.clone()); if (a.mig.length > 140) { a.mig.shift(); a.idx = Math.max(0, a.idx - 1); } }
+      let alvo = null; while (a.idx < a.mig.length) { const m = a.mig[a.idx]; if (Math.hypot(m.x - a.pos.x, m.z - a.pos.z) < 0.45) a.idx++; else { alvo = m; break; } }
+      if (alvo && Math.hypot(alvo.x - J.pos.x, alvo.z - J.pos.z) < a.dist && dJ < a.dist + 1) alvo = null;
+      if (alvo && L.ninaBloq(alvo.x, alvo.z)) alvo = null;
+      if (alvo && precisaPular(a.pos, alvo)) { pularPara(a, alvo); alvo = null; }
+      if (alvo) { const dx = alvo.x - a.pos.x, dz = alvo.z - a.pos.z, d = Math.hypot(dx, dz); vel = J.agachado ? 1.8 : (dJ > 6 || J.vel > 4.5) ? 5.9 : 3.4; vel = Math.min(vel, d / dt);
+        a.pos.x += dx / d * vel * dt; a.pos.z += dz / d * vel * dt; a.rot += angDif(a.rot, Math.atan2(dx, dz)) * Math.min(1, dt * 10); }
+      else if (dJ < 10) a.rot += angDif(a.rot, Math.atan2(J.pos.x - a.pos.x, J.pos.z - a.pos.z)) * Math.min(1, dt * 3);
+      if (!a.hop) { for (const o of [NINA, ...AMIGOS]) { if (o === a) continue; const ox = a.pos.x - o.pos.x, oz = a.pos.z - o.pos.z, od = Math.hypot(ox, oz); if (od < 0.75 && od > 0.001 && Math.abs(a.pos.y - o.pos.y) < 1) { a.pos.x += ox / od * (0.75 - od) * 0.5; a.pos.z += oz / od * (0.75 - od) * 0.5; } }
+        colidir(a.pos, a.pos.y, 0.28, 1.0); const ch = chaoEm(a.pos.x, a.pos.z, a.pos.y); a.pos.y = ch > a.pos.y ? ch : Math.max(ch, a.pos.y - 9 * dt);
+        if (a.pos.y < -3) teleAmigo(a);
+        if (dJ > 6 && vel < 0.2) a.travada += dt; else a.travada = 0;
+        if ((dJ > 16 || a.travada > 2.5) && emJogo && !L.ninaBloq(J.pos.x, J.pos.z)) teleAmigo(a); }
+      a.falaT -= dt; if (a.falaT <= 0 && emJogo && !cutsceneAtiva && !falaFila.length && !medoPerto()) { a.falaT = rnd(50, 90); falar(a.nome, (a.nome === 'Júlia' ? ['Fiquem atentos. Aqui as sombras andam em grupo.', 'Quando eu era pequena, essa cidade era cheia de gente.', 'Nina, você é bem corajosa, sabia?', 'Pisa onde eu piso. O chão aqui é traiçoeiro.']
+        : ['A Torre da Luz nunca apaga. É lá que a gente fica seguro.', 'Esse lenço era do meu avô. Dá sorte!', 'Ricardo, você sabe usar esse machado direitinho, hein?', 'Shhh... escutei alguma coisa.'])[(Math.random() * 4) | 0]); }
+    } else if (dJ < 12) a.rot += angDif(a.rot, Math.atan2(J.pos.x - a.pos.x, J.pos.z - a.pos.z)) * Math.min(1, dt * 2);
+    Object.assign(a.an, { vel: a.hop ? 0 : vel, ag: a.segue && J.agachado && !a.script ? 1 : 0, ar: !!a.hop, pose: a.pose || (!a.hop && medoPerto() && a.nome === 'Júlia' ? 'aponta' : null), fala: falandoAgora === a.nome }); a.an.t += dt;
+    animar(a.mesh, a.an, dt); a.mesh.position.copy(a.pos); a.mesh.rotation.y = a.rot; } }
 function teleNina() { let p = null; for (let i = NINA.mig.length - 1; i >= 0; i--) { const m = NINA.mig[i]; const d = m.distanceTo(J.pos); if (d > 2 && d < 5 && !L.ninaBloq(m.x, m.z)) { p = m; NINA.idx = i; break; } }
   if (!p) { p = J.pos.clone().add(V3(-Math.sin(J.rot) * 1.5, 0, -Math.cos(J.rot) * 1.5)); NINA.mig = [J.pos.clone()]; NINA.idx = 0; }
   NINA.pos.copy(p); NINA.pos.y = chaoEm(p.x, p.z, p.y + 0.5); NINA.travada = 0; }
@@ -1050,8 +1475,14 @@ function atualizarSombras(dt) {
   // HUD de perigo
   const olho = $('olho'); if (emJogo && perto && !cutsceneAtiva) { olho.hidden = false; const est = caca || maxAlerta >= 1 ? 'visto' : maxAlerta > 0.25 ? 'suspeita' : J.escondido ? 'escondido' : '';
     olho.className = est; olho.textContent = { visto: '👁 VISTO!', suspeita: '👁 ?', escondido: '🌿 ESCONDIDO', '': '👁 SOMBRA POR PERTO' }[est]; if (!est) olho.style.background = 'rgba(40,30,60,.6)'; else olho.style.background = ''; } else olho.hidden = true;
-  $('vinheta').classList.toggle('perigo', caca && emJogo);
-  if (caca && emJogo) { atualizarSombras.bt = (atualizarSombras.bt || 0) - dt; if (atualizarSombras.bt <= 0) { atualizarSombras.bt = 0.7; SOM.coracao(); } }
+  // suspense: quanto mais perto o perigo, mais rápido o coração, mais escura a tela e mais tensa a música
+  let ten = caca ? 1 : 0; for (const e of inimigos) { const d = Math.hypot(e.pos.x - J.pos.x, e.pos.z - J.pos.z); ten = Math.max(ten, clamp(1 - d / 20, 0, 1) * (e.estado === 'foge' ? 0.3 : 0.75) + e.alerta * 0.3); }
+  const G = L.gigante; if (G && G.ativo) ten = Math.max(ten, clamp(1.15 - G.dist / 30, 0.5, 1));
+  if (!emJogo || cutsceneAtiva) ten = 0; tensao = lerp(tensao, ten, Math.min(1, dt * 2));
+  const vi = $('vinheta'); vi.classList.toggle('perigo', caca && emJogo);
+  const tq = Math.round(tensao * 20) / 20; if (tq !== atualizarSombras.tq) { atualizarSombras.tq = tq; vi.style.background = tq > 0.05 ? `radial-gradient(ellipse at center, transparent ${55 - tq * 22}%, rgba(${30 + tq * 40 | 0},0,${12 + tq * 10 | 0},${0.5 + tq * 0.35}) 100%)` : ''; }
+  if (tensao > 0.3 && emJogo) { atualizarSombras.bt = (atualizarSombras.bt || 0) - dt; if (atualizarSombras.bt <= 0) { atualizarSombras.bt = lerp(1.2, 0.4, (tensao - 0.3) / 0.7); SOM.coracao(); } }
+  musModo = tensao > 0.45 ? 2 : CAP === 5 ? 1 : 0;
 }
 async function pego() { if (cutsceneAtiva) return; await cutscene(async () => { SOM.pego(); tremor = 0.5; falar('Nina', 'RICARDO!', 1.5); await fadeTela(1, 700); aviso('A sombra pegou você... Tente de novo!'); await tempoReal(900); }); recarregar(); }
 
@@ -1066,6 +1497,7 @@ function atualizarMundo(dt) {
     jg.g.position.set(jg.pos.x, 0.03 + Math.sin(tempo * 1.5) * 0.04, jg.pos.z); jg.g.rotation.z = Math.sin(tempo * 1.1) * 0.03; jg.g.rotation.x = Math.sin(tempo * 0.9) * 0.02; }
   for (const a of L.aguas) { a.mesh.material.map.offset.x += dt * 0.012; a.mesh.material.map.offset.y += dt * 0.006; }
   for (const b of L.brilhos) { b.rotation.y += dt; b.position.y += Math.sin(tempo * 2) * 0.002; }
+  const vento = CAP === 5 ? 3.2 : 1; for (const a of L.arvores) { a.g.rotation.z = Math.sin(tempo * a.v * (CAP === 5 ? 1.8 : 1) + a.f) * a.a * vento; a.g.rotation.x = Math.cos(tempo * a.v * 0.8 + a.f) * a.a * 0.6 * vento; }
   // itens: pega ao passar por cima
   for (let i = L.itens.length - 1; i >= 0; i--) { const it = L.itens[i]; it.m.rotation.y += dt * 1.5; it.m.position.y = it.y + Math.sin(tempo * 2.5 + it.f) * 0.08; it.m.userData.halo.scale.setScalar(1 + Math.sin(tempo * 4 + it.f) * 0.15);
     if (emJogo && !cutsceneAtiva && Math.hypot(it.m.position.x - J.pos.x, it.m.position.z - J.pos.z) < 1.1 && Math.abs(it.y - (J.pos.y + 0.6)) < 1.4) { L.itens.splice(i, 1); cena.remove(it.m); pegar(it); } }
@@ -1087,7 +1519,7 @@ function atualizarMundo(dt) {
   // gatilhos
   for (let i = L.gatilhos.length - 1; i >= 0; i--) { const g = L.gatilhos[i]; if (J.pos.x > g.x1 && J.pos.x < g.x2 && J.pos.z > g.z1 && J.pos.z < g.z2) { if (g.fn() !== false) L.gatilhos.splice(L.gatilhos.indexOf(g), 1); } }
   // sons do ambiente
-  atualizarMundo.ps = (atualizarMundo.ps || 5) - dt; if (atualizarMundo.ps <= 0) { atualizarMundo.ps = rnd(4, 10); if (CAP !== 2) SOM.passaro(); }
+  atualizarMundo.ps = (atualizarMundo.ps || 5) - dt; if (atualizarMundo.ps <= 0) { atualizarMundo.ps = rnd(4, 10); if (CAP !== 2 && CAP !== 5) SOM.passaro(); }
 }
 function pegar(it) { SOM.pegar(); if (it.id) INV.pegos.push(it.id);
   if (it.tipo === 'pilha') { if (INV.lanterna && INV.bateria < 95) { INV.bateria = Math.min(100, INV.bateria + 50); aviso('🔋 Pilha! Lanterna recarregada'); } else { INV.pilhas++; aviso('🔋 Você guardou uma pilha'); } }
@@ -1123,7 +1555,7 @@ function checkpoint(id, silencioso) { CPATUAL = id; SAVE.gravar({ cap: CAP, cp: 
 async function recarregar() { emJogo = false; const s = SAVE.ler(); await fadeTela(1, 200);
   if (s && s.cap === CAP) { FLAGS = copia(s.flags); INV = copia(s.inv); montarCapitulo(CAP, s.cp); } else { FLAGS = {}; montarCapitulo(CAP, primeiroCp(CAP)); }
   emJogo = true; await fadeTela(0, 700); }
-const primeiroCp = n => ({ 1: 'c1a', 2: 'c2a', 3: 'c3a', 4: 'c4a' })[n];
+const primeiroCp = n => ({ 1: 'c1a', 2: 'c2a', 3: 'c3a', 4: 'c4a', 5: 'c5a' })[n];
 async function iniciarCapitulo(n, cp, novo) {
   noMenu = false; emJogo = false; $('menu').hidden = true; fecharPainel(); $('creditos').hidden = true;
   await fadeTela(1, 500); montarCapitulo(n, cp); if (novo) checkpoint(cp, true);
@@ -1136,7 +1568,9 @@ async function final() { objetivo('', true); await cutscene(async () => { pararN
   camFoco(V3(0, y + 1, -230), V3(1.5, y + 2.3, -72.5)); musOn = true;
   falar('Nina', 'Ricardo... olha! Luzes! A cidade tem luz!', 4); await espera(4.3); falar('Ricardo', 'Chegamos, Nina. A gente conseguiu.', 3.5); await espera(3.8);
   falar('Nina', 'Você vai ficar comigo lá?', 3); await espera(3.3); falar('Ricardo', 'Sempre. Eu prometi, não prometi?', 3.6); await espera(3.6); NINA.pose = 'aceno'; await espera(2); await fadeTela(1, 2000); });
-  emJogo = false; mostrarHUD(false); SAVE.liberar(4); $('creditos').hidden = false; creditosT = performance.now(); }
+  // continua no capítulo 5: a cidade gigante
+  const prox = 5; FLAGS = {}; CAP = prox; SAVE.liberar(prox); SAVE.gravar({ cap: prox, cp: primeiroCp(prox), flags: {}, inv: copia(INV) }); iniciarCapitulo(prox, primeiroCp(prox), false); }
+function creditosFinais() { emJogo = false; mostrarHUD(false); SAVE.liberar(5); $('creditos').hidden = false; creditosT = performance.now(); }
 let creditosT = 0;
 
 // =================== MENUS ===================
@@ -1202,7 +1636,7 @@ $('m-cont').onclick = () => { audio(); const s = SAVE.ler(); if (!s) return; FLA
 $('m-novo').onclick = () => { audio(); FLAGS = {}; INV = novoInv(); iniciarCapitulo(1, 'c1a', true); };
 $('m-caps').onclick = () => { audio(); const lib = SAVE.capsLiberados(); $('menu').hidden = true;
   const volta = () => { fecharPainel(); $('menu').hidden = false; marcarMenu(); };
-  abrirPainel('Capítulos', [...[1, 2, 3, 4].map(n => ({ txt: (n <= lib ? '' : '🔒 ') + n + '. ' + FASES[n].nome, val: () => n <= lib ? 'Jogar' : 'Bloqueado', ok: () => { if (n > lib) { aviso('Termine o capítulo anterior primeiro!'); return; } FLAGS = {}; INV = novoInv(); if (n > 1) { INV.lanterna = true; INV.bateria = 100; } iniciarCapitulo(n, primeiroCp(n), true); } })), { txt: '← Voltar', ok: volta }], volta); };
+  abrirPainel('Capítulos', [...[1, 2, 3, 4, 5].map(n => ({ txt: (n <= lib ? '' : '🔒 ') + n + '. ' + FASES[n].nome, val: () => n <= lib ? 'Jogar' : 'Bloqueado', ok: () => { if (n > lib) { aviso('Termine o capítulo anterior primeiro!'); return; } FLAGS = {}; INV = novoInv(); if (n > 1) { INV.lanterna = true; INV.bateria = 100; } iniciarCapitulo(n, primeiroCp(n), true); } })), { txt: '← Voltar', ok: volta }], volta); };
 $('m-opc').onclick = () => { audio(); $('menu').hidden = true; const volta = () => { fecharPainel(); $('menu').hidden = false; marcarMenu(); }; painelOpcoes(volta); };
 $('m-ctl').onclick = () => { audio(); abrirControle(); };
 botoesMenu.forEach((id, i) => $(id).addEventListener('mouseenter', () => { const vis = botoesMenu.filter(b => !$(b).disabled); focoMenu = vis.indexOf(id); marcarMenu(); }));
@@ -1241,7 +1675,7 @@ function passo(dt) {
   tempo += dt;
   for (let i = esperas.length - 1; i >= 0; i--) { const e = esperas[i]; if (e.g !== geracao) { esperas.splice(i, 1); continue; } if (tempo >= e.t) { esperas.splice(i, 1); e.res(); } }
   for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; if (w.g !== geracao) { tweens.splice(i, 1); continue; } w.t += dt; const u = Math.min(1, w.t / w.dur); w.fn(u * u * (3 - 2 * u)); if (u >= 1) { tweens.splice(i, 1); w.res(); } }
-  atualizarJogador(dt); atualizarLanterna(dt); atualizarNina(dt); atualizarSombras(dt); atualizarMundo(dt); atualizarCamera(dt); atualizarDica();
+  atualizarJogador(dt); atualizarLanterna(dt); atualizarNina(dt); atualizarAmigos(dt); atualizarSombras(dt); atualizarMundo(dt); atualizarCamera(dt); atualizarDica();
   tickFala(tempo); tickMusica();
 }
 let ultT = performance.now();
@@ -1254,7 +1688,7 @@ prepararMateriais();
 irMenu().then(() => { window.__pronto = true; });
 requestAnimationFrame(loop);
 // ganchos para testes automáticos
-window.__jogo = { J, NINA, get INV() { return INV; }, get FLAGS() { return FLAGS; }, get L() { return L; }, get cap() { return CAP; }, get inimigos() { return inimigos; }, get cutscene() { return cutsceneAtiva; }, get emJogo() { return emJogo; },
+window.__jogo = { J, NINA, AMIGOS, get tensao() { return tensao; }, get INV() { return INV; }, get FLAGS() { return FLAGS; }, get L() { return L; }, get cap() { return CAP; }, get inimigos() { return inimigos; }, get cutscene() { return cutsceneAtiva; }, get emJogo() { return emJogo; },
   iniciar: (n, cp, inv) => { FLAGS = {}; INV = Object.assign(novoInv(), inv || {}); return iniciarCapitulo(n, cp || primeiroCp(n), true); }, tp: (x, z, y) => { J.pos.set(x, y !== undefined ? y : chaoEm(x, z, 50), z); J.vy = 0; }, flags: o => Object.assign(FLAGS, o) };
 })();
 </script>
