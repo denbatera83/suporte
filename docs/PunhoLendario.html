@@ -58,7 +58,10 @@ const SFX = {
   ko: () => { tom(180, 1.2, 'sawtooth', 0.18, 40); ruido(1.0, 300, 0.4); },
   cursor: () => tom(660, 0.05, 'square', 0.06), ok: () => { tom(523, 0.08, 'square', 0.08); tom(784, 0.12, 'square', 0.08, null, 0.07); },
   sino: () => [988, 1319].forEach((f, i) => tom(f, 0.35, 'triangle', 0.12, null, i * 0.12)),
-  pulo: () => tom(260, 0.08, 'triangle', 0.05, 420) };
+  pulo: () => tom(260, 0.08, 'triangle', 0.05, 420),
+  tele: () => { tom(1400, 0.16, 'sine', 0.09, 260); ruido(0.12, 5000, 0.12, 'highpass'); },
+  arranha: () => { ruido(0.07, 4200, 0.3, 'highpass'); tom(1300, 0.05, 'sawtooth', 0.05, 500); },
+  miau: () => { tom(620, 0.12, 'triangle', 0.12, 920); tom(920, 0.22, 'triangle', 0.12, 480, 0.11); } };
 // narrador (voz do computador, se tiver)
 function narrar(t) { try { if (!('speechSynthesis' in window) || !G.voz) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; u.rate = 1.05; u.pitch = 0.6; u.volume = 1; speechSynthesis.speak(u); } catch (e) {} }
 // música (sequenciador simples por palco)
@@ -153,6 +156,14 @@ const LUTADORES = [
     cor: { pele: '#b8c4d0', cabelo: '#5b6b7a', roupa: '#8fa0b2', roupa2: '#4a5866', faixa: '#33e1ff', luva: '#33e1ff', sapato: '#4a5866', fx: '#33e1ff', fx2: '#ffffff' },
     cabeca: 'visor', acessorio: 'nenhum', espA: 'Shuriken Elétrica', espB: 'Teleporte', superN: 'Sobrecarga',
     bio: 'Um robô que aprendeu a lutar sozinho assistindo vídeos. Quer descobrir o que é amizade.' },
+  { id: 'garra', nome: 'GARRA', origem: 'Dimensão Roxa', estilo: 'Garra Mágica', esc: 1.02, vel: 1.08, pulo: 1.05, forca: 1.05,
+    cor: { pele: '#a35cff', cabelo: '#4a148f', roupa: '#6d2bd0', roupa2: '#4a1a96', faixa: '#e6c4ff', luva: '#7d3ae0', sapato: '#33105f', fx: '#c77dff', fx2: '#ffffff' },
+    cabeca: 'garra', acessorio: 'garra', espA: 'Corte Voador', espB: 'Teleporte Garra', superN: 'Garras Fantasmas', corrida: ['TELEPORTE RÁPIDO', 'toque 2x para a frente ou para trás: some e aparece!'],
+    bio: 'Veio de uma dimensão toda roxa. Some e aparece onde quiser com sua garra!' },
+  { id: 'miau', nome: 'MIAU', origem: 'Telhados', estilo: 'Kung-Fu Felino', esc: 0.9, vel: 1.28, pulo: 1.22, forca: 0.9,
+    cor: { pele: '#f29a3a', cabelo: '#b8600f', roupa: '#2fa86a', roupa2: '#1d6e46', faixa: '#ffe14a', luva: '#fff4e0', sapato: '#fff4e0', fx: '#ffcf4a', fx2: '#ffffff' },
+    cabeca: 'gato', acessorio: 'rabo', espA: 'Novelo Turbo', espB: 'Pulo na Cabeça', superN: 'Gato Maluco',
+    bio: 'Gato lutador dos telhados. Pula na cabeça do inimigo e arranha sem parar!' },
   { id: 'sombra', nome: 'SOMBRA', origem: '???', estilo: 'Mistério', esc: 1.06, vel: 1.15, pulo: 1.05, forca: 1.15, chefe: true,
     cor: { pele: '#3a2a55', cabelo: '#120a1e', roupa: '#1e1230', roupa2: '#120a1e', faixa: '#b04bff', luva: '#b04bff', sapato: '#120a1e', fx: '#b04bff', fx2: '#ff7af0' },
     cabeca: 'capuz', acessorio: 'aura', espA: 'Orbe Sombrio', espB: 'Passo Fantasma', superN: 'Noite Eterna',
@@ -195,7 +206,7 @@ const _sh = {};
 function tom2(hex, k) { const key = hex + k; if (_sh[key]) return _sh[key]; const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
   return _sh[key] = `rgb(${r | 0},${g | 0},${b | 0})`; }
-const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2 };
+const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2, garra: 1, miau: 0 };
 const CONTORNO = '#120c18';
 
 function esqueleto(f) {
@@ -245,7 +256,8 @@ function desenharLutador(f, camX, silhueta, pts) {
   const manga = MANGA[f.def.id];
   const braco = (sh, el, hd, escuro) => { const k = escuro ? -0.28 : 0;
     const cU = manga >= 1 ? cor(C.roupa, k) : cor(C.pele, k), cL = manga >= 2 ? cor(C.roupa, k) : cor(C.pele, k);
-    membro(sh, el, hd, 5.2 * s, 4.6 * s, cU, cL, !escuro && !sil); bola(hd, 3.4 * s, cor(C.luva, k)); };
+    membro(sh, el, hd, 5.2 * s, 4.6 * s, cU, cL, !escuro && !sil); bola(hd, 3.4 * s, cor(C.luva, k));
+    if (f.def.id === 'garra' && !escuro) garraMao(el, hd, s, sil, f); };
   const perna = (hp, kn, ft, escuro) => { const k = escuro ? -0.28 : 0;
     membro(hp, kn, ft, 7 * s, 5.8 * s, cor(C.roupa2, k), cor(C.roupa2, k), !escuro && !sil);
     // pé: aponta para a frente, perpendicular à canela
@@ -258,6 +270,11 @@ function desenharLutador(f, camX, silhueta, pts) {
     void ponta; void pp; void pe;
     seg(ft, pf, 5.4 * s, CONTORNO); seg(ft, pf, 3.6 * s, cor(C.sapato, k)); };
   // ordem: perna de trás, braço de trás, tronco, perna da frente, cabeça, braço da frente
+  if (f.def.id === 'miau') { // rabo de gato balançando
+    const bal = Math.sin(G.t * 0.14 + f.x * 0.02) * 4, b0 = [q.hip[0] - d * 4 * s, q.hip[1] - 1 * s], b1 = [b0[0] - d * 15 * s, b0[1] + 5 * s + bal * 0.4], b2 = [b0[0] - d * 15 * s, b0[1] - 15 * s + bal];
+    ctx.strokeStyle = CONTORNO; ctx.lineWidth = 5 * s; ctx.beginPath(); ctx.moveTo(...b0); ctx.quadraticCurveTo(...b1, ...b2); ctx.stroke();
+    ctx.strokeStyle = cor(C.pele); ctx.lineWidth = 3.2 * s; ctx.beginPath(); ctx.moveTo(...b0); ctx.quadraticCurveTo(...b1, ...b2); ctx.stroke();
+    if (!sil) { bola(b2, 1.9 * s, C.cabelo, false); } }
   perna(q.hip, q.kB, q.fB, true);
   braco(q.sB, q.eB, q.hB, true);
   // tronco
@@ -277,6 +294,8 @@ function desenharLutador(f, camX, silhueta, pts) {
     if (f.def.id === 'zap') { const a = meio(0.68); bola(a, 2.6 * s, '#0b2230'); bola(a, 1.6 * s, C.faixa, false); ctx.globalAlpha = 0.25 + 0.2 * Math.sin(G.t * 0.2); bola(a, 4.5 * s, C.faixa, false); ctx.globalAlpha = 1;
       seg(meio(0.3), meio(0.5), 1, tom2(C.roupa, -0.35)); }
     if (f.def.id === 'luna') { const a = meio(0.92), b = meio(0.3); seg([a[0] + nx * 5 * s, a[1] + ny * 5 * s], [b[0] - nx * 4 * s, b[1] - ny * 4 * s], 2.2 * s, C.faixa); }
+    if (f.def.id === 'garra') { for (let i = -1; i <= 1; i++) seg([meio(0.85)[0] + nx * (i * 2.2 + 2) * s, meio(0.85)[1] + ny * (i * 2.2 + 2) * s], [meio(0.45)[0] + nx * (i * 2.2 - 2) * s, meio(0.45)[1] + ny * (i * 2.2 - 2) * s], 1.1 * s, C.faixa); }
+    if (f.def.id === 'miau') { seg(meio(0.25), meio(0.9), 4.2 * s, '#fff4e0'); }
     if (f.def.id === 'sombra') { const a = meio(0.68); ctx.globalAlpha = 0.6 + 0.3 * Math.sin(G.t * 0.15); bola(a, 2.4 * s, C.faixa, false); ctx.globalAlpha = 1; }
     // faixa / cinto
     seg([q.hip[0] + nx * (cin + 0.5), q.hip[1] + ny * (cin + 0.5)], [q.hip[0] - nx * (cin + 0.5), q.hip[1] - ny * (cin + 0.5)], 3.2 * s, CONTORNO);
@@ -299,6 +318,23 @@ function desenharLutador(f, camX, silhueta, pts) {
     bola(hc, r * 1.22, cor(C.cabelo)); if (!sil) { ctx.beginPath(); ctx.moveTo(...pnt(-r * 0.6, r * 0.9)); ctx.lineTo(...pnt(-r * 2.1, r * 0.2)); ctx.lineTo(...pnt(-r * 0.9, -r * 0.2)); ctx.fillStyle = C.cabelo; ctx.fill();
       bola(pnt(r * 0.35, -r * 0.05), r * 0.78, '#05030a', false); const brilho = 0.7 + 0.3 * Math.sin(G.t * 0.2);
       ctx.globalAlpha = brilho; ctx.fillStyle = C.faixa; ctx.fillRect(...pnt(r * 0.55, r * 0.1).map((v, i) => v - (i ? 1 : 1)), 2.2, 1.6); ctx.fillRect(...pnt(r * 0.95, r * 0.1).map(v => v - 1), 2, 1.6); ctx.globalAlpha = 1; } }
+  else if (id === 'garra') { bola(hc, r, cor(C.pele)); if (!sil) { // cabelo espetado pra trás + olho brilhante
+      ctx.fillStyle = C.cabelo; for (let i = 0; i < 4; i++) { const a0 = 0.35 + i * 0.42; ctx.beginPath(); ctx.moveTo(...pnt(Math.cos(Math.PI / 2 + a0) * r * 0.7, Math.sin(Math.PI / 2 + a0) * r * 0.7)); ctx.lineTo(...pnt(Math.cos(Math.PI / 2 + a0 + 0.55) * r * 1.9, Math.sin(Math.PI / 2 + a0 + 0.55) * r * 1.9)); ctx.lineTo(...pnt(Math.cos(Math.PI / 2 + a0 + 0.45) * r * 0.7, Math.sin(Math.PI / 2 + a0 + 0.45) * r * 0.7)); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(hc[0], hc[1], r, 0, Math.PI * 2); ctx.save(); ctx.clip(); ctx.fillStyle = C.cabelo; ctx.beginPath(); ctx.moveTo(...pnt(-r * 1.2, -r * 0.4)); ctx.lineTo(...pnt(-r * 1.2, r * 1.3)); ctx.lineTo(...pnt(r * 1.2, r * 1.3)); ctx.lineTo(...pnt(r * 1.2, r * 0.6)); ctx.lineTo(...pnt(r * 0.2, r * 0.5)); ctx.lineTo(...pnt(-r * 0.3, -r * 0.1)); ctx.fill(); ctx.restore();
+      const brilho = 0.75 + 0.25 * Math.sin(G.t * 0.2); ctx.globalAlpha = 0.35 * brilho; bola(pnt(r * 0.66, r * 0.14), r * 0.42, '#fff27a', false); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff27a'; ctx.beginPath(); ctx.moveTo(...pnt(r * 0.38, r * 0.28)); ctx.lineTo(...pnt(r * 0.98, r * 0.06)); ctx.lineTo(...pnt(r * 0.9, r * 0.32)); ctx.fill();
+      seg(pnt(r * 0.15, -r * 0.2), pnt(r * 0.45, -r * 0.5), 1, C.faixa); seg(pnt(r * 0.55, -r * 0.55), pnt(r * 0.95, -r * 0.42), 1, '#2a0a40'); } }
+  else if (id === 'miau') { // cabeça de gato
+    const orelha = (bx, tx, ty) => { ctx.beginPath(); ctx.moveTo(...pnt(bx - r * 0.5, r * 0.55)); ctx.lineTo(...pnt(tx, ty)); ctx.lineTo(...pnt(bx + r * 0.5, r * 0.65)); ctx.closePath(); ctx.fillStyle = cor(C.pele); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = CONTORNO; ctx.stroke();
+      if (!sil) { ctx.beginPath(); ctx.moveTo(...pnt(bx - r * 0.22, r * 0.95)); ctx.lineTo(...pnt(tx + (bx - tx) * 0.2, ty - r * 0.22)); ctx.lineTo(...pnt(bx + r * 0.22, r * 1.0)); ctx.closePath(); ctx.fillStyle = '#ff9ec4'; ctx.fill(); } };
+    orelha(-r * 0.5, -r * 0.75, r * 1.85); orelha(r * 0.3, r * 0.35, r * 1.9);
+    bola(hc, r * 1.05, cor(C.pele)); if (!sil) {
+      for (let i = -1; i <= 1; i++) seg(pnt(i * r * 0.28 - r * 0.05, r * 0.98), pnt(i * r * 0.24 - r * 0.05, r * 0.6), 1.2, C.cabelo);
+      ctx.fillStyle = '#fff4e0'; ctx.beginPath(); ctx.ellipse(...pnt(r * 0.6, -r * 0.38), r * 0.46, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff6a9a'; ctx.beginPath(); ctx.arc(...pnt(r * 0.98, -r * 0.14), r * 0.16, 0, Math.PI * 2); ctx.fill();
+      const dor = f.estado === 'atingido' || f.estado === 'caindo' || f.estado === 'preso', ol = pnt(r * 0.45, r * 0.2);
+      if (dor) seg([ol[0] - 1.5, ol[1] - 1], [ol[0] + 1.5, ol[1] + 1], 1, '#1a1020'); else { ctx.fillStyle = '#8df55a'; ctx.beginPath(); ctx.ellipse(ol[0], ol[1], r * 0.24, r * 0.32, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillRect(ol[0] - 0.5, ol[1] - r * 0.26, 1, r * 0.52); }
+      ctx.lineWidth = 0.6; ctx.strokeStyle = '#ffffff'; const bg = pnt(r * 0.85, -r * 0.38); for (let i = 0; i < 3; i++) { const pt = pnt(r * 1.75, -r * (0.1 + i * 0.28)); ctx.beginPath(); ctx.moveTo(bg[0], bg[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); } } }
   else if (id === 'zap') { bola(hc, r, cor(C.pele)); if (!sil) { // visor + antena
       seg(pnt(-r * 0.1, r * 0.15), pnt(r * 0.95, r * 0.15), 2.6 * s, '#0b2230'); seg(pnt(r * 0.05, r * 0.15), pnt(r * 0.85, r * 0.15), 1.4 * s, C.faixa);
       seg(pnt(-r * 0.2, r * 0.9), pnt(-r * 0.4, r * 1.7), 1, '#5b6b7a'); bola(pnt(-r * 0.4, r * 1.8), 1.3, G.t % 30 < 15 ? '#ff4040' : '#601010', false);
@@ -320,6 +356,17 @@ function desenharLutador(f, camX, silhueta, pts) {
       ctx.fillStyle = '#1a1020'; const ol = pnt(r * 0.62, r * 0.12); ctx.fillRect(ol[0] - 0.8, ol[1] - 1.2, 1.7, 2.2);
       if (f.estado === 'atingido' || f.estado === 'caindo') { ctx.fillStyle = '#1a1020'; const b = pnt(r * 0.6, -r * 0.45); ctx.fillRect(b[0] - 1, b[1] - 0.6, 2, 1.6); } } }
   braco(q.sF, q.eF, q.hF, false);
+}
+
+// a garra brilhante da mão do GARRA
+function garraMao(el, hd, s, sil, f) {
+  const dx = hd[0] - el[0], dy = hd[1] - el[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx = -uy, ny = ux;
+  const atacando = f.estado === 'golpe' && f.golpe && f.gf >= f.golpe.ini;
+  for (let i = -1; i <= 1; i++) { const b = [hd[0] + nx * i * 1.7 * s + ux * 1.5 * s, hd[1] + ny * i * 1.7 * s + uy * 1.5 * s];
+    const m = [b[0] + ux * 4 * s + nx * i * 1.2 * s, b[1] + uy * 4 * s + ny * i * 1.2 * s], t = [m[0] + ux * 3 * s + nx * (i * 0.6 + 1.6) * s, m[1] + uy * 3 * s + ny * (i * 0.6 + 1.6) * s];
+    ctx.lineCap = 'round'; ctx.strokeStyle = CONTORNO; ctx.lineWidth = 2.6 * s; ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...m, ...t); ctx.stroke();
+    ctx.strokeStyle = sil || (atacando ? '#ffffff' : '#e6c4ff'); ctx.lineWidth = 1.3 * s; ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...m, ...t); ctx.stroke(); }
+  if (!sil && atacando) { ctx.globalAlpha = 0.35; bola([hd[0] + ux * 5 * s, hd[1] + uy * 5 * s], 6 * s, f.def.cor.fx, false); ctx.globalAlpha = 1; }
 }
 
 // =================== GOLPES ===================
@@ -352,6 +399,12 @@ const ESPECIAIS = {
   zap: { A: { tipo: 'proj', ini: 8, at: 2, rec: 22, proj: { forma: 'shuriken', vel: 5.0, dano: 60, r: 6 } },
          B: { tipo: 'teleporte', ini: 18, at: 5, rec: 16, dano: 80, m: 'fF', cai: 1, pose: { t: -26, fl1: 118, fl2: 124, bl1: -12, bl2: -10 } },
          S: { tipo: 'raio', cor: '#33e1ff' } },
+  garra: { A: { tipo: 'proj', ini: 10, at: 2, rec: 22, proj: { forma: 'garra', vel: 4.2, dano: 70, r: 8 } },
+           B: { tipo: 'teleporte', atras: 1, ini: 16, at: 6, rec: 16, dano: 95, m: 'hF', cai: 1, pose: { t: 10, fa1: 150, fa2: 172, ba1: -30, ba2: 40, fl1: 30, fl2: 6, bl1: -22, bl2: -10 } },
+           S: { tipo: 'rajada', tele: 1, cor: '#c77dff' } },
+  miau: { A: { tipo: 'proj', ini: 9, at: 2, rec: 22, proj: { forma: 'novelo', vel: 3.8, dano: 60, r: 7 } },
+          B: { tipo: 'cabeca', ini: 7, at: 40, rec: 16, dano: 24, hits: 4 },
+          S: { tipo: 'cabeca', cor: '#ffcf4a', hits: 9 } },
   sombra: { A: { tipo: 'proj', ini: 12, at: 2, rec: 22, proj: { forma: 'orbe', vel: 2.6, dano: 95, r: 11 } },
             B: { tipo: 'teleporte', ini: 16, at: 6, rec: 18, dano: 100, m: 'hF', cai: 1, pose: { t: 6, fa1: 165, fa2: 175, fl1: 30, fl2: 6, bl1: -22, bl2: -10 } },
             S: { tipo: 'raio', cor: '#b04bff' } } };
@@ -408,8 +461,11 @@ function comandar(f, o, L) {
   if (np >= 7) { irPara(f, 'pulo'); f.vy = -7.3 * f.def.pulo; f.vx = (np === 9 ? 2.3 : np === 7 ? -2.3 : 0) * f.dir * Math.sqrt(f.def.vel); f.atkAr = false; f.y = -1; SFX.pulo(); return; }
   // corrida rápida (toque duplo)
   if (E.novo.dir || E.novo.esq) { const frT = (f.dir > 0) === !!E.novo.dir; const agora = G.t;
-    if (frT) { if (agora - f.toqueF < 14) { f.dash = 14; f.dashDir = 1; f.rastro = 10; } f.toqueF = agora; } else { if (agora - f.toqueT < 14) { f.dash = 12; f.dashDir = -1; } f.toqueT = agora; } }
+    if (frT) { if (agora - f.toqueF < 14) { if (f.def.id === 'garra') piscar(f, 1, L); else { f.dash = 14; f.dashDir = 1; f.rastro = 10; } } f.toqueF = agora; } else { if (agora - f.toqueT < 14) { if (f.def.id === 'garra') piscar(f, -1, L); else { f.dash = 12; f.dashDir = -1; } } f.toqueT = agora; } }
 }
+function piscar(f, lado, L) { // some e aparece um pouco mais pra frente (ou pra trás)
+  brilho(f.x, CHAO + f.y - 34 * f.s / 1.3, f.def.cor.fx, 12); f.x = clamp(f.x + f.dir * lado * 72, L.camX + 16, L.camX + W - 16);
+  brilho(f.x, CHAO + f.y - 34 * f.s / 1.3, f.def.cor.fx, 12); f.invul = Math.max(f.invul, 8); f.rastro = 8; f.toqueF = f.toqueT = -99; SFX.tele(); }
 function podeAr(f, E) { if (f.estado !== 'pulo' || f.atkAr) return;
   if (E.novo.sF) iniciarGolpe(f, 'jsF'); else if (E.novo.cF) iniciarGolpe(f, 'jcF'); else if (E.novo.sf) iniciarGolpe(f, 'jsf'); else if (E.novo.cf) iniciarGolpe(f, 'jcf'); }
 
@@ -436,6 +492,7 @@ function poseAlvo(f, o, L) {
     case 'tonto': return POSES.tonto;
     case 'preso': return POSES.atingido;
     case 'golpe': {
+      if (g.tipo === 'cabeca') return poseGato(f);
       const base = g.base ? POSES[g.base] : g.ar ? POSES.pulo : POSES.guarda;
       let pre = g.pre, atk = g.atk;
       if (g.especial === 'A') { pre = (g.tipo === 'onda' ? POSE_SOCAO_CHAO : POSE_LANCA).pre; atk = (g.tipo === 'onda' ? POSE_SOCAO_CHAO : POSE_LANCA).atk; }
@@ -447,6 +504,11 @@ function poseAlvo(f, o, L) {
       const k = (f.gf - g.ini - g.at) / Math.max(1, g.rec); const r = {}; for (const c of PK) r[c] = lerp(Object.assign({}, base, atk)[c], base[c], Math.min(1, k * 1.3)); r.ar = base.ar; return r; } }
   return POSES.guarda;
 }
+function poseGato(f) { const g = f.golpe;
+  if (f.gf < g.ini) return Object.assign({}, POSES.agachar, { fa1: -40, fa2: 10, ba1: -50, ba2: 0 });
+  if (g.preso) { const k = ((g.pf / 4) | 0) % 2; return Object.assign({}, VAZIA, { t: 28, cb: 12, fa1: k ? 160 : 70, fa2: k ? 110 : 175, ba1: k ? 70 : 160, ba2: k ? 175 : 110, fl1: 100, fl2: -10, bl1: 72, bl2: -60, ar: 1 }); }
+  if (g.solto) return Object.assign({}, POSES.pulo, { t: -20, fa1: -60, fa2: -20, ba1: -80, ba2: -40 });
+  return Object.assign({}, POSES.pulo, { t: 14, fa1: 150, fa2: 120, ba1: 135, ba2: 100 }); }
 const RAJ = [{ fa1: 90, fa2: 90, t: 16 }, { ba1: 92, ba2: 92, t: 24 }, { fl1: 88, fl2: 88, t: -10 }, { fl1: 118, fl2: 122, t: -24 }, { fa1: 160, fa2: 172, t: 6 }];
 function rajadaPose(f) { const k = f.golpe.preso ? ((f.gf / 5) | 0) % RAJ.length : 0; return Object.assign({}, POSES.guarda, f.golpe.preso ? RAJ[k] : { t: 30, fa1: 90, fa2: 90, ba1: 70, ba2: 80 }); }
 
@@ -478,7 +540,7 @@ function atualizarLutador(f, o, L) {
     case 'caindo': f.vy += 0.36; f.y += f.vy; if (f.y >= 0) { f.y = 0; f.vy = 0; f.vx = 0; irPara(f, f.hp <= 0 ? 'derrota' : 'caido'); SFX.queda(); poeira(f.x, 10); G.trem = Math.max(G.trem, 4); } break;
     case 'caido': f.vx = 0; if (f.t > 34) { irPara(f, 'levantar'); f.invul = 26; } break;
     case 'levantar': if (f.t > 18) irPara(f, 'livre'); break;
-    case 'preso': f.vx = 0; break;
+    case 'preso': f.vx = 0; if (!f.preso || f.preso.estado !== 'golpe') { f.preso = null; irPara(f, 'livre'); } break;
     case 'tonto': if (f.t > 90) irPara(f, 'livre'); break;
     default: f.vx = 0;
   }
@@ -508,8 +570,9 @@ function atualizarGolpe(f, o, L) {
     if (g.tipo === 'subida') { if (f.gf === g.ini) { f.vy = g.vy; f.vx = g.vx * f.dir; f.y = -1; } if (f.gf >= g.ini) { f.vy += 0.36; f.y += f.vy; if (f.y >= 0 && f.gf > g.ini + 2) { f.y = 0; f.vy = 0; f.vx = 0; f.golpe = null; irPara(f, 'livre'); return; } if (f.gf >= fimAtk) f.vx *= 0.9; } }
     if (g.tipo === 'giro') { if (f.gf >= g.ini && f.gf < fimAtk) { f.vx = g.vx * f.dir; f.y = Math.max(-14, f.y - 1.2); if (f.gf % 6 === 0) f.dir *= -1; if (f.gf % 10 === 0) { f.acertou = 0; } } else { f.vx *= 0.8; f.y = Math.min(0, f.y + 2); if (f.gf >= fimAtk) f.dir = o.x >= f.x ? 1 : -1; } }
     if (g.tipo === 'trator') { if (f.gf >= g.ini && f.gf < fimAtk && !f.acertou) { f.vx = g.vx * f.dir; if (f.gf % 4 === 0) poeira(f.x - f.dir * 10, 2); } else f.vx *= 0.75; }
-    if (g.tipo === 'teleporte') { if (f.gf === 6) { f.oculto = 1; brilho(f.x, CHAO - 40, f.def.cor.fx, 14); }
-      if (f.gf === g.ini - 2) { const atras = f.def.id === 'zap'; const lado = atras ? Math.sign(o.x - f.x) || 1 : -(Math.sign(o.x - f.x) || 1); f.x = clamp(o.x + lado * 34, L.camX + 16, L.camX + W - 16); f.dir = o.x >= f.x ? 1 : -1; f.oculto = 0; brilho(f.x, CHAO - 40, f.def.cor.fx, 14); }
+    if (g.tipo === 'cabeca') atualizarCabeca(f, o, L);
+    if (g.tipo === 'teleporte') { if (f.gf === 6) { f.oculto = 1; brilho(f.x, CHAO - 40, f.def.cor.fx, 14); if (f.def.id === 'garra') SFX.tele(); }
+      if (f.gf === g.ini - 2) { const atras = f.def.id === 'zap' || g.atras; const lado = atras ? Math.sign(o.x - f.x) || 1 : -(Math.sign(o.x - f.x) || 1); f.x = clamp(o.x + lado * 34, L.camX + 16, L.camX + W - 16); f.dir = o.x >= f.x ? 1 : -1; f.oculto = 0; brilho(f.x, CHAO - 40, f.def.cor.fx, 14); }
       if (f.gf < g.ini - 2 && f.gf > 6) f.invul = 2; }
   }
   if (g.especial === 'S') atualizarSuper(f, o, L);
@@ -521,13 +584,44 @@ function atualizarGolpe(f, o, L) {
   }
   if (f.gf >= total) { f.golpe = null; if (f.y < -1) { irPara(f, 'pulo'); f.atkAr = true; } else { f.y = 0; irPara(f, 'livre'); } }
 }
+// MIAU: pula, gruda na cabeça do oponente e arranha (de mentirinha!)
+function atualizarCabeca(f, o, L) {
+  const g = f.golpe, fim = g.ini + g.at, sup = g.especial === 'S';
+  const topo = () => o.pts ? o.pts.hc[1] - o.pts.cab * 1.05 : CHAO - 60;
+  const soltar = () => { g.preso = 0; g.solto = 1; if (o.preso === f) o.preso = null; f.vy = -6; f.vx = -2.4 * f.dir; f.gf = g.ini + 3; };
+  if (f.gf < g.ini) { f.vx = 0; return; }
+  if (f.gf === g.ini) { f.vy = -8.4; f.y = -1; f.vx = clamp((o.x - f.x) / 38, sup ? -6.5 : -5, sup ? 6.5 : 5); SFX.miau(); poeira(f.x, 6); return; }
+  if (g.preso) {
+    g.pf++; f.gf = g.ini + 2;
+    if (o.estado !== 'preso') { soltar(); return; }
+    f.x = o.x; f.vx = 0; f.vy = 0; f.y = topo() - CHAO + 12.5 * f.s; o.vx = 0; o.emp = 0; f.emp = 0;
+    const passo = sup ? 7 : 9;
+    if (g.pf % passo === 0 && g.n < g.hits) { g.n++; bater(o, Math.round((sup ? 30 : g.dano) * f.def.forca), L, f); if (!sup) f.barra = Math.min(100, f.barra + 3);
+      const hc = o.pts.hc; faisca(hc[0] + rnd(-6, 6), hc[1] + rnd(-6, 4), f.def.cor.fx, false); SFX.arranha(); L.paraTudo = 2; G.trem = Math.max(G.trem, 2); }
+    if (g.pf >= passo * (g.hits + 1.5)) { bater(o, Math.round((sup ? 90 : 40) * f.def.forca), L, f); derrubar(o, f, sup ? 4.2 : 3.4); const hc = o.pts.hc;
+      for (let i = 0; i < 3; i++) FX.push({ tipo: 'estrela', x: hc[0] + (i - 1) * 9, y: hc[1] - 12, v: 34, v0: 34, cor: '#ffe14a', tam: 8, rot: i });
+      faisca(hc[0], hc[1], f.def.cor.fx, true); SFX.forte(); SFX.miau(); L.paraTudo = 10; G.trem = sup ? 10 : 6; soltar(); }
+    return; }
+  f.vy += 0.36; f.y += f.vy;
+  if (!g.solto && !g.bloq && f.vy > 0) {
+    f.vx += clamp((o.x - f.x) * 0.012, -0.25, 0.25); f.vx = clamp(f.vx, -6.5, 6.5);
+    const top = topo(), pe = CHAO + f.y, livreO = o.invul <= 0 && !o.oculto && noChao(o) && !['caido', 'levantar', 'derrota', 'caindo', 'preso'].includes(o.estado);
+    if (livreO && Math.abs(f.x - o.x) < 20 * o.s / 1.3 && pe >= top - 8 && pe <= top + 24) {
+      if (!sup && podeDefender(o, 'alto')) { g.bloq = 1; f.vy = -4.5; f.vx = -2.6 * f.dir; irPara(o, 'defesa'); o.stun = 14; bater(o, 8, L, f, true); faisca(o.x, top, '#8fd6ff', false); SFX.defesa(); L.paraTudo = 5; }
+      else { g.preso = 1; g.pf = 0; g.n = 0; o.preso = f; irPara(o, 'preso'); o.golpe = null; o.vx = 0; f.vx = 0; f.vy = 0; f.acertou = 1; f.barra = Math.min(100, f.barra + (sup ? 0 : 6)); SFX.forte(); L.paraTudo = 6; } } }
+  if (f.y >= 0) { f.y = 0; f.vy = 0; f.vx = 0; if (f.gf < fim) { f.gf = fim; poeira(f.x, 5); } }
+  else if (f.gf >= fim - 1) f.gf = fim - 2;
+}
 function atualizarSuper(f, o, L) {
   const g = f.golpe, ativo = f.gf >= g.ini && f.gf < g.ini + g.at;
+  if (g.tipo === 'cabeca') return atualizarCabeca(f, o, L);
   if (g.tipo === 'raio') { if (f.gf === g.ini) { L.proj.push({ raio: true, x: f.pts.hF[0], y: f.pts.hF[1], vx: 0, dono: f, dano: Math.round(46 * f.def.forca), r: 14, forma: 'raio', cor: g.cor, cor2: '#fff', vida: g.at, hits: 6, t: 0, dir: f.dir }); SFX.magia(); G.trem = 10; } }
   else { // rajada: corre para a frente e, se pegar, dá vários golpes
+    if (g.tele && f.gf === g.ini && !g.preso) { brilho(f.x, CHAO - 40, g.cor, 14); f.x = clamp(o.x - (Math.sign(o.x - f.x) || f.dir) * 24, L.camX + 16, L.camX + W - 16); f.dir = o.x >= f.x ? 1 : -1; brilho(f.x, CHAO - 40, g.cor, 14); SFX.tele(); }
     if (ativo && !g.preso) { f.vx = 6.2 * f.dir; if (f.gf % 3 === 0) poeira(f.x - f.dir * 8, 2);
       if (circuloRet(f.pts.hF[0], f.pts.hF[1], 9 * f.s, o.corpo) && o.invul <= 0 && o.estado !== 'caido' && o.estado !== 'levantar') { g.preso = 1; g.pf = 0; o.preso = f; irPara(o, 'preso'); f.vx = 0; o.dir = -f.dir; } }
-    if (g.preso) { g.pf++; f.gf = Math.min(f.gf, g.ini + 2); f.vx = 0; o.x = f.x + f.dir * 30 * f.s / 1.3; o.vx = 0;
+    if (g.preso) { g.pf++; f.gf = Math.min(f.gf, g.ini + 2); f.vx = 0; if (g.tele) f.x = o.x - f.dir * 30 * f.s / 1.3; else o.x = f.x + f.dir * 30 * f.s / 1.3; o.vx = 0;
+      if (g.tele && g.pf % 6 === 3 && g.pf <= 45) { brilho(f.x, CHAO - 40, g.cor, 6); f.dir *= -1; f.x = clamp(o.x - f.dir * 30 * f.s / 1.3, L.camX + 14, L.camX + W - 14); brilho(f.x, CHAO - 40, g.cor, 6); SFX.tele(); }
       if (g.pf % 6 === 0 && g.pf <= 48) { const dano = Math.round(26 * f.def.forca); bater(o, dano, L, f); faisca((f.pts.hF[0] + o.x) / 2, CHAO - 50 + rnd(-10, 10), f.def.cor.fx, true); SFX.forte(); L.paraTudo = 4; G.trem = 4; f.barra = Math.min(100, f.barra); }
       if (g.pf === 54) { const dano = Math.round(60 * f.def.forca); bater(o, dano, L, f); derrubar(o, f, 4.2); faisca(o.x, CHAO - 50, f.def.cor.fx, true); SFX.forte(); L.paraTudo = 14; G.trem = 10; g.preso = 0; o.preso = null; f.gf = g.ini + g.at; } }
   }
@@ -621,6 +715,10 @@ function desenharProj(p, camX) {
   for (let i = 3; i >= 1; i--) { ctx.globalAlpha = 0.18 * (4 - i); bola([x - d * i * 7, y], p.r * (1 - i * 0.15), p.cor, false); } ctx.globalAlpha = 1;
   if (p.forma === 'bola' || p.forma === 'orbe') { bola([x, y], p.r * 1.25 + Math.sin(t * 0.6), p.cor, false); bola([x, y], p.r * 0.8, p.cor2, false); if (p.forma === 'orbe') { ctx.strokeStyle = '#ff7af0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, p.r * 1.6, t * 0.2, t * 0.2 + 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, p.r * 1.6, t * 0.2 + 3, t * 0.2 + 5); ctx.stroke(); }
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { const a = t * 0.4 + i * 2.1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * p.r * 0.6, y + Math.sin(a) * p.r * 0.6); ctx.lineTo(x + Math.cos(a) * p.r * 1.5, y + Math.sin(a) * p.r * 1.5); ctx.stroke(); } }
+  else if (p.forma === 'garra') { ctx.lineCap = 'round'; for (let i = -1; i <= 1; i++) { const yy = y + i * 5, a0 = d > 0 ? -1 : Math.PI - 1, a1 = d > 0 ? 1 : Math.PI + 1;
+      ctx.strokeStyle = p.cor; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x - d * p.r, yy, p.r * 1.3, a0, a1); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x - d * p.r, yy, p.r * 1.3, a0 + 0.3, a1 - 0.3); ctx.stroke(); } }
+  else if (p.forma === 'novelo') { ctx.strokeStyle = '#ff7ab6'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - d * p.r, y + 2); for (let i = 1; i <= 4; i++) ctx.lineTo(x - d * (p.r + i * 5), y + 2 + Math.sin(t * 0.5 + i) * 3); ctx.stroke();
+    bola([x, y], p.r, '#ff7ab6'); ctx.save(); ctx.beginPath(); ctx.arc(x, y, p.r, 0, 7); ctx.clip(); ctx.strokeStyle = '#ffd0e4'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { const a = t * 0.3 * d + i * 0.8; ctx.beginPath(); ctx.ellipse(x, y, p.r, p.r * 0.35, a, 0, 7); ctx.stroke(); } ctx.restore(); }
   else if (p.forma === 'lua') { ctx.fillStyle = p.cor; ctx.beginPath(); ctx.arc(x, y, p.r * 1.5, -Math.PI / 2, Math.PI / 2, d < 0); ctx.arc(x - d * p.r * 0.7, y, p.r * 1.2, Math.PI / 2, -Math.PI / 2, d > 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, p.r * 1.1, -Math.PI / 2, Math.PI / 2, d < 0); ctx.arc(x - d * p.r * 0.5, y, p.r * 0.95, Math.PI / 2, -Math.PI / 2, d > 0); ctx.fill(); }
   else if (p.forma === 'shuriken') { ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5); ctx.fillStyle = p.cor; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = i % 2 ? p.r * 0.45 : p.r * 1.5; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     if (t % 4 < 2) { ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 3, y - 3); ctx.lineTo(x - 2, y + 1); ctx.lineTo(x + 1, y + 7); ctx.stroke(); } }
@@ -783,6 +881,7 @@ function escolherPlano(f, o, L, dist) {
   if (f.barra >= 100 && dist < 150 && Math.random() < [0.02, 0.05, 0.12][dif]) return golpe([[0, 'super']], 40);
   if (o.estado === 'caido' || o.estado === 'levantar') { P.tipo = dist > 60 ? 'andar' : 'esperar'; P.t = 16; P.perto = 45; return; }
   if (dist > 170) {
+    if (r < 0.15 && f.def.id === 'garra') { P.tipo = 'golpe'; P.seq = []; P.t = 10; piscar(f, 1, L); return; }
     if (r < 0.3 && P.esp <= 0) { P.esp = 70; return golpe([[0, 'esA']], 40); }
     if (r < 0.8) { P.tipo = 'andar'; P.t = 30 + pausa; P.perto = 120; return; }
     if (r < 0.92) { P.tipo = 'pular'; P.dirP = 1; P.t = 45; return; }
@@ -792,7 +891,7 @@ function escolherPlano(f, o, L, dist) {
     if (r < 0.48) { P.tipo = 'pular'; P.dirP = 1; P.t = 45; return; }
     if (r < 0.6) return golpe([[0, 'cF']], 30);
     if (r < 0.72 && P.esp <= 0) { P.esp = 60; return golpe([[0, 'esA']], 40); }
-    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap')) return golpe([[0, 'esB']], 60);
+    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap' || f.def.id === 'garra' || f.def.id === 'miau')) return golpe([[0, 'esB']], 70);
     if (r < 0.9) { P.tipo = 'recuar'; P.t = 14; return; }
     P.tipo = 'esperar'; P.t = pausa + 6; return; }
   // perto
@@ -806,7 +905,7 @@ function escolherPlano(f, o, L, dist) {
 
 // =================== LUTA (rounds) ===================
 let L = null;
-const CORES_2 = { tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
+const CORES_2 = { garra: { pele: '#ff6ad0', cabelo: '#8a0f6a', roupa: '#c02a8a', roupa2: '#7a1060', luva: '#c02a8a', fx: '#ff7ad8' }, miau: { pele: '#a4aab4', cabelo: '#565c66', roupa: '#d63a2b', roupa2: '#8a1f18' }, tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
   zap: { roupa: '#c9a640', roupa2: '#6a5a2a', faixa: '#ff5a3a', luva: '#ff5a3a', fx: '#ff8a3a' }, sombra: { faixa: '#ff4040', luva: '#ff4040', fx: '#ff4040' } };
 function comecarLuta(d1, d2, opc) { if (d1.id === d2.id) d2 = Object.assign({}, d2, { cor: Object.assign({}, d2.cor, CORES_2[d2.id] || {}) });
   const modo = opc.modo; const palco = opc.palco ?? (Math.random() * 4) | 0;
@@ -832,7 +931,7 @@ function passoLuta() {
   atualizarLutador(a, b, L); atualizarLutador(b, a, L);
   // empurra um do outro (não se atravessam)
   const dx = b.x - a.x, minD = 22 * (a.s + b.s) / 2.6;
-  if (Math.abs(dx) < minD && Math.abs(a.y - b.y) < 50 && a.estado !== 'caido' && b.estado !== 'caido' && !a.oculto && !b.oculto) { const k = (minD - Math.abs(dx)) / 2, s = Math.sign(dx) || (a.lado ? -1 : 1); a.x -= k * s; b.x += k * s; }
+  if (Math.abs(dx) < minD && Math.abs(a.y - b.y) < 50 && a.estado !== 'caido' && b.estado !== 'caido' && !a.oculto && !b.oculto && !(a.golpe && a.golpe.tipo === 'cabeca') && !(b.golpe && b.golpe.tipo === 'cabeca')) { const k = (minD - Math.abs(dx)) / 2, s = Math.sign(dx) || (a.lado ? -1 : 1); a.x -= k * s; b.x += k * s; }
   atualizarProj(L); atualizarFX();
   // câmera e limites
   const meio = (a.x + b.x) / 2; L.camX = clamp(lerp(L.camX, meio - W / 2, 0.2), 0, PALCO - W);
@@ -862,7 +961,7 @@ function terminarLuta() {
 }
 
 // =================== TELAS E MENUS ===================
-const FRASES = { tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.' };
+const FRASES = { tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.', garra: 'Pisquei e você nem viu de onde eu vim!', miau: 'Miau! Fica pra próxima, ratinho!' };
 let cliques = []; // áreas clicáveis (toque / mouse) de cada tela
 function irTela(t) { G.tela = t; G.sel = 0; G.tt = 0; cliques = []; mostrarToque(); }
 function mostrarToque() { document.getElementById('toque').hidden = !(temToque && G.tela === 'luta' && !G.pausa); }
@@ -882,7 +981,7 @@ function lutadorPose(def, x, y, dir, escala, pose, sil) {
 const TELAS = {
   titulo() {
     CENARIOS[4](PALCO / 2 - W / 2 + Math.sin(G.t * 0.004) * 100); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H);
-    lutadorPose(LUTADORES[0], 92, CHAO, 1, 1.9, 'guarda'); lutadorPose(sombraLiberada() ? LUTADORES[4] : LUTADORES[2], 292, CHAO, -1, 1.9, 'guarda');
+    lutadorPose(LUTADORES[0], 92, CHAO, 1, 1.9, 'guarda'); lutadorPose(sombraLiberada() ? LUTADORES.find(d => d.chefe) : LUTADORES[2], 292, CHAO, -1, 1.9, 'guarda');
     const s = 1 + Math.sin(G.t * 0.05) * 0.02; banner('PUNHO', 46, 40, '#ffd23f', '#d8401b', s); banner('LENDÁRIO', 82, 30, '#ff8a3a', '#8a1010', s);
     texto('O TORNEIO DOS CAMPEÕES', W / 2, 106, 9, '#fff', 'center', '#000', 3);
     if (G.tt < 60 || G.t % 50 < 34) texto('APERTE START', W / 2, 172, 14, '#fff', 'center', '#000', 4);
@@ -1003,7 +1102,7 @@ const TELAS = {
   golpes() {
     ctx.fillStyle = grad(0, H, '#141030', '#05030c'); ctx.fillRect(0, 0, W, H); const lista = LUTADORES.filter(d => !d.chefe || sombraLiberada()); const d = lista[G.golpesDe % lista.length];
     texto('◀  ' + d.nome + '  ▶', W / 2, 14, 14, '#ffd23f'); lutadorPose(d, 54, 200, 1, 1.7, 'guarda');
-    const L2 = [['SOCO FRACO / FORTE', 'J / U  ·  controle: A / X'], ['CHUTE FRACO / FORTE', 'K / I  ·  controle: B / Y'], ['ANDAR · PULAR · AGACHAR', 'W A S D  ou  setas  ou  direcional'], ['DEFENDER', 'segure para TRÁS (agachado defende baixo)'], ['CORRIDA', 'toque 2x para a frente'],
+    const L2 = [['SOCO FRACO / FORTE', 'J / U  ·  controle: A / X'], ['CHUTE FRACO / FORTE', 'K / I  ·  controle: B / Y'], ['ANDAR · PULAR · AGACHAR', 'W A S D  ou  setas  ou  direcional'], ['DEFENDER', 'segure para TRÁS (agachado defende baixo)'], d.corrida || ['CORRIDA', 'toque 2x para a frente'],
       ['★ ' + d.espA, '↓ ↘ → + SOCO   ou   botão ESPECIAL (L / RB)'], ['★ ' + d.espB, '→ ↓ ↘ + SOCO   ou   → + ESPECIAL'], ['★★ SUPER: ' + d.superN, 'barra SUPER cheia + botão SUPER (O / LB)'], ['', 'ou  ↓ ↘ → ↓ ↘ → + SOCO']];
     L2.forEach(([a, b], i) => { if (a) textoPx(a, 110, 36 + i * 18, 8, a[0] === '★' ? '#ffd23f' : '#fff'); textoPx(b, 110, 36 + i * 18 + (a ? 8 : 0), 7, '#9ad'); });
     textoPx('2 jogadores com 1 controle: o controle é o 1P e o TECLADO é o 2P', W / 2, H - 9, 7, '#cfd6e0', 'center');
@@ -1053,6 +1152,7 @@ function desenharLuta(semHud) {
   // quem bateu por último fica na frente
   const ordem = [...L.f].sort((p, q) => (p.estado === 'golpe') - (q.estado === 'golpe'));
   for (const f of ordem) { if (f.oculto) continue; if (f.def.id === 'sombra' && G.t % 3 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-12, 12), y: CHAO + f.y - rnd(0, 70), vx: 0, vy: -0.6, v: 20, cor: '#b04bff', tam: 2 });
+    if (f.def.id === 'garra' && G.t % 6 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-10, 10), y: CHAO + f.y - rnd(0, 60), vx: 0, vy: -0.5, v: 16, cor: '#d9a6ff', tam: 1.5 });
     if (f.flash > 0 && f.flash % 2) desenharLutador(f, L.camX, '#ffffff'); else desenharLutador(f, L.camX);
     if (f.invul > 0 && f.estado === 'levantar' && G.t % 4 < 2) { ctx.globalAlpha = 0.3; desenharLutador(f, L.camX, '#ffffff'); ctx.globalAlpha = 1; } }
   for (const p of L.proj) desenharProj(p, L.camX);
