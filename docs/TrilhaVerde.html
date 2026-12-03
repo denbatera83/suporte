@@ -248,9 +248,9 @@ function lerPad(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || 
   const rIdx = std ? [2, 3] : ax.length >= 6 && hi !== 5 ? [2, 5] : [2, 3];
   let mx = e('MX', 0), my = e('MY', 1); const cx = e('CX', rIdx[0]), cy = e('CY', rIdx[1]);
   if (p(14) || dh.e) mx = -1; if (p(15) || dh.d) mx = 1; if (p(12) || dh.c) my = -1; if (p(13) || dh.b) my = 1;
-  const base = { A: std ? p(0) : p(2), B: p(1), X: std ? p(2) : p(3), Y: std ? (p(3) || p(10)) : (p(0) || p(10)), RB: p(5) || p(7), ST: p(9) };
+  const base = { A: std ? p(0) : p(2), B: p(1), X: std ? p(2) : p(3), Y: std ? (p(3) || p(10)) : (p(0) || p(10)), RB: p(5) || p(7), ST: p(9), SEL: p(8) };
   const r = window.rsAplicar ? window.rsAplicar(g, Object.assign({}, base)) : base;
-  return { mx, my, cx, cy, A: r.A, B: r.B, X: r.X, Y: r.Y, RB: r.RB, ST: r.ST, OK: std ? p(0) : (p(0) || p(2) || p(3)), VOLTA: p(1) }; }
+  return { mx, my, cx, cy, A: r.A, B: r.B, X: r.X, Y: r.Y, RB: r.RB, ST: r.ST, SEL: base.SEL, OK: std ? p(0) : (p(0) || p(2) || p(3)), VOLTA: p(1) }; }
 const ENT = { mx: 0, my: 0, cx: 0, cy: 0, acao: false, agachar: false, luz: false, correr: false, forte: false, pausa: false, ok: false, volta: false, cima: false, baixo: false, ant: {}, novo: {} };
 function lerEntrada() {
   const g = padAtual(), P = g ? lerPad(g) : null; if (P && (Math.abs(P.mx) + Math.abs(P.my) + Math.abs(P.cx) > 0.5 || P.A || P.B || P.X || P.Y)) usandoPad = true;
@@ -260,7 +260,7 @@ function lerEntrada() {
   if (P) { if (Math.abs(P.mx) > 0.18 || Math.abs(P.my) > 0.18) { mx += P.mx; my += P.my; } if (Math.abs(P.cx) > 0.15) cx += (P.cx - Math.sign(P.cx) * 0.15) / 0.85; if (Math.abs(P.cy) > 0.15) cy += (P.cy - Math.sign(P.cy) * 0.15) / 0.85; }
   const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
   const v = { acao: t(' ') || t('e') || t('enter') || TOQ.a || !!(P && P.A), agachar: t('c') || t('control') || TOQ.b || !!(P && P.B), luz: t('f') || TOQ.x || !!(P && P.X), correr: t('shift') || TOQ.y || !!(P && P.Y),
-    forte: mouseDir || t('q') || !!(P && P.RB), pausa: t('escape') || t('p') || TOQ.p || !!(P && P.ST), ok: t('enter') || t(' ') || !!(P && P.OK), volta: t('escape') || t('backspace') || !!(P && P.VOLTA), cima: my < -0.6, baixo: my > 0.6, esq: mx < -0.6, dir: mx > 0.6 };
+    forte: mouseDir || t('q') || !!(P && P.RB), pausa: t('escape') || t('p') || TOQ.p || !!(P && P.ST), ok: t('enter') || t(' ') || !!(P && P.OK), volta: t('escape') || t('backspace') || !!(P && P.VOLTA), cima: my < -0.6, baixo: my > 0.6, esq: mx < -0.6, dir: mx > 0.6, caderno: t('b') || !!(P && P.SEL) };
   for (const k in v) { ENT.novo[k] = v[k] && !ENT.ant[k]; ENT[k] = v[k]; ENT.ant[k] = v[k]; }
   ENT.mx = mx; ENT.my = my; ENT.cx = cx; ENT.cy = cy;
 }
@@ -1418,7 +1418,7 @@ function transfPredio(P) { const { ox, oz, W, D, rot } = P;
   P.sol = (lista, x1, y1, z1, x2, y2, z2, ex) => { const [a, b, c, d] = P.ret(x1, z1, x2, z2), s = Object.assign({ x1: a, x2: c, y1, y2, z1: b, z2: d }, ex || {}); L.solidos.push(s); if (lista) lista.push(s); return s; };
   P.ang = rot === 2 ? Math.PI : 0; }
 function colunasJanela(Lw, evitar) { const k = Math.max(1, Math.floor((Lw - 1.2) / 3.1)), pa = Lw / k, r = []; for (let i = 0; i < k; i++) { const c = pa * (i + 0.5); if (evitar && evitar.some(e => Math.abs(c - e) < 1.7)) continue; r.push(c); } return r; }
-function predioAberto(P) { transfPredio(P); AB.predios.push(P); const { W, D, n } = P, t = PAR, ob = new Obra(), ruina = P.estilo === 'ruina', aband = P.estilo !== 'normal', topo = Y0 + n * H_AND;
+function predioAberto(P) { transfPredio(P); AB.predios.push(P); if (P.andarEstrela !== undefined) AB.idsEst.push((AB.pref || '') + 'p' + P.id); const { W, D, n } = P, t = PAR, ob = new Obra(), ruina = P.estilo === 'ruina', aband = P.estilo !== 'normal', topo = Y0 + n * H_AND;
   const fach = P.fach, inter = aband ? 'papel' : 'parede', sr = (() => { let a = P.seed * 9301 + 49297; return () => { a = (a * 16807) % 2147483647; return (a - 1) / 2147483646; }; })(); P.sr = sr;
   P.solCasca = []; const xp = W / 2;
   // quatro fachadas, andar por andar, com janelas de verdade (vidro, moldura e peitoril)
@@ -1524,7 +1524,7 @@ function montarDentro(P) { const { W, D, n } = P, t = PAR, ob = new Obra(), sr =
     if (f === P.andarEstrela && !aband) { const [ex, ez] = P.pt(R1[0] + (R1[2] - R1[0]) * 0.5, R1[1] + 1.2); estrela('p' + P.id, ex, y0 + 0.9, ez, Dn); }
   }
   if (ruina) { if (P.andarEstrela !== undefined) { const [ex, ez] = P.pt(W * 0.5, D * 0.5); estrela('p' + P.id, ex, Y0 + 0.9, ez, Dn); } }
-  else if (aband) { const [ex, ez] = P.pt(W - 2, 2); estrela('p' + P.id, ex, Y0 + (n - 1) * H_AND + 0.9, ez, Dn); }
+  else if (aband && P.andarEstrela !== undefined) { const [ex, ez] = P.pt(W - 2, 2); estrela('p' + P.id, ex, Y0 + (n - 1) * H_AND + 0.9, ez, Dn); }
   // trepadeiras e mato nas ruínas
   const me = ob.malha(true); if (me) Dn.meshes.push(me); }
 function entulho(P, ob, lst, n, x1, x2, z1, z2, y) { const sr = P.sr;
@@ -1613,6 +1613,7 @@ function mobiliar(P, ob, Dn, tipo, x1, z1, x2, z2, y, evitar, andar) { const sr 
       if (tipo === 'recepcao' && livre(x2 - 2.6, z2 - 1.2, x2 - 0.4, z2 - 0.3)) sofa(x2 - 1.5, z2 - 0.75, 2, '#4a4a52'); solto('caixa', x1 + 1, z2 - 1); } }
   else if (tipo === 'abandonado') { entulho(P, ob, Dn.solidos, 1 + (sr() * 2 | 0), x1 + 0.8, x2 - 0.8, z1 + 0.8, z2 - 0.8, y);
     if (livre(x1 + 0.2, z1 + 0.2, x1 + 1.2, z1 + 0.8)) movel(P, ob, Dn, x1 + 0.7, z1 + 0.5, 0, y, [[-0.5, 0, -0.3, 0.5, 0.75, 0.3, '#4a3a2c'], [-0.5, 0.75, -0.3, 0.2, 0.8, 0.3, '#3a2c20']], [-0.5, -0.3, 0.5, 0.3, 0.8]);
+    if (sr() < 0.3) { const sx = lerp(x1 + 0.9, x2 - 0.9, sr()), sz = lerp(z1 + 1, z2 - 1, sr()); if (livre(sx - 0.6, sz - 1, sx + 0.6, sz + 1)) { const [wx, wz] = P.pt(sx, sz); esqueleto(ob, wx, y + 0.012, wz, P.ang + sr() * 6.28, 'deitado'); } }
     for (let k = 0; k < 3; k++) solto(sr() < 0.5 ? 'caixa' : 'garrafa', lerp(x1 + 0.6, x2 - 0.6, sr()), lerp(z1 + 0.6, z2 - 0.6, sr()));
     if (sr() < 0.5) { const [wx, wz] = P.pt(cxr, z2 - 0.08); const tp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.2), MA.folhas); tp.position.set(wx, y + 1.1, wz); tp.rotation.y = P.ang + Math.PI; cena.add(tp); Dn.meshes.push(tp); } } }
 // ---------- descarregar o lado de dentro quando você vai embora ----------
@@ -1693,15 +1694,15 @@ function soltarSegurado(jogar) { const p = AB.segurando; if (!p) return; AB.segu
 
 // ---------- estrelas escondidas pela cidade ----------
 function estrelasPegas() { try { return JSON.parse(localStorage.getItem('trilha-estrelas') || '[]'); } catch (e) { return []; } }
-function estrela(id, x, y, z, dono) { if (estrelasPegas().includes(id) || AB.estrelas.some(e => e.id === id)) return;
+function estrela(id, x, y, z, dono) { id = (AB.pref || '') + id; if (!AB.idsEst.includes(id)) AB.idsEst.push(id); if (estrelasPegas().includes(id) || AB.estrelas.some(e => e.id === id)) return;
   const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.11 : 0.26; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
   const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }), new THREE.MeshStandardMaterial({ color: 0xffd84a, emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.3 }));
   m.geometry.center(); m.position.set(x, y, z); m.castShadow = true; cena.add(m); AB.estrelas.push({ id, m, y, dono }); }
 const TOTAL_ESTRELAS = 12;
 function pegarEstrela(e) { cena.remove(e.m); AB.estrelas.splice(AB.estrelas.indexOf(e), 1); const l = estrelasPegas(); if (!l.includes(e.id)) l.push(e.id); try { localStorage.setItem('trilha-estrelas', JSON.stringify(l)); } catch (er) {}
   SOM.objetivo ? SOM.objetivo() : SOM.pegar(); for (let k = 0; k < 24; k++) soltar(L.fogo, { pos: e.m.position.clone(), vel: V3(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), vida: rnd(0.5, 1), tam: 0.25, cresce: -0.5, alfa: 0.9, cor: [1, 0.85, 0.3], atrito: 1.5, sobe: -4 });
-  aviso(`⭐ Estrela ${Math.min(l.length, TOTAL_ESTRELAS)} de ${TOTAL_ESTRELAS}!`); objetivo(`⭐ Estrelas: ${Math.min(l.length, TOTAL_ESTRELAS)}/${TOTAL_ESTRELAS} — explore a cidade e os prédios`, true);
-  if (l.length === TOTAL_ESTRELAS) { falar('Nina', 'VOCÊ ACHOU TODAS AS ESTRELAS! Você é o maior explorador do mundo!'); fogosArtificio(); } }
+  const tot = AB.idsEst.length, n = AB.idsEst.filter(i => l.includes(i)).length; aviso(`⭐ Estrela ${n} de ${tot} desta cidade!`); atualizarObjetivoMundo(true);
+  if (n === tot) { falar('Nina', 'VOCÊ ACHOU TODAS AS ESTRELAS DESTA CIDADE! Você é o maior explorador do mundo!'); fogosArtificio(); } }
 function fogosArtificio() { for (let i = 0; i < 8; i++) setTimeout(() => { if (CAP !== 6) return; const c = V3(J.pos.x + rnd(-15, 15), J.pos.y + rnd(14, 22), J.pos.z + rnd(-15, 15)), cor = [[1, 0.3, 0.3], [0.3, 1, 0.4], [0.4, 0.6, 1], [1, 0.9, 0.3]][i % 4]; SOM.trovao && i % 3 === 0 && SOM.pulo();
   for (let k = 0; k < 50; k++) { const v = V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(5, 8)); soltar(L.fogo, { pos: c.clone(), vel: v, vida: rnd(1, 1.6), tam: 0.6, cresce: -0.6, alfa: 1, cor, atrito: 1.2, sobe: -3 }); } }, i * 500); }
 
@@ -1747,18 +1748,23 @@ function atualizarPedestres(dt) { for (const p of AB.pedestres) { const d = Math
 let mapaAb = null, mapaBase = null;
 const MAPA_LIM = 96;
 function prepararMapa() { if (!mapaAb) { mapaAb = document.createElement('canvas'); mapaAb.width = mapaAb.height = 150; mapaAb.style.cssText = 'position:fixed;right:12px;top:12px;width:150px;height:150px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:30;display:none;pointer-events:none'; document.body.appendChild(mapaAb); window.mapaAb = mapaAb; }
-  mapaBase = document.createElement('canvas'); mapaBase.width = mapaBase.height = 384; const g = mapaBase.getContext('2d'), E = v => (v + MAPA_LIM) / (MAPA_LIM * 2) * 384;
-  g.fillStyle = '#c8c2b4'; g.fillRect(0, 0, 384, 384); g.fillStyle = '#5a5a60'; for (const r of RUAS_AB) { g.fillRect(E(r - 4), 0, E(4) - E(-4), 384); g.fillRect(0, E(r - 4), 384, E(4) - E(-4)); }
-  for (const b of AB.blocos) { g.fillStyle = b.tipo === 'parque' ? '#6aa04a' : b.tipo === 'ruina' ? '#9a8a6a' : '#d8d2c4'; g.fillRect(E(b.x1), E(b.z1), E(b.x2) - E(b.x1), E(b.z2) - E(b.z1)); }
-  for (const P of AB.predios) { const [a, b, c, d] = P.ret(0, 0, P.W, P.D); g.fillStyle = P.estilo === 'ruina' ? '#7a6a50' : P.estilo === 'abandonado' ? '#6a6058' : '#8a8a96'; g.fillRect(E(a), E(b), E(c) - E(a), E(d) - E(b)); } }
-function desenharMapa() { if (!mapaAb || !mapaBase) return; const g = mapaAb.getContext('2d'), E = v => (v + MAPA_LIM) / (MAPA_LIM * 2) * 384, px = E(J.pos.x), pz = E(J.pos.z);
+  mapaBase = document.createElement('canvas'); mapaBase.width = mapaBase.height = 384; const g = mapaBase.getContext('2d'), LM = AB.lim || MAPA_LIM, E = v => (v + LM) / (LM * 2) * 384;
+  g.fillStyle = AB.mapaFundo || '#4a5a3a'; g.fillRect(0, 0, 384, 384);
+  for (const r of AB.mapaRects || []) { g.fillStyle = r.cor; g.fillRect(E(r.x1), E(r.z1), E(r.x2) - E(r.x1), E(r.z2) - E(r.z1)); }
+  for (const P of AB.predios) { const [a, b, c, d] = P.ret(0, 0, P.W, P.D); g.fillStyle = P.loja && P.loja.oficina ? '#d86a1a' : P.estilo === 'ruina' ? '#7a6a50' : P.estilo === 'abandonado' ? '#6a6058' : '#8a8a96'; g.fillRect(E(a), E(b), E(c) - E(a), E(d) - E(b)); } }
+function desenharMapa() { if (!mapaAb || !mapaBase) return; const g = mapaAb.getContext('2d'), LM = AB.lim || MAPA_LIM, E = v => (v + LM) / (LM * 2) * 384, px = E(J.pos.x), pz = E(J.pos.z);
+  const ponto = (x, z, r, cor, seta) => { let dx = E(x) - px, dz = E(z) - pz; const d = Math.hypot(dx, dz); if (d > 66) { if (!seta) return; dx = dx / d * 64; dz = dz / d * 64; g.save(); g.translate(dx, dz); g.rotate(Math.atan2(dz, dx)); g.fillStyle = cor; g.strokeStyle = '#000'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); return; }
+    g.fillStyle = cor; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.arc(dx, dz, r, 0, 7); g.fill(); g.stroke(); };
   g.save(); g.clearRect(0, 0, 150, 150); g.beginPath(); g.arc(75, 75, 75, 0, 7); g.clip(); g.translate(75, 75); g.rotate(camYaw - Math.PI); g.drawImage(mapaBase, -px, -pz);
-  for (const p of AB.pedestres) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(E(p.pos.x) - px, E(p.pos.z) - pz, 2.5, 0, 7); g.fill(); }
-  g.restore(); g.save(); g.translate(75, 75); g.rotate(camYaw - Math.PI - J.rot + Math.PI); g.fillStyle = '#ff4a3a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  for (const C of AB.carros || []) if (!C.velho && C !== AB.dirigindo) ponto(C.pos.x, C.pos.z, 2.6, '#40d0ff');
+  const perto = (AB.coletas || []).slice().sort((a, b) => Math.hypot(a.x - J.pos.x, a.z - J.pos.z) - Math.hypot(b.x - J.pos.x, b.z - J.pos.z));
+  perto.forEach((c, i) => ponto(c.x, c.z, 3.6, c.tipo === 'fio' ? '#ffe040' : c.tipo === 'bateria' ? '#ff9a30' : '#fff4a0', i === 0));
+  if (AB.saida && podeDirigir()) ponto(AB.saida.mapa[0], AB.saida.mapa[1], 4.5, '#40ff70', !perto.length);
+  g.restore(); g.save(); g.translate(75, 75); g.rotate(camYaw - Math.PI - J.rot + Math.PI); g.fillStyle = AB.dirigindo ? '#40d0ff' : '#ff4a3a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 
 // ---------- montagem da cidade ----------
 const RUAS_AB = [-50, 0, 50];
-function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], pedestres: [], estrelas: [], lampadas: [], tvs: [], aguas: [], fogos: [], segurando: null, sentado: null, chk: 0, blocos: [], balancos: [] }); seed = 4242;
+function montarCidade() { seed = 4242; AB.mapaRects.push({ x1: -MAPA_LIM, z1: -MAPA_LIM, x2: MAPA_LIM, z2: MAPA_LIM, cor: '#55555a' });
   const ob = new Obra(), Lm = MAPA_LIM;
   // chão de terra/concreto embaixo de tudo + ruas de asfalto com faixas
   ob.caixa(-Lm - 40, -0.5, -Lm - 40, Lm + 40, 0, Lm + 40, { py: 'asfalto', resto: null });
@@ -1767,13 +1773,12 @@ function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], 
   // quarteirões: calçada alta com meio-fio
   const faixas = [[-Lm, -54], [-46, -4], [4, 46], [54, Lm]];
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const [x1, x2] = faixas[i], [z1, z2] = faixas[k], tipo = i === 1 && k === 1 ? 'parque' : i === 2 && k === 1 ? 'ruina' : 'cidade';
-    const b = { x1, x2, z1, z2, tipo, cx: (x1 + x2) / 2, cz: (z1 + z2) / 2 }; AB.blocos.push(b);
+    const b = { x1, x2, z1, z2, tipo, cx: (x1 + x2) / 2, cz: (z1 + z2) / 2 }; AB.blocos.push(b); AB.mapaRects.push({ x1, z1, x2, z2, cor: tipo === 'parque' ? '#6aa04a' : tipo === 'ruina' ? '#8a8a5a' : '#a8a296' });
     ob.caixa(x1, 0, z1, x2, Y0, z2, { py: tipo === 'parque' ? 'gramado' : tipo === 'ruina' ? 'trilha' : 'calcada', ny: null, resto: 'concreto' }); L.pisos.push({ x1, x2, z1, z2, y: Y0 }); }
   ob.malha(true);
   // borda da cidade: muro alto e prédios ao fundo
-  for (const [x1, z1, x2, z2] of [[-Lm - 2, -Lm - 2, Lm + 2, -Lm], [-Lm - 2, Lm, Lm + 2, Lm + 2], [-Lm - 2, -Lm, -Lm, Lm], [Lm, -Lm, Lm + 2, Lm]]) { L.solidos.push({ x1, x2, y1: -1, y2: 40, z1, z2, semEscalar: true }); }
-  const mb = new Obra(); for (const [x1, z1, x2, z2] of [[-Lm - 2, -Lm - 0.6, Lm + 2, -Lm], [-Lm - 2, Lm, Lm + 2, Lm + 0.6], [-Lm - 0.6, -Lm, -Lm, Lm], [Lm, -Lm, Lm + 0.6, Lm]]) mb.caixa(x1, 0, z1, x2, 2.6, z2, 'tijolo2');
-  for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2, R = 150 + (k % 3) * 18, w = rnd(14, 26), h = rnd(25, 70), x = Math.cos(a) * R, z = Math.sin(a) * R; mb.caixa(x - w / 2, 0, z - w / 2, x + w / 2, h, z + w / 2, { py: 'concreto', resto: 'longe' }, 6); }
+  muros(Lm, [{ lado: 'n', a1: -6, a2: 6 }], 'tijolo2'); const mb = new Obra();
+  for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2, R = 150 + (k % 3) * 18, w = rnd(14, 26), h = rnd(25, 70), x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(x) < 30 && z < 0) continue; mb.caixa(x - w / 2, 0, z - w / 2, x + w / 2, h, z + w / 2, { py: 'concreto', resto: 'longe' }, 6); }
   mb.malha(false);
   // prédios
   let id = 0, est = 0; const fachs = ['tijolo', 'reboco', 'concreto', 'tijolo2'], lojas = [{ nome: 'PADARIA', cor: '#c0602a' }, { nome: 'MERCADINHO', cor: '#2a7a3a' }, { nome: 'FARMÁCIA', cor: '#2a5aa0' }, { nome: 'SORVETERIA', cor: '#c03a7a' }];
@@ -1782,7 +1787,7 @@ function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], 
       continue; }
     const nP = 2, W = (bw - 7) / 2, D = Math.min(bd - 10, 18);
     for (let q = 0; q < nP; q++) { const n = 2 + ((id * 7 + q * 3) % 4), ox = b.x1 + 2.5 + q * (W + 2), oz = frente > 0 ? b.z2 - 2.2 - D : b.z1 + 2.2;
-      const estilo = id === 5 || id === 14 ? 'abandonado' : 'normal'; const P = { id: id++, ox, oz, W, D, n, rot, fach: fachs[(id + q) % 4], estilo, seed: id * 13 + 1, loja: estilo === 'normal' && id % 3 === 0 ? lojas[(id / 3 | 0) % 4] : null };
+      const r = (id * 37 + 11) % 10, oficina = id === 2, estilo = oficina ? 'normal' : r < 2 ? 'normal' : r < 8 ? 'abandonado' : 'ruina'; const P = { id: id++, ox, oz, W, D, n: estilo === 'ruina' ? Math.min(n, 3) : n, rot, fach: fachs[(id + q) % 4], estilo, seed: id * 13 + 1, loja: oficina ? { nome: 'OFICINA', cor: '#d86a1a', oficina: true } : estilo === 'normal' && id % 2 === 0 ? lojas[(id / 2 | 0) % 4] : null };
       P.andarEstrela = est < TOTAL_ESTRELAS - 3 && id % 2 === 0 ? (est++, 1 + (id % (n - 1 || 1))) : undefined; predioAberto(P); } }
   // parque com árvores de verdade, gramado, trilha, bancos, balanço, chafariz
   const pq = AB.blocos.find(b => b.tipo === 'parque'), ps = new Obra(), pcx = pq.cx, pcz = pq.cz;
@@ -1815,10 +1820,11 @@ function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], 
   const rb = new Obra(); for (const [fx, fz] of [[18, 20], [30, 28]]) { const x = ru.x1 + fx, z = ru.z1 + fz; const tam = new THREE.CylinderGeometry(0.32, 0.32, 0.9, 14, 1, true); tam.translate(x, Y0 + 0.45, z); rb.geo('ferrugem', tam); L.solidos.push({ x1: x - 0.35, x2: x + 0.35, y1: 0, y2: Y0 + 0.9, z1: z - 0.35, z2: z + 0.35 }); fonteFogo(x, Y0 + 0.75, z); }
   for (let k = 0; k < 9; k++) { const x = ru.x1 + rnd(4, 34), z = ru.z1 + rnd(4, 34); for (let q = 0; q < 10; q++) { const s = rnd(0.2, 0.6); rb.caixa(x + rnd(-1, 1) - s / 2, Y0, z + rnd(-1, 1) - s / 2, x + rnd(-1, 1) + s / 2, Y0 + s * rnd(0.4, 1), z + rnd(-1, 1) + s / 2, q % 2 ? 'concreto' : 'tijolo2'); } }
   rb.malha(true); for (const P of AB.predios.filter(P => P.estilo === 'ruina')) { const [a, b, c, d] = P.ret(0, 0, P.W, P.D); trepadeira(a - 0.05, 0, (b + d) / 2, P.D * 0.6, 4 + P.n, Math.PI / 2); trepadeira(c + 0.05, 0, (b + d) / 2, P.D * 0.6, 3 + P.n, -Math.PI / 2); arvoreReal((a + c) / 2 + rnd(-2, 2), (b + d) / 2 + rnd(-2, 2), 0.7, Y0); }
-  const cv = carro(ru.x1 + 30, ru.z1 + 8, 0.7, 0x6a4a2a); if (cv && cv.traverse) cv.traverse(o => { if (o.isMesh && o.material) o.material = MA.ferrugem; });
+  carroAb(ru.x1 + 30, ru.z1 + 8, 0.7, 0x6a4a2a, false);
   estrela('ruinas', ru.x1 + 30, Y0 + 2.2, ru.z1 + 8, null);
+  carroAb(2.6, -25, 0, 0xb83a2a, true); carroAb(-25, -2.6, -Math.PI / 2, 0x2a5a8a, true);
   // ruas: carros parados, postes, cones, lixeiras e árvores na calçada
-  for (const r of RUAS_AB) for (let k = -80; k <= 80; k += 22) { if (RUAS_AB.some(q => Math.abs(k - q) < 10)) continue; if (Math.random() < 0.55) carro(r + 2.6, k + rnd(-3, 3), 0, CORES_CARRO[(Math.random() * 6) | 0]); if (Math.random() < 0.4) carro(k + rnd(-3, 3), r - 2.6, Math.PI / 2, CORES_CARRO[(Math.random() * 6) | 0]);
+  for (const r of RUAS_AB) for (let k = -80; k <= 80; k += 22) { if (RUAS_AB.some(q => Math.abs(k - q) < 10)) continue; if (Math.random() < 0.55) carroAb(r + 2.6, k + rnd(-3, 3), 0, CORES_CARRO[(Math.random() * 6) | 0], Math.random() < 0.45); if (Math.random() < 0.4) carroAb(k + rnd(-3, 3), r - 2.6, Math.PI / 2, CORES_CARRO[(Math.random() * 6) | 0], Math.random() < 0.45);
     poste(r - 5.2, k + 4); poste(k + 4, r + 5.2); if (Math.random() < 0.5) criarProp('cone', r + rnd(-3, 3), 0.3, k + 8); if (Math.random() < 0.6) arvoreReal(r + 5.4, k - 6, rnd(0.7, 0.9), Y0); }
   for (const b of AB.blocos.filter(b => b.tipo === 'cidade')) { criarProp('balde', b.cx + rnd(-3, 3), Y0 + 0.4, b.z1 + 1.2); criarProp('caixa', b.cx + rnd(-6, 6), Y0 + 0.4, b.z2 - 1.2); }
   // estrelas no telhado de prédios altos
@@ -1826,11 +1832,10 @@ function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], 
   // luzes que andam até as lâmpadas acesas e fogueiras mais perto (o número de luzes nunca muda)
   AB.luzes = []; for (let k = 0; k < (OPC.q === 0 ? 1 : 2); k++) { const l = new THREE.PointLight(0xffe2b8, 0, 9, 1.6); l.position.set(0, -50, 0); cena.add(l); AB.luzes.push(l); }
   AB.luzFogo = []; if (OPC.q > 0) { const l = new THREE.PointLight(0xff8a3a, 0, 12, 1.5); l.position.set(0, -50, 0); cena.add(l); AB.luzFogo.push(l); }
-  // pedestres
-  const nPed = [2, 4, 6, 6][OPC.q]; for (let i = 0; i < nPed; i++) { const b = AB.blocos.filter(b => b.tipo === 'cidade')[i * 2 % 12], m = 1.3; pedestre(i, i % 2 ? [[b.x1 + m, b.z1 + m], [b.x2 - m, b.z1 + m], [b.x2 - m, b.z2 - m], [b.x1 + m, b.z2 - m]] : [[b.x1 + m, b.z2 - m], [b.x2 - m, b.z2 - m], [b.x2 - m, b.z1 + m], [b.x1 + m, b.z1 + m]]); }
+  destruirCidade();
   prepararMapa(); }
 // ---------- a cada quadro ----------
-function tickAberto(dt) { if (CAP !== 6) return true;
+function tickAberto(dt) { if (CAP !== 6) return true; tickMundo2(dt);
   // carregar / descarregar o lado de dentro dos prédios
   AB.chk -= dt; if (AB.chk <= 0) { AB.chk = 0.4; for (const P of AB.predios) { const [a, b, c, d] = P.ret(0, 0, P.W, P.D), dx = Math.max(a - J.pos.x, 0, J.pos.x - c), dz = Math.max(b - J.pos.z, 0, J.pos.z - d), dist = Math.hypot(dx, dz);
       if (!P.dentro && dist < (OPC.q === 0 ? 18 : 26)) { montarDentro(P); break; } if (P.dentro && dist > (OPC.q === 0 ? 30 : 40)) desmontarDentro(P); } }
@@ -1864,20 +1869,428 @@ function tickAberto(dt) { if (CAP !== 6) return true;
 // o "E" pega o objeto mais perto (quando não tem outra coisa para fazer ali)
 const IT_JOGAR = { once: false, txt: 'Jogar', fn: () => soltarSegurado(true) }, IT_PEGAR = { once: false, txt: 'Pegar', fn: () => { const p = AB.alvoProp; if (!p) return; AB.segurando = p; p.dorme = false; SOM.pegar(); J.pose = 'carrega'; } };
 const IT_LEV = { once: false, txt: 'Levantar', fn: () => levantar() };
-function interAberto(melhor) { if (AB.sentado) return IT_LEV; if (AB.segurando) { IT_JOGAR.txt = 'Jogar ' + AB.segurando.T.nome; return IT_JOGAR; } if (!melhor && AB.alvoProp && !AB.sentado) { IT_PEGAR.txt = 'Pegar ' + AB.alvoProp.T.nome; return IT_PEGAR; } return melhor; }
+const IT_SAIR = { once: false, txt: '🚗 Sair do carro', fn: () => {} }, IT_CARRO = { once: false, txt: '', fn: () => { const C = AB.alvoCarro; if (!C) return; if (C.velho) { aviso('Esse carro está todo enferrujado. Procure um carro inteiro!'); return; } if (!podeDirigir()) { aviso('🔒 Para ligar o carro: 5 fios, bateria e chave (veja o caderno: B)'); return; } entrarCarro(C); } };
+function interAberto(melhor) { if (AB.dirigindo) return IT_SAIR; if (AB.sentado) return IT_LEV;
+  if (!AB.segurando) { let C = null, md = 3.1; for (const c of AB.carros) { const d = Math.hypot(c.pos.x - J.pos.x, c.pos.z - J.pos.z); if (d < md && Math.abs(c.pos.y - J.pos.y) < 1.2) { md = d; C = c; } }
+    AB.alvoCarro = C; if (C && (!melhor || md < 2.4)) { IT_CARRO.txt = C.velho ? '💀 Carro quebrado' : podeDirigir() ? '🚗 Entrar no carro' : '🔒 Entrar no carro'; return IT_CARRO; } } if (AB.segurando) { IT_JOGAR.txt = 'Jogar ' + AB.segurando.T.nome; return IT_JOGAR; } if (!melhor && AB.alvoProp && !AB.sentado) { IT_PEGAR.txt = 'Pegar ' + AB.alvoProp.T.nome; return IT_PEGAR; } return melhor; }
 
-FASES[6] = { nome: 'Mundo Aberto', montar(cp) {
-  L.cps = { c6a: [-25, -14, Math.PI] }; L.semPoeira = false; L.corPoeira = [0.6, 0.56, 0.5];
-  L.amb = { ceu: [0x3d6fc0, 0xcfdcea, 0xfff2d8], solDir: V3(0.55, 0.62, 0.35), solCor: 0xfff0dc, solInt: 2.6, hemi: [0xcfe0ff, 0x6a6048, 0.8], neblina: [0xc8d6e4, 0.0052], exp: 1.0, nuv: 0.52, briNuv: 1.05 };
-  montarCidade();
+// =================== MUNDO ABERTO 2: cidade destruída, caderno de objetivos, carros e outras cidades abandonadas ===================
+// ---------- progresso do mundo (fica salvo no navegador) ----------
+const MS_PAD = () => ({ fios: [], bateria: false, chave: false, saiu: false, visitou: {}, torre: false, cristo: false, zona: 'c6a' });
+function lerMundo() { try { return Object.assign(MS_PAD(), JSON.parse(localStorage.getItem('trilha-mundo') || '{}')); } catch (e) { return MS_PAD(); } }
+let MS = lerMundo(), chegadaCarro = false, motor = null, cadernoAberto = false, cadEl = null, cadBtn = null;
+function gravarMundo() { try { localStorage.setItem('trilha-mundo', JSON.stringify(MS)); } catch (e) {} }
+const N_FIOS = 5, podeDirigir = () => MS.fios.length >= N_FIOS && MS.bateria && MS.chave;
+const NOMES_ZONA = { c6a: 'Cidade Abandonada', paris: 'Paris Abandonada', rio: 'Rio de Janeiro Abandonado' };
+function semente(a) { a = a % 2147483646 + 1; return () => { a = (a * 16807) % 2147483647; return (a - 1) / 2147483646; }; }
+const ocupado = (x, z, y = 0, m = 0.2) => L.solidos.some(s => s.y1 < y + 0.3 && s.y2 > y + 0.05 && x > s.x1 - m && x < s.x2 + m && z > s.z1 - m && z < s.z2 + m);
+function resetAB(zona) { prepMA(); pararCarro();
+  Object.assign(AB, { predios: [], props: [], pedestres: [], estrelas: [], lampadas: [], tvs: [], aguas: [], fogos: [], segurando: null, sentado: null, chk: 0, blocos: [], balancos: [], carros: [], coletas: [], idsEst: [], mapaRects: [], mapaFundo: '#4a5a3a',
+    zona, pref: zona === 'c6a' ? '' : zona + ':', lim: MAPA_LIM, saida: null, dirigindo: null, carroChegada: null, apeT: 0, mapaT: 0 }); }
+
+// ---------- capim em montes (muitos tufos num objeto só) ----------
+function tufos(pts, seco) { const k = seco ? 'capimSeco' : 'capim'; if (!MA[k]) MA[k] = mat(0xffffff, { map: texCapim(seco), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 });
+  const ob = new Obra(), B = ob._b(k), f = [0.4, 0.65, 1, 1][OPC.q];
+  for (const [x, y, z, alt] of pts) { if (Math.random() > f) continue; const h = alt * rnd(0.6, 1.4), w = h * 1.6;
+    for (let q = 0; q < 2; q++) { const a = Math.random() * 3.14 + q * 1.57, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, P = [[x - c, y, z - s], [x + c, y, z + s], [x + c, y + h, z + s], [x - c, y + h, z - s]], U = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (const j of [0, 1, 2, 0, 2, 3]) { B.p.push(...P[j]); B.n.push(0, 1, 0); B.u.push(...U[j]); } } }
+  const me = ob.malha(false); if (me) me.castShadow = false; return me; }
+// hera subindo pelas paredes e caindo do telhado
+function heraPredio(ob, P, sr) { const [a, b, c, d] = P.ret(0, 0, P.W, P.D), topo = Y0 + P.n * H_AND;
+  for (const [x1, z1, x2, z2, nx, nz] of [[a, b, a, d, -1, 0], [c, b, c, d, 1, 0], [a, b, c, b, 0, -1], [a, d, c, d, 0, 1]]) { const comp = Math.hypot(x2 - x1, z2 - z1), nq = 1 + (sr() * comp / 4 | 0), dx = (x2 - x1) / comp, dz = (z2 - z1) / comp;
+    for (let k = 0; k < nq; k++) { const w = 1.5 + sr() * 3.5, u = sr() * Math.max(0, comp - w), deBaixo = sr() < 0.6, h = deBaixo ? 1.5 + sr() * topo * 0.85 : 1 + sr() * 4.5, y0 = deBaixo ? 0 : topo - h + 0.5;
+      const px = x1 + dx * u + nx * 0.07, pz = z1 + dz * u + nz * 0.07, qx = px + dx * w, qz = pz + dz * w;
+      ob.face('folhas', [[px, y0, pz], [qx, y0, qz], [qx, y0 + h, qz], [px, y0 + h, pz]], [nx, 0, nz], 1.6); } } }
+
+// ---------- vigas e esqueletos (peças juntadas numa "Obra") ----------
+const _up = V3(0, 1, 0), _qv = new THREE.Quaternion(), _mq = new THREE.Matrix4();
+function viga(ob, a, b, r, k, lados = 4) { const d = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(); if (len < 1e-3) return; const g = new THREE.CylinderGeometry(r, r, len, lados, 1, true); g.translate(0, len / 2, 0);
+  g.applyMatrix4(_mq.makeRotationFromQuaternion(_qv.setFromUnitVectors(_up, d.normalize()))); g.translate(a[0], a[1], a[2]); ob.geo(k, g); }
+function osso(ob, a, b, r, M, k) { const d = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(); if (len < 1e-3) return; const g = new THREE.CylinderGeometry(r * 0.75, r, len, 5); g.translate(0, len / 2, 0);
+  g.applyMatrix4(_mq.makeRotationFromQuaternion(_qv.setFromUnitVectors(_up, d.normalize()))); g.translate(a[0], a[1], a[2]); g.applyMatrix4(M); ob.geo(k, g);
+  const n = new THREE.SphereGeometry(r * 1.45, 6, 4); n.translate(b[0], b[1], b[2]); n.applyMatrix4(M); ob.geo(k, n); }
+// esqueleto bem limpinho (só ossos, sem sangue): deitado de barriga para cima ou sentado encostado
+function esqueleto(ob, x, y, z, rot, pose) { const M = new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z), O = '#ddd3bb', E = '#1c1610', sent = pose === 'sentado';
+  const P = sent ? { cab: [0.02, 0.8, -0.02], esp: [[0, 0.12, -0.04], [0, 0.66, -0.1]], cost: [0.34, 0.42, 0.5, 0.58].map(y => [0, y, -0.08]), pelve: [0, 0.1, 0],
+      bra: [[[0.19, 0.62, -0.09], [0.26, 0.36, -0.01], [0.22, 0.14, 0.2]], [[-0.19, 0.62, -0.09], [-0.27, 0.37, 0.02], [-0.18, 0.13, 0.22]]],
+      per: [[[0.1, 0.09, 0.02], [0.15, 0.36, 0.36], [0.15, 0.05, 0.62]], [[-0.1, 0.09, 0.02], [-0.17, 0.3, 0.38], [-0.21, 0.05, 0.62]]] }
+    : { cab: [0, 0.1, 0.82], esp: [[0, 0.06, 0.06], [0, 0.06, 0.66]], cost: [0.36, 0.44, 0.52, 0.6].map(z => [0, 0.035, z]), pelve: [0, 0.06, 0.02],
+      bra: [[[0.19, 0.05, 0.62], [0.27, 0.04, 0.34], [0.33, 0.04, 0.08]], [[-0.19, 0.05, 0.62], [-0.31, 0.04, 0.4], [-0.46, 0.04, 0.29]]],
+      per: [[[0.1, 0.05, 0.0], [0.14, 0.05, -0.44], [0.15, 0.05, -0.88]], [[-0.1, 0.05, 0.0], [-0.17, 0.05, -0.43], [-0.25, 0.05, -0.85]]] };
+  // crânio com olhos fundos e queixo (deitado: olhando para o céu)
+  const cr = new THREE.Matrix4().makeTranslation(P.cab[0], P.cab[1], P.cab[2]); if (!sent) cr.multiply(new THREE.Matrix4().makeBasis(V3(-1, 0, 0), V3(0, 0, 1), V3(0, 1, 0)));
+  const MK = M.clone().multiply(cr), G = (geo, k) => { geo.applyMatrix4(MK); ob.geo(k, geo); };
+  const sk = new THREE.SphereGeometry(0.11, 10, 8); sk.scale(0.9, 0.95, 1.05); G(sk, O); const qx = new THREE.BoxGeometry(0.11, 0.045, 0.08); qx.translate(0, -0.09, 0.05); G(qx, O);
+  for (const s of [-1, 1]) { const o = new THREE.SphereGeometry(0.03, 6, 5); o.translate(s * 0.042, 0.01, 0.088); G(o, E); }
+  const na = new THREE.SphereGeometry(0.016, 4, 3); na.translate(0, -0.035, 0.1); G(na, E);
+  // coluna, costelas, bacia, braços e pernas
+  osso(ob, P.esp[0], P.esp[1], 0.024, M, O);
+  for (const c of P.cost) { const t = new THREE.TorusGeometry(0.12, 0.013, 4, 10, Math.PI); if (sent) t.rotateX(Math.PI / 2); t.translate(c[0], c[1], c[2]); t.applyMatrix4(M); ob.geo(O, t); }
+  const pv = new THREE.BoxGeometry(0.27, 0.07, 0.12); pv.translate(P.pelve[0], P.pelve[1], P.pelve[2]); pv.applyMatrix4(M); ob.geo(O, pv);
+  osso(ob, P.bra[0][0], P.bra[1][0], 0.016, M, O);
+  for (const m of P.bra) { osso(ob, m[0], m[1], 0.02, M, O); osso(ob, m[1], m[2], 0.018, M, O); }
+  for (const m of P.per) { osso(ob, m[0], m[1], 0.028, M, O); osso(ob, m[1], m[2], 0.022, M, O); const pe = new THREE.BoxGeometry(0.08, 0.04, 0.17); pe.translate(m[2][0], m[2][1], m[2][2] + (sent ? 0.07 : -0.07)); pe.applyMatrix4(M); ob.geo(O, pe); } }
+
+// ---------- peças para consertar o carro: fios, bateria e chave ----------
+function meshColeta(tipo) { const g = new THREE.Group(), br = m => { m.emissive = new THREE.Color(0xffc040); m.emissiveIntensity = 0.3; return m; };
+  if (tipo === 'fio') { [[0xd03020, 0], [0x252525, 0.045], [0xd08a30, 0.09]].forEach(([c, dy], i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 6, 20), br(mat(c, { roughness: 0.5 }))); t.rotation.x = Math.PI / 2; t.rotation.y = i * 0.3; t.position.y = dy; g.add(t); });
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.1), mat(0x303030)); pl.position.set(0.17, 0.05, 0); g.add(pl); const pi = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.06), MA.inox); pi.position.set(0.17, 0.05, 0.075); g.add(pi); }
+  else if (tipo === 'bateria') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.24), br(mat(0x1a1a1e, { roughness: 0.6 }))); g.add(b); const et = new THREE.Mesh(new THREE.BoxGeometry(0.426, 0.09, 0.246), mat(0xf0c020)); et.position.y = 0.02; g.add(et);
+    for (const [x, c] of [[-0.13, 0xd02020], [0.13, 0x202020]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), mat(c)); p.position.set(x, 0.155, 0); g.add(p); } }
+  else { const m = br(mat(0xd0d0d4, { roughness: 0.3, metalness: 0.8 })), an = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 14), m); g.add(an); const h = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.015), m); h.position.x = 0.18; g.add(h);
+    for (const x of [0.21, 0.26]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.015), m); d.position.set(x, -0.03, 0); g.add(d); } const ch = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.04), mat(0x101010)); ch.position.x = -0.12; g.add(ch); g.scale.setScalar(1.5); }
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(tipo === 'chave' ? 0.3 : 0.42, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.2, depthWrite: false })); g.add(halo); g.userData.halo = halo;
+  g.traverse(o => { if (o.isMesh && o !== halo) o.castShadow = true; }); return g; }
+function coleta(tipo, id, x, y, z) { if (tipo === 'fio' ? MS.fios.includes(id) : MS[tipo]) return; const m = meshColeta(tipo); m.position.set(x, y, z); cena.add(m); AB.coletas.push({ tipo, id, m, x, y, z, f: Math.random() * 6 }); }
+function pegarColeta(c) { cena.remove(c.m); AB.coletas.splice(AB.coletas.indexOf(c), 1); SOM.pegar(); setTimeout(() => SOM.objetivo && SOM.objetivo(), 120);
+  for (let k = 0; k < 20; k++) soltar(L.fogo, { pos: c.m.position.clone(), vel: V3(rnd(-2.5, 2.5), rnd(1, 3.5), rnd(-2.5, 2.5)), vida: rnd(0.5, 0.9), tam: 0.2, cresce: -0.4, alfa: 0.9, cor: [1, 0.85, 0.35], atrito: 1.5, sobe: -4 });
+  if (c.tipo === 'fio') { if (!MS.fios.includes(c.id)) MS.fios.push(c.id); aviso(`🔌 Fio ${Math.min(MS.fios.length, N_FIOS)} de ${N_FIOS}!`); if (MS.fios.length === 1) falar('Nina', 'Um fio! A gente precisa de cinco para consertar um carro.'); }
+  else if (c.tipo === 'bateria') { MS.bateria = true; aviso('🔋 Achou a bateria de carro!'); falar('Nina', 'Uma bateria de carro! Que pesada!'); }
+  else { MS.chave = true; aviso('🔑 Achou a chave do carro!'); falar('Júlia', 'Uma chave de carro! Olha que legal!'); }
+  gravarMundo(); atualizarObjetivoMundo(false);
+  if (podeDirigir()) setTimeout(() => { if (CAP !== 6) return; aviso('🚗 Agora você pode DIRIGIR os carros!'); falar('Ricardo', 'Pronto: fios, bateria e chave. Agora dá para ligar um carro!'); falar('Nina', 'Vamos achar um carro inteiro na rua! Os enferrujados não funcionam.'); }, 1800); }
+
+// ---------- objetivos e caderno (B) ----------
+function objetivoAtual() { if (!podeDirigir()) return `Ache as peças: 🔌 ${Math.min(MS.fios.length, N_FIOS)}/${N_FIOS} fios · 🔋 ${MS.bateria ? '✔' : '✖'} · 🔑 ${MS.chave ? '✔' : '✖'}`;
+  if (!MS.saiu) return 'Entre num carro e saia da cidade pela estrada do norte 🚗';
+  if (!MS.torre || !MS.cristo) return 'Explore: suba na Torre Eiffel 🗼 e chegue no Cristo Redentor ⛰️';
+  const est = AB.idsEst || [], pg = estrelasPegas(); return `⭐ Estrelas desta cidade: ${est.filter(i => pg.includes(i)).length}/${est.length}`; }
+function atualizarObjetivoMundo(silencioso = true) { if (CAP !== 6) return; objetivo(objetivoAtual() + (usandoPad ? '   📓 SELECT' : '   📓 B'), silencioso); }
+function prepararCaderno() { if (cadEl) return; const css = document.createElement('style');
+  css.textContent = `#caderno{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:rgba(0,0,0,.55)}#caderno[hidden]{display:none}
+#caderno .pag{width:min(92vw,580px);max-height:88vh;overflow:auto;box-sizing:border-box;background:#fbf6e4 repeating-linear-gradient(180deg,transparent 0 31px,#b9cde0 31px 32px);border-radius:6px 14px 14px 6px;box-shadow:0 22px 60px rgba(0,0,0,.6),inset 16px 0 0 #7a3a24;padding:22px 26px 18px 68px;color:#21304a;font:17px/32px "Comic Sans MS","Segoe Print","Chalkboard SE",cursive;position:relative;transform:rotate(-1deg)}
+#caderno .pag:before{content:'';position:absolute;left:56px;top:0;bottom:0;width:2px;background:#e07868}
+#caderno h2{margin:0;font-size:25px;color:#7a2a14}#caderno .sub{color:#5a6a7a;font-size:14px;margin-bottom:4px}#caderno .ob{margin:0 0 8px}#caderno .ob b{color:#8a2a1a}
+#caderno .feito{color:#2a7a3a;text-decoration:line-through}#caderno .dc{color:#4a6a8a;font-size:14px;line-height:22px;display:block;margin:2px 0 6px}#caderno .rod{text-align:right;font-size:13px;color:#7a6a5a}
+#cad-btn{pointer-events:auto;margin-top:8px;padding:6px 12px;border-radius:10px;border:2px solid rgba(255,255,255,.7);background:rgba(90,50,20,.75);color:#fff;font:700 14px "Segoe UI",sans-serif;cursor:pointer}`;
+  document.head.appendChild(css); cadEl = document.createElement('div'); cadEl.id = 'caderno'; cadEl.hidden = true; document.body.appendChild(cadEl); cadEl.addEventListener('click', fecharCaderno);
+  cadBtn = document.createElement('button'); cadBtn.id = 'cad-btn'; cadBtn.type = 'button'; cadBtn.textContent = '📓 Caderno (B)'; $('objetivo').appendChild(cadBtn); cadBtn.style.display = 'none';
+  cadBtn.addEventListener('click', e => { e.stopPropagation(); audio(); abrirCaderno(); }); }
+function htmlCaderno() { const ck = b => b ? '☑' : '☐', fe = b => b ? ' class="feito"' : '', n = Math.min(MS.fios.length, N_FIOS), o1 = podeDirigir(), est = AB.idsEst || [], pg = estrelasPegas();
+  return `<div class="pag"><h2>📓 Caderno de Objetivos</h2><div class="sub">📍 ${NOMES_ZONA[AB.zona] || ''}</div>
+<div class="ob"><b>Objetivo 1 — Consertar um carro</b><br><span${fe(n >= N_FIOS)}>${ck(n >= N_FIOS)} Achar ${N_FIOS} fios (${n}/${N_FIOS})</span><br><span${fe(MS.bateria)}>${ck(MS.bateria)} Achar uma bateria de carro</span><br><span${fe(MS.chave)}>${ck(MS.chave)} Achar uma chave de carro</span>
+${o1 ? '' : '<span class="dc">💡 Os fios estão dentro dos prédios, perto das portas dos quartos (cada um num andar). A bateria está na OFICINA (a loja de placa laranja). A chave está no último andar do prédio abandonado mais alto. No mapinha, os pontos amarelos mostram onde estão!</span>'}</div>
+<div class="ob"><b>Objetivo 2 — Sair da cidade de carro</b><br><span${fe(MS.saiu)}>${ck(MS.saiu)} Entrar num carro e dirigir até a estrada do norte</span>
+${!o1 ? '<span class="dc">🔒 Primeiro termine o objetivo 1. Os carros enferrujados não funcionam.</span>' : MS.saiu ? '' : '<span class="dc">💡 Chegue perto de um carro inteiro e aperte E. W acelera, S freia e dá ré, A e D viram, Shift é o turbo. A bolinha verde no mapinha é a saída.</span>'}</div>
+<div class="ob"><b>Objetivo 3 — Explorar cidades abandonadas</b><br><span${fe(MS.torre)}>${ck(MS.torre)} 🗼 Paris: subir no alto da Torre Eiffel</span><br><span${fe(MS.cristo)}>${ck(MS.cristo)} ⛰️ Rio de Janeiro: chegar no Cristo Redentor</span>
+${MS.saiu ? '<span class="dc">💡 Para ir de uma cidade para outra, dirija até a saída da estrada.</span>' : ''}</div>
+<div class="ob"><b>Extra — Estrelas douradas ⭐</b><br>Nesta cidade: ${est.filter(i => pg.includes(i)).length} de ${est.length}</div>
+<div class="rod">Aperte B (ou clique) para fechar</div></div>`; }
+function abrirCaderno() { if (cadernoAberto || !emJogo || CAP !== 6 || painelAtual || cutsceneAtiva) return; prepararCaderno(); cadEl.innerHTML = htmlCaderno(); cadEl.hidden = false; cadernoAberto = true; pausado = true; somMotor(0); SOM.clique();
+  try { speechSynthesis.pause(); } catch (e) {} document.exitPointerLock && document.exitPointerLock(); }
+function fecharCaderno() { if (!cadernoAberto) return; cadEl.hidden = true; cadernoAberto = false; pausado = false; SOM.clique(); try { speechSynthesis.resume(); } catch (e) {} }
+
+// ---------- carros: os inteiros dá para dirigir ----------
+function carroAb(x, z, rot, cor, dirigivel, y = 0) { const g = carro(x, z, rot, cor), sol = L.solidos[L.solidos.length - 1]; g.position.y = y; sol.y1 = y; sol.y2 = y + 1.7;
+  const C = { g, sol, pos: V3(x, y, z), rot, v: 0, camT: 0 };
+  if (dirigivel) g.userData.carro = true; else { C.velho = true; g.traverse(o => { if (o.isMesh && o.material !== MAT.folha) o.material = MA.ferrugem; }); g.rotation.z = rnd(-0.05, 0.05); }
+  AB.carros.push(C); return C; }
+function ligarMotor() { if (!AC || motor) return; try { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0;
+  o.frequency.value = 40; o2.frequency.value = 20; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); motor = { o, o2, f, g }; } catch (e) { motor = null; } }
+function somMotor(v) { if (!motor || !AC) return; const t = AC.currentTime, r = 36 + Math.abs(v) * 4.2; motor.o.frequency.setTargetAtTime(r, t, 0.08); motor.o2.frequency.setTargetAtTime(r * 0.5, t, 0.08); motor.f.frequency.setTargetAtTime(260 + Math.abs(v) * 45, t, 0.1);
+  motor.g.gain.setTargetAtTime(pausado || !AB.dirigindo ? 0 : 0.04 + Math.abs(v) * 0.0025, t, 0.1); }
+function desligarMotor() { if (!motor) return; const m = motor; motor = null; try { m.g.gain.setTargetAtTime(0, AC.currentTime, 0.08); setTimeout(() => { try { m.o.stop(); m.o2.stop(); } catch (e) {} }, 700); } catch (e) {} }
+function pararCarro() { desligarMotor(); J.dirigindo = false; if (AB) AB.dirigindo = null; if (cadBtn) cadBtn.style.display = 'none'; if (cadernoAberto) { cadEl.hidden = true; cadernoAberto = false; } }
+const companheiros = () => [NINA].concat(AMIGOS);
+function entrarCarro(C, chegada) { if (AB.segurando) soltarSegurado(); if (AB.sentado) levantar(); AB.dirigindo = C; J.dirigindo = true; controleLivre = false; C.v = chegada ? 7 : 0; C.camT = 0; C.freando = false;
+  const i = L.solidos.indexOf(C.sol); if (i >= 0) L.solidos.splice(i, 1);
+  J.mesh.visible = false; for (const a of companheiros()) if (a.mesh) a.mesh.visible = false; camYaw = C.rot + Math.PI; camPitch = 0.22; ligarMotor(); SOM.clique();
+  if (!MS.dirigiu) { MS.dirigiu = true; gravarMundo(); falar('Nina', 'Uhuul! Todo mundo dentro do carro!'); dica('acao', 'Sair do carro   (W acelera · S freia/ré · A e D viram · Shift turbo)', 10); } }
+function sairCarro() { const C = AB.dirigindo; if (!C) return; const fx = Math.sin(C.rot), fz = Math.cos(C.rot), rx = fz, rz = -fx;
+  const cw = Math.abs(Math.cos(C.rot)) * 1.8 + Math.abs(Math.sin(C.rot)) * 4.0, cd = Math.abs(Math.sin(C.rot)) * 1.8 + Math.abs(Math.cos(C.rot)) * 4.0;
+  Object.assign(C.sol, { x1: C.pos.x - cw / 2, x2: C.pos.x + cw / 2, z1: C.pos.z - cd / 2, z2: C.pos.z + cd / 2, y1: C.pos.y, y2: C.pos.y + 1.7 }); L.solidos.push(C.sol);
+  let p = null; for (const [a, b] of [[2.2, 0], [-2.2, 0], [2.9, 0], [-2.9, 0], [0, -3.4], [0, 3.4], [3.2, 2], [-3.2, -2]]) { const x = C.pos.x + rx * a + fx * b, z = C.pos.z + rz * a + fz * b, y = chaoEm(x, z, C.pos.y + 0.6), w = aguaEm(x, z);
+    if (Math.abs(y - C.pos.y) < 1.3 && !ocupado(x, z, y, 0.35) && !(w && w.nivel - y > 0.8)) { p = V3(x, y, z); break; } }
+  if (!p) { L.solidos.splice(L.solidos.indexOf(C.sol), 1); aviso('Não dá para sair aqui! Tire o carro do aperto.'); return; }
+  AB.dirigindo = null; J.dirigindo = false; controleLivre = true; desligarMotor(); C.v = 0; SOM.clique();
+  J.pos.copy(p); J.rot = C.rot; J.vy = 0; J.vel = 0; J.mesh.visible = true;
+  companheiros().forEach((a, i) => { if (a.mesh) a.mesh.visible = true; const q = V3(p.x - fx * (1.3 + i * 0.9) + rx * (i - 1) * 0.6, 0, p.z - fz * (1.3 + i * 0.9) + rz * (i - 1) * 0.6); q.y = chaoEm(q.x, q.z, p.y + 0.5); if (ocupado(q.x, q.z, q.y, 0.2)) q.copy(p); a.pos.copy(q); a.mig = [J.pos.clone()]; a.idx = 0; }); }
+function bateCarro(x, z, rot, y) { const fx = Math.sin(rot), fz = Math.cos(rot);
+  for (const k of [-1.35, 0, 1.35]) { const px = x + fx * k, pz = z + fz * k, w = aguaEm(px, pz); if (w && chaoEm(px, pz, y + 0.3) < w.nivel) return true;
+    for (const s of L.solidos) { if (s.y2 <= y + 0.38 || s.y1 >= y + 1.5) continue; const cx = clamp(px, s.x1, s.x2), cz = clamp(pz, s.z1, s.z2); if ((px - cx) * (px - cx) + (pz - cz) * (pz - cz) < 0.86) return true; } }
+  return false; }
+function tickCarro(dt) { const C = AB.dirigindo; if (!C) return; const livre = emJogo && !cutsceneAtiva && !pausado && !painelAtual;
+  const ac = livre ? -ENT.my : 0, vira = livre ? ENT.mx : 0, vmax = livre && ENT.correr ? 27 : 17;
+  if (C.freando) { C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 22 * dt); if (Math.abs(C.v) < 1.2) { C.freando = false; sairCarro(); return; } }
+  else if (ac > 0.15) C.v += (C.v < -0.2 ? 18 : 8.5) * ac * dt; else if (ac < -0.15) C.v += (C.v > 0.3 ? 18 : 6) * ac * dt; else C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 3.5 * dt);
+  C.v = Math.max(-7, C.v); if (C.v > vmax) C.v = Math.max(vmax, C.v - 10 * dt);
+  const nr = C.rot - vira * dt * 1.9 * clamp(C.v / 5, -1, 1); if (!bateCarro(C.pos.x, C.pos.z, nr, C.pos.y)) C.rot = nr;
+  const fx = Math.sin(C.rot), fz = Math.cos(C.rot), nx = C.pos.x + fx * C.v * dt, nz = C.pos.z + fz * C.v * dt;
+  if (bateCarro(nx, nz, C.rot, C.pos.y)) { if (Math.abs(C.v) > 5) { tremor = Math.min(0.5, Math.abs(C.v) * 0.025); SOM.queda(); } C.v *= -0.25; }
+  else { C.pos.x = nx; C.pos.z = nz; }
+  // chão: sobe calçada, ponte e morro; o carro inclina na ladeira
+  const yF = chaoEm(C.pos.x + fx * 1.4, C.pos.z + fz * 1.4, C.pos.y - 0.1), yT = chaoEm(C.pos.x - fx * 1.4, C.pos.z - fz * 1.4, C.pos.y - 0.1), yc = Math.max((yF + yT) / 2, chaoEm(C.pos.x, C.pos.z, C.pos.y - 0.1));
+  C.pos.y = yc > C.pos.y ? yc : lerp(C.pos.y, yc, Math.min(1, dt * 9));
+  C.g.position.copy(C.pos); C.g.rotation.order = 'YXZ'; C.g.rotation.y = C.rot; C.g.rotation.x = -Math.atan2(yF - yT, 2.8) * 0.9; C.g.rotation.z = Math.sin(tempo * 30) * Math.min(0.006, Math.abs(C.v) * 0.0004);
+  J.pos.copy(C.pos); J.rot = C.rot; J.vy = 0; J.vel = 0; for (const a of companheiros()) a.pos.copy(C.pos);
+  // câmera vai sozinha para trás do carro (a não ser que você mexa nela)
+  if (Math.abs(ENT.cx) > 0.1 || mouseDX || TOQ.cx) C.camT = 1.4; C.camT -= dt; if (C.camT <= 0 && Math.abs(C.v) > 1) camYaw += angDif(camYaw, C.rot + Math.PI) * Math.min(1, dt * 2.6);
+  somMotor(C.v);
+  if (livre && ENT.novo.acao) { if (Math.abs(C.v) < 1.2) sairCarro(); else C.freando = true; } }
+
+// ---------- viajar para outras cidades ----------
+function abrirViagem() { const C = AB.dirigindo; if (!C) return; C.v = 0; pausado = true; somMotor(0); document.exitPointerLock && document.exitPointerLock();
+  const itens = []; for (const [z, t] of [['paris', '🗼 Paris (França) — a Torre Eiffel'], ['rio', '⛰️ Rio de Janeiro — o Cristo Redentor'], ['c6a', '🏚️ A cidade abandonada do começo']]) if (z !== AB.zona) itens.push({ txt: t, ok: () => viajar(z) });
+  const ficar = () => { fecharPainel(); pausado = false; const s = AB.saida.volta; C.pos.set(s[0], chaoEm(s[0], s[1], C.pos.y + 1), s[1]); C.rot = s[2]; C.v = 0; camYaw = C.rot + Math.PI; };
+  itens.push({ txt: '↩ Ficar aqui mais um pouco', ok: ficar }); abrirPainel('🚗 Para onde vamos?', itens, ficar); }
+function viajar(z) { fecharPainel(); pausado = false; if (!MS.saiu) setTimeout(() => aviso('✔ Objetivo 2 completo: você saiu da cidade!'), 2600);
+  MS.saiu = true; MS.visitou[z] = true; MS.zona = z; gravarMundo(); chegadaCarro = true; SOM.objetivo(); iniciarCapitulo(6, z, false); }
+
+// ---------- a cada quadro (chamado pelo tickAberto) ----------
+function tickMundo2(dt) { tickCarro(dt);
+  for (let i = AB.coletas.length - 1; i >= 0; i--) { const c = AB.coletas[i]; c.m.rotation.y += dt * 1.6; c.m.position.y = c.y + Math.sin(tempo * 2.4 + c.f) * 0.08; c.m.userData.halo.scale.setScalar(1 + Math.sin(tempo * 4 + c.f) * 0.15);
+    if (emJogo && !cutsceneAtiva && !AB.dirigindo && Math.hypot(c.x - J.pos.x, c.z - J.pos.z) < 1.15 && Math.abs(c.y - (J.pos.y + 0.6)) < 1.3) pegarColeta(c); }
+  const s = AB.saida; if (s && emJogo && !cutsceneAtiva && !painelAtual && !pausado && s.fora(J.pos.x, J.pos.z)) { if (AB.dirigindo) abrirViagem(); else if (AB.apeT < tempo) { AB.apeT = tempo + 6; aviso('🚶 É longe demais para ir a pé! Volte e pegue um carro.'); } }
+  if (AB.zona === 'rio' && !MS.cristo && emJogo && Math.hypot(J.pos.x, J.pos.z + 58) < 15 && J.pos.y > 25) { MS.cristo = true; gravarMundo(); SOM.objetivo(); aviso('⛰️ Você chegou no Cristo Redentor!'); falar('Nina', 'Ele é GIGANTE! E dá para ver o mar inteirinho daqui!'); atualizarObjetivoMundo(false); fogosArtificio(); }
+  if (cadBtn) cadBtn.style.display = emJogo ? '' : 'none'; }
+
+// ---------- muros em volta e placas ----------
+function muros(Lm, aberturas, tex = 'tijolo2', semVisual = []) { const mb = new Obra(), corta = (lado, a, b) => { let r = [[a, b]]; for (const g of aberturas.filter(g => g.lado === lado)) r = r.flatMap(([p, q]) => g.a2 <= p || g.a1 >= q ? [[p, q]] : [[p, g.a1], [g.a2, q]].filter(([u, v]) => v - u > 0.1)); return r; };
+  for (const [p, q] of corta('n', -Lm - 2, Lm + 2)) { L.solidos.push({ x1: p, x2: q, y1: -5, y2: 40, z1: -Lm - 2, z2: -Lm, semEscalar: true }); if (!semVisual.includes('n')) mb.caixa(p, 0, -Lm - 0.6, q, 2.6, -Lm, tex); }
+  for (const [p, q] of corta('s', -Lm - 2, Lm + 2)) { L.solidos.push({ x1: p, x2: q, y1: -5, y2: 40, z1: Lm, z2: Lm + 2, semEscalar: true }); if (!semVisual.includes('s')) mb.caixa(p, 0, Lm, q, 2.6, Lm + 0.6, tex); }
+  for (const [p, q] of corta('w', -Lm, Lm)) { L.solidos.push({ x1: -Lm - 2, x2: -Lm, y1: -5, y2: 40, z1: p, z2: q, semEscalar: true }); if (!semVisual.includes('w')) mb.caixa(-Lm - 0.6, 0, p, -Lm, 2.6, q, tex); }
+  for (const [p, q] of corta('e', -Lm, Lm)) { L.solidos.push({ x1: Lm, x2: Lm + 2, y1: -5, y2: 40, z1: p, z2: q, semEscalar: true }); if (!semVisual.includes('e')) mb.caixa(Lm, 0, p, Lm + 0.6, 2.6, q, tex); }
+  mb.malha(false); }
+function placaM2(txt, x, y, z, rot, w = 6, h = 1.6, cor = '#1e6a3a') { const tex = texCanvas(512, Math.round(512 * h / w), (g, W, H) => { g.fillStyle = cor; g.fillRect(0, 0, W, H); g.strokeStyle = '#f4f4f4'; g.lineWidth = 8; g.strokeRect(10, 10, W - 20, H - 20);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; const l = txt.split('\n'); g.font = `bold ${Math.min(64, (H - 30) / l.length * 0.8) | 0}px sans-serif`; l.forEach((s, i) => g.fillText(s, W / 2, H / 2 + (i - (l.length - 1) / 2) * (H - 30) / l.length)); g.fillStyle = 'rgba(90,60,30,.35)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * W, Math.random() * H, rnd(3, 30), rnd(2, 8)); }, [1, 1]);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = rot; cena.add(m);
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, y + h / 2, 6), MAT.metal); p.position.set(x + Math.cos(rot) * s * (w / 2 - 0.3), (y + h / 2) / 2, z - Math.sin(rot) * s * (w / 2 - 0.3)); cena.add(p); } }
+
+// ---------- a cidade fica bem mais destruída: mato, hera, árvores no asfalto, entulho, esqueletos, peças do carro e a saída ----------
+function destruirCidade() { const Lm = MAPA_LIM, sr = semente(777), ob = new Obra(), pts = [], secos = [], cid = AB.blocos.filter(b => b.tipo === 'cidade');
+  for (const P of AB.predios) heraPredio(ob, P, sr);
+  // mato nas beiradas das calçadas e espalhado pelos quarteirões
+  for (const b of AB.blocos) { if (b.tipo === 'parque') continue;
+    for (let i = 0; i < 90; i++) { const lado = i % 4, u = sr(); let x, z; if (lado < 2) { x = lerp(b.x1, b.x2, u); z = lado ? b.z1 + 0.25 + sr() * 0.7 : b.z2 - 0.25 - sr() * 0.7; } else { z = lerp(b.z1, b.z2, u); x = lado === 2 ? b.x1 + 0.25 + sr() * 0.7 : b.x2 - 0.25 - sr() * 0.7; }
+      if (!ocupado(x, z, Y0)) (sr() < 0.3 ? secos : pts).push([x, Y0, z, 0.3 + sr() * 0.4]); }
+    for (let i = 0; i < 70; i++) { const x = lerp(b.x1 + 1, b.x2 - 1, sr()), z = lerp(b.z1 + 1, b.z2 - 1, sr()); if (!ocupado(x, z, Y0)) pts.push([x, Y0, z, 0.3 + sr() * 0.5]); } }
+  // rachaduras no asfalto com mato saindo
+  for (let i = 0; i < 110; i++) { const r = RUAS_AB[i % 3], vert = sr() < 0.5, k = lerp(-Lm + 2, Lm - 2, sr()), off = lerp(-3.8, 3.8, sr()); let x = vert ? r + off : k, z = vert ? k : r + off;
+    for (let s = 0; s < 5; s++) { const l = 0.3 + sr() * 0.9; if (s % 2) { const nz = z + (sr() < 0.5 ? -l : l); ob.caixa(x - 0.035, 0, Math.min(z, nz), x + 0.035, 0.014, Math.max(z, nz), '#24242a'); z = nz; } else { const nx = x + (sr() < 0.5 ? -l : l); ob.caixa(Math.min(x, nx), 0, z - 0.035, Math.max(x, nx), 0.014, z + 0.035, '#24242a'); x = nx; }
+      if (sr() < 0.7) pts.push([x + rnd(-0.15, 0.15), 0, z + rnd(-0.15, 0.15), 0.25 + sr() * 0.4]); } }
+  // árvores crescendo no meio da rua e nas calçadas
+  for (let i = 0; i < (OPC.q === 0 ? 12 : 22); i++) { const r = RUAS_AB[i % 3], vert = i % 2 === 0, k = lerp(-Lm + 8, Lm - 8, sr()); if (RUAS_AB.some(q => Math.abs(k - q) < 8)) continue; const x = vert ? r - 2.9 : k, z = vert ? k : r + 2.9; if (!ocupado(x, z, 0, 0.8) && Math.hypot(x, z + 100) > 12) arvoreReal(x, z, 0.8 + sr() * 0.4, 0); }
+  for (const b of cid) if (sr() < 0.7) { const x = lerp(b.x1 + 1, b.x2 - 1, sr()), z = sr() < 0.5 ? b.z1 + 1 : b.z2 - 1; if (!ocupado(x, z, Y0, 0.8)) arvoreReal(x, z, 0.7 + sr() * 0.3, Y0); }
+  // entulho caído nas calçadas e postes tombados
+  for (let i = 0; i < 34; i++) { const b = cid[i % cid.length], x = lerp(b.x1 + 1, b.x2 - 1, sr()), z = sr() < 0.5 ? b.z1 + 0.6 + sr() : b.z2 - 0.6 - sr(); if (ocupado(x, z, Y0, 1)) continue;
+    for (let q = 0; q < 9; q++) { const s = 0.2 + sr() * 0.45, px = x + rnd(-0.9, 0.9), pz = z + rnd(-0.5, 0.5); ob.caixa(px - s / 2, Y0, pz - s / 2, px + s / 2, Y0 + s * (0.4 + sr() * 0.6), pz + s / 2, sr() < 0.5 ? 'concreto' : 'tijolo2'); }
+    L.solidos.push({ x1: x - 0.7, x2: x + 0.7, y1: 0, y2: Y0 + 0.3, z1: z - 0.4, z2: z + 0.4 }); }
+  for (let i = 0; i < 8; i++) { const r = RUAS_AB[i % 3], k = lerp(-80, 80, sr()), x = r - 5.2, z = k; const p = new THREE.CylinderGeometry(0.08, 0.1, 6, 6); p.rotateZ(Math.PI / 2 - 0.08); p.translate(x + 2.6, 0.35, z); ob.geo('ferrugem', p); }
+  // esqueletos: deitados na rua e sentados encostados nos prédios
+  for (let i = 0, n = 0; i < 60 && n < 10; i++) { const b = cid[(sr() * cid.length) | 0], x = lerp(b.x1 - 3, b.x2 + 3, sr()), z = sr() < 0.5 ? b.z1 - 1 - sr() * 2 : b.z2 + 1 + sr() * 2, y = chaoEm(x, z, 1);
+    if (!ocupado(x, z, y, 0.9)) { esqueleto(ob, x, y + 0.005, z, sr() * 6.3, 'deitado'); n++; if (sr() < 0.6) pts.push([x + 0.4, y, z + 0.3, 0.4], [x - 0.3, y, z - 0.5, 0.5]); } }
+  for (const P of AB.predios.filter(P => P.estilo !== 'normal').slice(0, 7)) { const [x, z] = P.pt(P.W * (0.2 + sr() * 0.15), P.D + 0.32); esqueleto(ob, x, Y0, z, P.ang, 'sentado'); }
+  ob.malha(true); tufos(pts); tufos(secos, true);
+  // peças do carro: 5 fios (cada um num prédio diferente), a bateria na oficina e a chave no prédio abandonado mais alto
+  const t = PAR, spot = (P, f, dy = 0.55) => { const zP = clamp(P.D * 0.45, 5.2, P.D - 5), [x, z] = P.pt(t + 3.25, zP + 0.9); return [x, Y0 + f * H_AND + dy, z]; };
+  const cand = AB.predios.filter(P => P.estilo !== 'ruina' && !(P.loja && P.loja.oficina)), passo = cand.length / N_FIOS;
+  for (let k = 0; k < N_FIOS; k++) { const P = cand[Math.floor(k * passo + passo / 2) % cand.length], [x, y, z] = spot(P, P.id % P.n); coleta('fio', 'f' + P.id, x, y, z); }
+  const of = AB.predios.find(P => P.loja && P.loja.oficina); if (of) { const [x, z] = of.pt(of.W / 2, of.D - 1.6); coleta('bateria', 'bat', x, Y0 + 0.45, z); }
+  const ch = AB.predios.filter(P => P.estilo === 'abandonado').sort((a, b) => b.n - a.n)[0]; if (ch) { const [x, y, z] = spot(ch, ch.n - 1); coleta('chave', 'chave', x, y, z); }
+  // estrada de saída (norte)
+  const es = new Obra(); for (const s of [-1, 1]) { es.caixa(s * 6 - 0.3, 0, -Lm - 40, s * 6 + 0.3, 0.9, -Lm, 'concreto'); L.solidos.push({ x1: s * 6 - 0.3, x2: s * 6 + 0.3, y1: -1, y2: 3, z1: -Lm - 40, z2: -Lm, semEscalar: true }); }
+  for (let k = -Lm - 38; k < -Lm; k += 6) es.caixa(-0.08, 0, k, 0.08, 0.025, k + 3, '#e8e4d8'); es.caixa(-6, 0, -Lm - 36, 6, 1.2, -Lm - 35, { resto: 'concreto', pz: '#c8a020' }); L.solidos.push({ x1: -6, x2: 6, y1: -1, y2: 3, z1: -Lm - 36, z2: -Lm - 35, semEscalar: true });
+  es.malha(true); placaM2('SAÍDA DA CIDADE ↑\nParis · Rio de Janeiro', 0, 5, -Lm - 3, 0, 9, 2.2);
+  tufos(Array.from({ length: 160 }, () => [rnd(-5.6, 5.6), 0, rnd(-Lm - 34, -Lm), 0.3 + Math.random() * 0.5]));
+  AB.saida = { fora: (x, z) => z < -Lm - 18 && Math.abs(x) < 7, volta: [0, -Lm + 4, 0], mapa: [0, -Lm] };
+  AB.mapaRects.push({ x1: -6, z1: -Lm - 40, x2: 6, z2: -Lm, cor: '#55555a' }); }
+
+// ---------- chão de quarteirão (calçada alta) ----------
+function quadraM2(ob, x1, z1, x2, z2, tex = 'calcada', cor = '#a8a296') { ob.caixa(x1, 0, z1, x2, Y0, z2, { py: tex, ny: null, resto: 'concreto' }); L.pisos.push({ x1, x2, z1, z2, y: Y0 }); AB.mapaRects.push({ x1, z1, x2, z2, cor }); }
+// fileira de prédios de frente para a rua; estilo de cada um sorteado
+function fileira(b, frente, nPred, cfg, idIni) { let id = idIni; const bw = b.x2 - b.x1, D = cfg.D, W = (bw - 3 - (nPred - 1) * 2) / nPred, rot = frente > 0 ? 0 : 2, sr = semente(idIni * 7 + 3);
+  for (let q = 0; q < nPred; q++) { const ox = b.x1 + 1.5 + q * (W + 2), oz = frente > 0 ? b.z2 - 2.2 - D : b.z1 + 2.2, r = sr(), estilo = r < 0.12 ? 'normal' : r < 0.82 ? 'abandonado' : 'ruina';
+    const n = estilo === 'ruina' ? 2 + (sr() * 2 | 0) : cfg.nMin + (sr() * (cfg.nMax - cfg.nMin + 1) | 0);
+    const P = { id: id++, ox, oz, W, D, n, rot, fach: cfg.fachs[(id + q) % cfg.fachs.length], estilo, seed: id * 13 + 5, loja: estilo === 'normal' && cfg.lojas ? cfg.lojas[id % cfg.lojas.length] : null };
+    if (sr() < 0.35) P.andarEstrela = estilo === 'ruina' ? 0 : estilo === 'abandonado' ? n - 1 : 1 + (id % Math.max(1, n - 1));
+    predioAberto(P); if (cfg.depois) cfg.depois(P); } return id; }
+// telhado "mansarda" de Paris (cinza-azulado, com janelinhas) e varandas de ferro
+function mansarda(ob, P) { if (P.estilo === 'ruina') return; const { W, D, n } = P, topo = Y0 + n * H_AND, cx = (...a) => P.cx(ob, ...a), S = '#4a525e';
+  cx(-0.15, topo, -0.15, W + 0.15, topo + 1.1, 0.5, S); cx(-0.15, topo, D - 0.5, W + 0.15, topo + 1.1, D + 0.15, S); cx(-0.15, topo, 0.5, 0.5, topo + 1.1, D - 0.5, S); cx(W - 0.5, topo, 0.5, W + 0.15, topo + 1.1, D - 0.5, S);
+  cx(0.2, topo + 1.1, 0.2, W - 0.2, topo + 1.7, 0.55, S); cx(0.2, topo + 1.1, D - 0.55, W - 0.2, topo + 1.7, D - 0.2, S);
+  for (let x = 1.5; x < W - 1; x += 3.1) { cx(x - 0.45, topo + 0.5, D + 0.05, x + 0.45, topo + 1.6, D + 0.4, '#d8d0c0'); cx(x - 0.3, topo + 0.65, D + 0.4, x + 0.3, topo + 1.35, D + 0.42, '#2a2e34'); }
+  for (const f of [1, Math.min(4, n - 1)]) { if (f >= n) continue; const y = Y0 + f * H_AND; cx(0.3, y - 0.12, D, W - 0.3, y, D + 0.55, 'concreto'); cx(0.3, y, D + 0.5, W - 0.3, y + 0.95, D + 0.55, 'ferro'); } }
+
+// ---------- Torre Eiffel abandonada (treliça de ferro enferrujado, elevador até o alto) ----------
+const EIF = { x: 0, z: -18 };
+function torreEiffel(cx, cz) { const ob = new Obra(), K = 'ferrugem', w = y => 0.6 + 13.4 * Math.exp(-y / 22), H = 92, cant = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  const vg = (a, b, r) => viga(ob, a, b, r, K), legW = y => lerp(4.6, 2.3, y / 22), st = OPC.q === 0 ? 3.7 : 2.75;
+  // as quatro pernas (cada uma é uma coluna de treliça)
+  for (const s of cant) for (let y = 0; y < 21.9; y += st) { const y2 = Math.min(22, y + st), pt = (yy, e) => [[s[0] * w(yy), s[1] * w(yy)], [s[0] * (w(yy) - e), s[1] * w(yy)], [s[0] * (w(yy) - e), s[1] * (w(yy) - e)], [s[0] * w(yy), s[1] * (w(yy) - e)]];
+    const A = pt(y, legW(y)), B = pt(y2, legW(y2)); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, a = [cx + A[i][0], y, cz + A[i][1]], b = [cx + B[i][0], y2, cz + B[i][1]];
+      vg(a, b, 0.22); vg(a, [cx + B[j][0], y2, cz + B[j][1]], 0.07); vg([cx + A[j][0], y, cz + A[j][1]], b, 0.07); vg(b, [cx + B[j][0], y2, cz + B[j][1]], 0.09); } }
+  // os arcos entre as pernas
+  for (let f = 0; f < 4; f++) { const s1 = cant[f], s2 = cant[(f + 1) % 4], N = 14; let ant = null;
+    for (let k = 0; k <= N; k++) { const u = k / N, ang = u * Math.PI, h = 5 + 13 * Math.sin(ang), lat = Math.cos(ang), wi = w(h) - legW(h) * 0.5, x = cx + (s1[0] === s2[0] ? s1[0] * w(h) : lat * wi * s1[0]), z = cz + (s1[1] === s2[1] ? s1[1] * w(h) : lat * wi * s1[1]);
+      const p = [x, h, z]; if (ant) vg(ant, p, 0.16); if (ant && k % 2 === 0) vg(p, [x, h + 2.2 * (1 - Math.sin(ang) * 0.6), z], 0.05); ant = p; } }
+  // corpo de cima até a ponta
+  for (let y = 22; y < H; y += st * 1.25) { const y2 = Math.min(H, y + st * 1.25), P = (s, yy) => [cx + s[0] * w(yy), yy, cz + s[1] * w(yy)];
+    for (let i = 0; i < 4; i++) { const s = cant[i], s2 = cant[(i + 1) % 4]; vg(P(s, y), P(s, y2), 0.22 * (1 - y / 150)); vg(P(s, y), P(s2, y2), 0.06); vg(P(s2, y), P(s, y2), 0.06); vg(P(s, y2), P(s2, y2), 0.07); } }
+  // plataformas (1º andar a 22 m, 2º andar a 45 m), cabine do alto e antena
+  const plat = (y, r, esp) => { ob.caixa(cx - r, y - esp, cz - r, cx + r, y, cz + r, { py: 'cimento', resto: K }); L.solidos.push({ x1: cx - r, x2: cx + r, y1: y - esp, y2: y, z1: cz - r, z2: cz + r });
+    for (const [x1, z1, x2, z2] of [[-r, -r, r, -r + 0.12], [-r, r - 0.12, r, r], [-r, -r, -r + 0.12, r], [r - 0.12, -r, r, r]]) { ob.caixa(cx + x1, y, cz + z1, cx + x2, y + 1.15, cz + z2, 'ferro'); L.solidos.push({ x1: cx + x1 - 0.1, x2: cx + x2 + 0.1, y1: y, y2: y + 1.3, z1: cz + z1 - 0.1, z2: cz + z2 + 0.1, semEscalar: true }); }
+    ob.caixa(cx - r - 0.3, y - esp - 0.8, cz - r - 0.3, cx + r + 0.3, y - esp, cz + r + 0.3, K); };
+  plat(22, 7.6, 1.2); plat(45, 3.9, 0.9);
+  ob.caixa(cx - 1.4, 86, cz - 1.4, cx + 1.4, 90, cz + 1.4, '#4a3a2e'); viga(ob, [cx, 90, cz], [cx, 100, cz], 0.18, 'ferro', 6);
+  // elevadores (cabines no chão e nos andares)
+  for (const y of [Y0, 22, 45]) { ob.caixa(cx - 1.1, y, cz - 1.1, cx + 1.1, y + 2.7, cz + 1.1, { resto: '#7a5a3a', pz: '#c8a060' }); L.solidos.push({ x1: cx - 1.1, x2: cx + 1.1, y1: y, y2: y + 2.7, z1: cz - 1.1, z2: cz + 1.1 }); }
+  ob.malha(true);
+  // solidez da base das pernas
+  for (const s of cant) { const a = w(0), b = w(6) - legW(6); L.solidos.push({ x1: cx + Math.min(s[0] * a, s[0] * b), x2: cx + Math.max(s[0] * a, s[0] * b), y1: -1, y2: 6, z1: cz + Math.min(s[1] * a, s[1] * b), z2: cz + Math.max(s[1] * a, s[1] * b), semEscalar: true }); }
+  for (const y of [Y0, 22, 45]) inter({ x: cx, z: cz + 1.9, y, r: 1.6, once: false, txt: '🛗 Usar o elevador', fn: () => painelElevador() });
+  AB.mapaRects.push({ x1: cx - 14, z1: cz - 14, x2: cx + 14, z2: cz + 14, cor: '#7a5a42' }); }
+function painelElevador() { pausado = true; const ir = y => () => irElevador(y), fechar = () => { fecharPainel(); pausado = false; };
+  abrirPainel('🛗 Elevador da Torre', [{ txt: '⬆ 2º andar (o mais alto)', ok: ir(45) }, { txt: '↕ 1º andar', ok: ir(22) }, { txt: '⬇ Chão', ok: ir(Y0) }, { txt: '✖ Ficar aqui', ok: fechar }], fechar); }
+async function irElevador(y) { fecharPainel(); pausado = false; controleLivre = false; SOM.clique(); await fadeTela(1, 350);
+  J.pos.set(EIF.x, y, EIF.z + 2.5); J.vy = 0; J.rot = 0; camYaw = Math.PI; companheiros().forEach((a, i) => { a.pos.set(EIF.x + (i - 1) * 1.1, y, EIF.z + 3.6); a.mig = [J.pos.clone()]; a.idx = 0; });
+  controleLivre = true; await fadeTela(0, 500);
+  if (y > 40) { if (!MS.torre) { MS.torre = true; gravarMundo(); SOM.objetivo(); aviso('🗼 Você chegou no alto da Torre Eiffel!'); falar('Nina', 'Que alto! Dá para ver Paris inteirinha daqui!'); atualizarObjetivoMundo(false); fogosArtificio(); } else falar('Nina', 'Que vento bom aqui em cima!'); } }
+
+// ---------- Paris abandonada ----------
+function montarParis() { const Lm = 100, ob = new Obra(), sr = semente(31); AB.lim = 104; AB.mapaFundo = '#55555a'; seed = 777;
+  L.amb = { ceu: [0x8a9ab0, 0xd8d0c4, 0xffdcb0], solDir: V3(-0.5, 0.42, 0.45), solCor: 0xffe2c0, solInt: 2.2, hemi: [0xd0d4e0, 0x5a5448, 0.85], neblina: [0xc4beb4, 0.0062], exp: 1.0, nuv: 0.62, briNuv: 0.9 };
+  // chão com o rio Sena no meio (de z 20 a 34), pontes e muretas
+  ob.caixa(-Lm - 40, -0.5, -Lm - 40, Lm + 40, 0, 20, { py: 'asfalto', resto: null }); ob.caixa(-Lm - 40, -0.5, 34, Lm + 40, 0, Lm + 40, { py: 'asfalto', resto: null });
+  ob.caixa(-Lm - 40, -3.4, 19.8, Lm + 40, -0.5, 20, 'concreto'); ob.caixa(-Lm - 40, -3.4, 34, Lm + 40, -0.5, 34.2, 'concreto');
+  agua(-Lm - 40, 20, Lm + 40, 34, -0.8, -3.4); AB.mapaRects.push({ x1: -Lm - 40, z1: 20, x2: Lm + 40, z2: 34, cor: '#3a6a8a' });
+  const pontes = [-30, 30]; for (const px of pontes) { ob.caixa(px - 4.5, -0.7, 19.6, px + 4.5, 0.02, 34.4, { py: 'asfalto', resto: 'concreto' }); L.pisos.push({ x1: px - 4.5, x2: px + 4.5, z1: 19.6, z2: 34.4, y: 0.02 }); AB.mapaRects.push({ x1: px - 4.5, z1: 19.6, x2: px + 4.5, z2: 34.4, cor: '#55555a' });
+    for (const s of [-1, 1]) { ob.caixa(px + s * 4.5 - 0.35, 0.02, 19.6, px + s * 4.5 + 0.35, 1.1, 34.4, 'concreto'); L.solidos.push({ x1: px + s * 4.5 - 0.35, x2: px + s * 4.5 + 0.35, y1: -1, y2: 1.3, z1: 19.6, z2: 34.4, semEscalar: true }); }
+    ob.caixa(px - 4, -3.4, 26.3, px + 4, -0.7, 27.7, 'concreto'); for (let k = 0; k < 5; k++) { const z = 21 + k * 3.2; ob.caixa(px - 4.4, 1.1, z, px + 4.4, 1.15, z + 0.05, 'ferro'); } }
+  for (const [z1, z2] of [[19.4, 19.9], [34.1, 34.6]]) { let a = -Lm - 2; for (const px of pontes.concat([Lm + 2])) { const b = Math.min(px - 4.5, Lm + 2); if (b > a) { ob.caixa(a, 0, z1, b, 1.1, z2, 'concreto'); L.solidos.push({ x1: a, x2: b, y1: -4, y2: 1.3, z1, z2, semEscalar: true }); } a = px + 4.5; } }
+  for (let k = -Lm; k < Lm; k += 6) { for (const z of [14, 40]) ob.caixa(k, 0, z - 0.08, k + 3, 0.025, z + 0.08, '#e8e4d8'); for (const x of pontes) if (k < 10 || k > 44) ob.caixa(x - 0.08, 0, k, x + 0.08, 0.025, k + 3, '#e8e4d8'); }
+  // quarteirões: Champ de Mars no meio (gramado), prédios de Paris dos lados
+  const fP = ['reboco', 'gesso', 'reboco'], lojas = [{ nome: 'CAFÉ', cor: '#a02a2a' }, { nome: 'BOULANGERIE', cor: '#2a5a8a' }, { nome: 'LIVRARIA', cor: '#2a6a3a' }, { nome: 'FLORES', cor: '#a04a7a' }];
+  const cfg = { D: 14, nMin: 4, nMax: 6, fachs: fP, lojas, depois: P => mansarda(ob, P) };
+  quadraM2(ob, -26, -Lm, 26, 10, 'trilha', '#6aa04a'); quadraM2(ob, -Lm, 16.5, Lm, 19.4, 'calcada'); quadraM2(ob, -Lm, 34.6, Lm, 37.5, 'calcada');
+  let id = 0; const blocos = [[-Lm, -Lm, -34, -54, 1], [-Lm, -46, -34, 10, 1], [34, -Lm, Lm, -54, 1], [34, -46, Lm, 10, 1], [-Lm, 44, -34, Lm, -1], [34, 44, Lm, Lm, -1]];
+  for (const [x1, z1, x2, z2, fr] of blocos) { quadraM2(ob, x1, z1, x2, z2); AB.blocos.push({ x1, z1, x2, z2, tipo: 'cidade', cx: (x1 + x2) / 2, cz: (z1 + z2) / 2 }); id = fileira({ x1, z1, x2, z2 }, fr, 3, cfg, id); }
+  quadraM2(ob, -26, 44, 26, Lm, 'calcada'); AB.blocos.push({ x1: -26, z1: 44, x2: 26, z2: Lm, tipo: 'praca', cx: 0, cz: 72 });
+  ob.malha(true);
+  // a torre e o gramado em volta (com trilhas, árvores em fileira, mato alto)
+  torreEiffel(EIF.x, EIF.z); estrela('torre', EIF.x + 2.5, 46.3, EIF.z - 2, null);
+  const gm = new Obra(); gm.caixa(-24, Y0, -Lm + 2, -3, Y0 + 0.02, -36, { py: 'gramado', resto: null }); gm.caixa(3, Y0, -Lm + 2, 24, Y0 + 0.02, -36, { py: 'gramado', resto: null }); gm.malha(false);
+  for (let z = -Lm + 6; z < -36; z += 9) for (const x of [-21, 21]) if (sr() < 0.85) arvoreReal(x + rnd(-1, 1), z, 0.9 + sr() * 0.3, Y0);
+  const pts = []; for (let i = 0; i < 900; i++) { const x = rnd(-25, 25), z = rnd(-Lm + 1, 9); if (!ocupado(x, z, Y0)) pts.push([x, Y0, z, 0.4 + Math.random() * 0.5]); }
+  for (let i = 0; i < 420; i++) { const x = rnd(-Lm, Lm), z = Math.random() < 0.5 ? rnd(16.6, 19.3) : rnd(34.7, 37.4); if (!ocupado(x, z, Y0)) pts.push([x, Y0, z, 0.3 + Math.random() * 0.4]); }
+  for (let i = 0; i < 260; i++) { const x = rnd(-Lm, Lm), z = [rnd(10, 16.5), rnd(37.5, 44), rnd(-54, -46)][i % 3]; if (Math.abs(x) < 27 && z < 0) continue; pts.push([x, 0, z, 0.25 + Math.random() * 0.4]); }
+  estrela('parque', 0, Y0 + 1.2, -70, null);
+  // praça dos cafés do outro lado do rio: mesinhas, guarda-sóis desbotados, chafariz seco
+  const pc = new Obra(); for (let k = 0; k < 10; k++) { const x = -18 + (k % 5) * 9, z = 52 + (k / 5 | 0) * 10; pc.caixa(x - 0.04, Y0, z - 0.04, x + 0.04, Y0 + 2.2, z + 0.04, 'ferro'); const gs = new THREE.ConeGeometry(1.6, 0.6, 8); gs.translate(x, Y0 + 2.4, z); pc.geo(k % 2 ? '#b85a4a' : '#d8cfb8', gs);
+    const me = new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12); me.translate(x, Y0 + 0.72, z); pc.geo('ferro', me); pc.caixa(x - 0.04, Y0, z - 0.04, x + 0.04, Y0 + 0.72, z + 0.04, 'ferro'); L.solidos.push({ x1: x - 0.5, x2: x + 0.5, y1: 0, y2: Y0 + 0.75, z1: z - 0.5, z2: z + 0.5 });
+    for (const a of [0, 2.1, 4.2]) { if (sr() < 0.3) continue; const cx = x + Math.cos(a) * 0.9, cz = z + Math.sin(a) * 0.9; pc.caixa(cx - 0.2, Y0 + 0.42, cz - 0.2, cx + 0.2, Y0 + 0.46, cz + 0.2, 'ferro'); pc.caixa(cx - 0.03, Y0, cz - 0.03, cx + 0.03, Y0 + 0.42, cz + 0.03, 'ferro'); } }
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; pc.caixa(Math.cos(a) * 4 - 0.4, Y0, 80 + Math.sin(a) * 4 - 0.4, Math.cos(a) * 4 + 0.4, Y0 + 0.6, 80 + Math.sin(a) * 4 + 0.4, 'concreto'); }
+  L.solidos.push({ x1: -4.3, x2: 4.3, y1: 0, y2: Y0 + 0.6, z1: 75.7, z2: 84.3 }); pc.caixa(-0.4, Y0, 79.6, 0.4, Y0 + 2.4, 80.4, 'concreto'); estrela('praca', 0, Y0 + 3.2, 80, null);
+  for (let i = 0; i < 4; i++) esqueleto(pc, -18 + i * 11 + rnd(-1, 1), Y0, 47 + rnd(0, 3), rnd(0, 6), 'deitado'); esqueleto(pc, -3.2, Y0 + 0.6, 80 + 3.2, 0.8, 'sentado');
+  pc.malha(true); for (let i = 0; i < 300; i++) { const x = rnd(-25, 25), z = rnd(45, Lm - 1); if (!ocupado(x, z, Y0)) pts.push([x, Y0, z, 0.35 + Math.random() * 0.45]); }
+  for (const [x, z] of [[-22, 92], [22, 92], [-22, 66], [22, 66]]) arvoreReal(x, z, 1, Y0);
+  // carros, postes, esqueletos, hera, saída
+  const ds = new Obra(); for (const P of AB.predios) heraPredio(ds, P, sr);
+  for (let i = 0; i < 12; i++) { const z = [12, 41.5][i % 2], x = rnd(-90, 90); if (Math.abs(Math.abs(x) - 30) < 7) continue; if (!ocupado(x, z, 0, 2.2)) carroAb(x, z + (i % 2 ? 0 : 0.5), Math.PI / 2 + (sr() < 0.5 ? Math.PI : 0), CORES_CARRO[i % 6], sr() < 0.4); }
+  for (let i = 0; i < 6; i++) { const x = pontes[i % 2] + 2.4, z = [-80, -60, -30, -10, 60, 85][i]; if (!ocupado(x, z, 0, 2.2)) carroAb(x, z, 0, CORES_CARRO[(i + 2) % 6], i % 3 === 0); }
+  for (let k = -90; k <= 90; k += 18) { poste(k, 17.4); poste(k + 9, 36.6); }
+  for (let i = 0, n = 0; i < 40 && n < 8; i++) { const x = rnd(-90, 90), z = [rnd(10.5, 17.5), rnd(36, 43.5), rnd(-50, -40)][i % 3], y = chaoEm(x, z, 1); if (!ocupado(x, z, y, 0.9)) { esqueleto(ds, x, y + 0.005, z, rnd(0, 6.3), 'deitado'); n++; } }
+  ds.malha(true); tufos(pts); estrela('ponte', 30, 1.0, 27, null);
+  muros(Lm, [{ lado: 'w', a1: 10, a2: 18 }], 'concreto', ['s']);
+  const es = new Obra(); for (const z of [9.7, 18.3]) { es.caixa(-Lm - 36, 0, z - 0.3, -Lm, 0.9, z + 0.3, 'concreto'); L.solidos.push({ x1: -Lm - 36, x2: -Lm, y1: -1, y2: 3, z1: z - 0.3, z2: z + 0.3, semEscalar: true }); }
+  es.caixa(-Lm - 33, 0, 10, -Lm - 32, 1.2, 18, { resto: 'concreto', px: '#c8a020' }); L.solidos.push({ x1: -Lm - 33, x2: -Lm - 32, y1: -1, y2: 3, z1: 10, z2: 18, semEscalar: true }); es.malha(true);
+  placaM2('SAÍDA ←\nRio de Janeiro · Cidade', -Lm + 3, 5, 14, Math.PI / 2, 8, 2.2);
+  AB.saida = { fora: (x, z) => x < -Lm - 16 && z > 9 && z < 19, volta: [-Lm + 6, 13, Math.PI / 2], mapa: [-Lm, 14] }; AB.mapaRects.push({ x1: -Lm - 36, z1: 10, x2: -Lm, z2: 18, cor: '#55555a' });
+  AB.carroChegada = carroAb(-Lm + 6, 12.2, Math.PI / 2, 0x2a5a8a, true); carroAb(-Lm + 14, 15.4, Math.PI / 2, 0xb83a2a, true);
+  // horizonte: prédios de pedra clara ao longe
+  const hz = new Obra(); for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2, R = 160 + (k % 3) * 15, w = rnd(16, 28), h = rnd(18, 34), x = Math.cos(a) * R, z = Math.sin(a) * R; hz.caixa(x - w / 2, 0, z - w / 2, x + w / 2, h, z + w / 2, { py: '#4a525e', resto: 'longe' }, 6); } hz.malha(false); }
+
+// ---------- Rio de Janeiro abandonado: morro com o Cristo, praia, calçadão, mar ----------
+const CRISTO = { x: 0, z: -58 };
+function cristoRedentor(x, y, z) { const ob = new Obra(), K = '#d6d0c2', G = '#b8b2a4';
+  ob.caixa(x - 3, y - 1, z - 3, x + 3, y + 7, z + 3, 'concreto'); ob.caixa(x - 3.4, y + 7, z - 3.4, x + 3.4, y + 7.5, z + 3.4, 'concreto'); L.solidos.push({ x1: x - 3.4, x2: x + 3.4, y1: y - 2, y2: y + 7.5, z1: z - 3.4, z2: z + 3.4, semEscalar: true });
+  const yb = y + 7.5, pr = [[0, 0], [2.1, 0], [2.0, 2], [1.75, 6], [1.55, 9], [1.62, 11.4], [1.9, 12.9], [1.55, 13.9], [0.55, 14.4], [0, 14.5]].map(([r, h]) => new THREE.Vector2(r, h));
+  const la = new THREE.LatheGeometry(pr, 16); la.scale(1, 1, 0.62); la.translate(x, yb, z); ob.geo(K, la);
+  for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.3, d = new THREE.BoxGeometry(0.16, 10.5, 0.16); d.translate(x + Math.sin(a) * 1.75, yb + 5.2, z + Math.cos(a) * 1.15); ob.geo(G, d); }
+  const ya = yb + 12.6; for (const s of [-1, 1]) { const br = new THREE.BoxGeometry(7.4, 1.0, 1.0); br.translate(x + s * 5.1, ya, z); ob.geo(K, br); const mg = new THREE.BoxGeometry(5.2, 1.7, 0.45); mg.translate(x + s * 4.0, ya - 1.2, z); ob.geo(K, mg);
+    const mao = new THREE.SphereGeometry(0.55, 8, 6); mao.scale(1.3, 0.6, 1); mao.translate(x + s * 9.0, ya, z); ob.geo(K, mao); }
+  const pc = new THREE.CylinderGeometry(0.45, 0.55, 0.9, 10); pc.translate(x, yb + 14.8, z); ob.geo(K, pc);
+  const ca = new THREE.SphereGeometry(0.95, 14, 10); ca.scale(0.85, 1.12, 0.92); ca.translate(x, yb + 16.1, z); ob.geo(K, ca);
+  const cb = new THREE.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); cb.scale(0.9, 1.15, 0.97); cb.rotateX(-0.35); cb.translate(x, yb + 16.2, z - 0.1); ob.geo(G, cb);
+  // manchas de musgo e hera no pedestal
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), px = x + nx * 3.06, pz = z + nz * 3.06, w = 2.6, h = 3 + Math.random() * 3;
+    ob.face('folhas', [[px - nz * w / 2, y, pz + nx * w / 2], [px + nz * w / 2, y, pz - nx * w / 2], [px + nz * w / 2, y + h, pz - nx * w / 2], [px - nz * w / 2, y + h, pz + nx * w / 2]], [nx, 0, nz], 1.6); }
+  ob.malha(true); }
+function texCalcadao() { if (TEXC.calcadao) return TEXC.calcadao; return TEXC.calcadao = texCanvas(256, 256, (g, w, h) => { g.fillStyle = '#ece6da'; g.fillRect(0, 0, w, h); g.fillStyle = '#1e1c1a';
+  for (let y = -64; y < h + 64; y += 64) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 4) g.lineTo(x, y + Math.sin(x / w * Math.PI * 2) * 18); for (let x = w; x >= 0; x -= 4) g.lineTo(x, y + 26 + Math.sin(x / w * Math.PI * 2) * 18); g.closePath(); g.fill(); }
+  g.fillStyle = 'rgba(80,70,50,.18)'; for (let i = 0; i < 400; i++) g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }); }
+function texAreia() { if (TEXC.areia) return TEXC.areia; return TEXC.areia = texCanvas(256, 256, (g, w, h) => { g.fillStyle = '#e4d2a2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { const l = rnd(-28, 22); g.fillStyle = `rgb(${228 + l | 0},${210 + l | 0},${162 + l | 0})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }); }
+function palmeira(ob, x, y, z, s = 1) { const n = 6, a0 = Math.random() * 6, inc = rnd(0.05, 0.2); let p = [x, y, z];
+  for (let k = 0; k < n; k++) { const q = [p[0] + Math.cos(a0) * inc * k * 0.35 * s, p[1] + 1.25 * s, p[2] + Math.sin(a0) * inc * k * 0.35 * s]; viga(ob, p, q, (0.2 - k * 0.015) * s, 'casca', 6); p = q; }
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.random() * 0.3, f = new THREE.PlaneGeometry(0.9 * s, 3.4 * s, 1, 3); f.translate(0, 1.7 * s, 0);
+    const P = f.attributes.position; for (let i = 0; i < P.count; i++) { const yy = P.getY(i); P.setZ(i, -yy * yy * 0.09 / s); } f.rotateX(-1.1); f.rotateY(a); f.translate(p[0], p[1], p[2]); ob.geo('folhas', f); }
+  L.solidos.push({ x1: x - 0.25 * s, x2: x + 0.25 * s, y1: y, y2: y + 7 * s, z1: z - 0.25 * s, z2: z + 0.25 * s, semEscalar: true }); }
+function montarRio() { const Lm = 110, sr = semente(57); AB.lim = 114; AB.mapaFundo = '#3f6a34'; seed = 999;
+  L.amb = { ceu: [0x2f6ec8, 0xd6e8f2, 0xfff0d0], solDir: V3(0.35, 0.6, 0.55), solCor: 0xfff2dc, solInt: 2.8, hemi: [0xcfe2ff, 0x5a6a40, 0.85], neblina: [0xc8dce8, 0.0048], exp: 1.0, nuv: 0.42, briNuv: 1.05 };
+  const H = 34, sg = 18, morro = (x, z) => Math.min(30, H * Math.exp(-((x - CRISTO.x) ** 2 + (z - CRISTO.z) ** 2) / (2 * sg * sg))), praia = z => z > 40 ? -Math.min(1.8, (z - 40) * 0.13) : 0;
+  L.relevo = (x, z) => morro(x, z) + praia(z);
+  // terreno (verde no morro, mais escuro em cima) e areia da praia
+  const seg = OPC.q === 0 ? 70 : 120, tg = new THREE.PlaneGeometry(300, 300, seg, seg); tg.rotateX(-Math.PI / 2); const tp = tg.attributes.position, cores = [];
+  for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i), y = L.relevo(x, z); tp.setY(i, y - 0.02); const k = clamp(y / 30, 0, 1), c = new THREE.Color().setRGB(lerp(0.42, 0.2, k), lerp(0.56, 0.38, k), lerp(0.3, 0.18, k)); c.convertSRGBToLinear(); cores.push(c.r, c.g, c.b); }
+  tg.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3)); tg.computeVertexNormals(); const tm = new THREE.Mesh(tg, mat(0xffffff, { vertexColors: true, map: texReal('gramado_d'), roughness: 0.95 })); tm.material.map = tm.material.map.clone(); tm.material.map.repeat.set(60, 60); tm.material.map.needsUpdate = true; tm.receiveShadow = true; cena.add(tm);
+  const ag = new THREE.PlaneGeometry(300, 18, 1, 12); ag.rotateX(-Math.PI / 2); ag.translate(0, 0, 45); const ap = ag.attributes.position; for (let i = 0; i < ap.count; i++) ap.setY(i, L.relevo(ap.getX(i), ap.getZ(i)) + 0.03); ag.computeVertexNormals();
+  const areia = new THREE.Mesh(ag, mat(0xffffff, { map: texAreia(), roughness: 1 })); areia.material.map = areia.material.map.clone(); areia.material.map.repeat.set(40, 3); areia.material.map.needsUpdate = true; areia.receiveShadow = true; cena.add(areia);
+  agua(-160, 50, 160, 190, -0.3, -2.4); AB.mapaRects.push({ x1: -160, z1: 36, x2: 160, z2: 50, cor: '#e8d8a0' }, { x1: -160, z1: 50, x2: 160, z2: 190, cor: '#3a7aaa' });
+  AB.mapaRects.push({ x1: -40, z1: -98, x2: 40, z2: -18, cor: '#2f5428' }, { x1: -14, z1: -72, x2: 14, z2: -44, cor: '#244a20' });
+  // avenida, ruas que sobem para o morro, calçadão de ondas, quarteirões
+  ESC_T.calcadao = 4; if (!MA.calcadao) MA.calcadao = mat(0xffffff, { map: texCalcadao(), roughness: 0.8 });
+  const ob = new Obra(); ob.caixa(-Lm - 40, -0.3, 24, Lm + 40, 0.02, 32, { py: 'asfalto', resto: null }); AB.mapaRects.push({ x1: -Lm - 40, z1: 24, x2: Lm + 40, z2: 32, cor: '#55555a' });
+  for (const r of [-50, 0, 50]) { ob.caixa(r - 4, -0.3, 2, r + 4, 0.02, 24, { py: 'asfalto', resto: null }); AB.mapaRects.push({ x1: r - 4, z1: 2, x2: r + 4, z2: 24, cor: '#55555a' }); }
+  for (let k = -Lm; k < Lm; k += 6) ob.caixa(k, 0.02, 27.92, k + 3, 0.04, 28.08, '#e8e4d8');
+  quadraM2(ob, -Lm - 40, 32, Lm + 40, 36, 'calcadao', '#ece6da');
+  let id = 0; const cfg = { D: 13, nMin: 6, nMax: 9, fachs: ['concreto', 'reboco', 'gesso', 'tijolo2'], lojas: [{ nome: 'LANCHONETE', cor: '#d8602a' }, { nome: 'SURF SHOP', cor: '#2a8ac0' }, { nome: 'SORVETERIA', cor: '#c03a7a' }] };
+  for (const [x1, x2] of [[-Lm, -54], [-46, -4], [4, 46], [54, Lm]]) { quadraM2(ob, x1, 6, x2, 24); AB.blocos.push({ x1, z1: 6, x2, z2: 24, tipo: 'cidade', cx: (x1 + x2) / 2, cz: 15 }); id = fileira({ x1, z1: 6, x2, z2: 24 }, 1, 2, cfg, id); }
+  ob.malha(true);
+  // morro com favelinha colorida e o Cristo lá em cima
+  cristoRedentor(CRISTO.x, 30, CRISTO.z); estrela('cristo', CRISTO.x + 3, 31.3, CRISTO.z + 6, null);
+  const pz = new THREE.CylinderGeometry(9.5, 9.5, 0.4, 28); pz.translate(CRISTO.x, 29.83, CRISTO.z); const pzo = new Obra(); pzo.geo('calcada', pz); pzo.malha(false);
+  const fv = new Obra(), CF = ['#d8604a', '#e8c84a', '#4a90c8', '#f0e8d8', '#7ac05a', '#e88ac0', '#c88a5a', '#8a6ac8'], nF = OPC.q === 0 ? 26 : 48;
+  for (let i = 0, n = 0; i < 200 && n < nF; i++) { const a = sr() * Math.PI * 2, d = 21 + sr() * 16, x = CRISTO.x + Math.cos(a) * d, z = CRISTO.z + Math.sin(a) * d; if (Math.abs(x) < 7 && z > CRISTO.z) continue;
+    const w = 2.4 + sr() * 1.8, dd = 2.4 + sr() * 1.6, h = 2.6 * (1 + (sr() * 2 | 0)), y = Math.min(L.relevo(x - w / 2, z - dd / 2), L.relevo(x + w / 2, z + dd / 2), L.relevo(x, z)) - 0.6; if (ocupado(x, z, y + 1, 0.6)) continue;
+    fv.caixa(x - w / 2, y, z - dd / 2, x + w / 2, y + h + 0.6, z + dd / 2, { resto: CF[(sr() * CF.length) | 0], py: 'concreto' }); for (const s of [-1, 1]) fv.caixa(x - 0.35, y + 1.6, z + s * (dd / 2 + 0.01) - 0.01, x + 0.35, y + 2.3, z + s * (dd / 2 + 0.01) + 0.01, '#1e1e22');
+    L.solidos.push({ x1: x - w / 2, x2: x + w / 2, y1: y, y2: y + h + 0.6, z1: z - dd / 2, z2: z + dd / 2 }); n++; if (n === 9) estrela('favela', x, y + h + 1.6, z, null); }
+  fv.malha(true);
+  // mato e árvores pelo morro, palmeiras na praia, guarda-sóis, esqueletos, carros
+  const pts = []; for (let i = 0; i < 1400; i++) { const x = rnd(-Lm, Lm), z = rnd(-Lm, 6); const y = L.relevo(x, z); if (Math.hypot(x - CRISTO.x, z - CRISTO.z) < 10 || ocupado(x, z, y)) continue; pts.push([x, y - 0.03, z, 0.4 + Math.random() * 0.6]); }
+  for (let i = 0; i < 300; i++) { const x = rnd(-Lm, Lm), z = rnd(37, 46); pts.push([x, L.relevo(x, z) + 0.02, z, 0.25 + Math.random() * 0.35]); }
+  for (let i = 0; i < (OPC.q === 0 ? 14 : 30); i++) { const a = sr() * Math.PI * 2, d = 12 + sr() * 50, x = CRISTO.x + Math.cos(a) * d, z = CRISTO.z + Math.sin(a) * d; if (z > 0 || (Math.abs(x) < 7 && z > CRISTO.z) || ocupado(x, z, L.relevo(x, z) + 0.5, 1)) continue; arvoreReal(x, z, 1 + sr() * 0.4, L.relevo(x, z) - 0.1); }
+  const pb = new Obra(); for (let x = -Lm + 6; x < Lm; x += 13) palmeira(pb, x + rnd(-1, 1), Y0, 35.2, 0.95 + Math.random() * 0.2);
+  for (let k = 0; k < 9; k++) { const x = rnd(-90, 90), z = rnd(39, 46), y = L.relevo(x, z); pb.caixa(x - 0.03, y, z - 0.03, x + 0.03, y + 2.1, z + 0.03, 'ferro'); const gs = new THREE.ConeGeometry(1.4, 0.5, 8); gs.translate(x, y + 2.3, z); pb.geo(['#d8604a', '#4a90c8', '#e8c84a'][k % 3], gs); if (k % 3 === 0) esqueleto(pb, x + 0.8, y + 0.02, z + 0.2, rnd(0, 6), 'deitado'); }
+  for (let i = 0, n = 0; i < 30 && n < 6; i++) { const x = rnd(-95, 95), z = [rnd(32.5, 35.5), rnd(24.5, 31.5)][i % 2], y = chaoEm(x, z, 1); if (!ocupado(x, z, y, 0.9)) { esqueleto(pb, x, y + 0.005, z, rnd(0, 6.3), 'deitado'); n++; } }
+  for (const P of AB.predios) heraPredio(pb, P, sr); pb.malha(true); tufos(pts); estrela('praia', 20, L.relevo(20, 44) + 1.0, 44, null);
+  for (let i = 0; i < 10; i++) { const x = rnd(-95, 95), z = i % 2 ? 26.2 : 29.8; if (Math.abs(x + 100) < 12 || ocupado(x, z, 0, 2.4)) continue; carroAb(x, z, i % 2 ? Math.PI / 2 : -Math.PI / 2, CORES_CARRO[i % 6], i % 3 === 0); }
+  for (let k = -Lm + 4; k < Lm; k += 16) poste(k, 32.6);
+  // Pão de Açúcar ao longe no mar e morros no horizonte
+  const pd = new Obra(); for (const [x, z, sx, sy, sz] of [[75, 150, 20, 52, 24], [42, 140, 13, 28, 15], [-120, 160, 30, 40, 30], [-170, -40, 40, 50, 60], [170, -60, 40, 46, 70], [0, -190, 90, 60, 30]]) { const s = new THREE.SphereGeometry(1, 16, 12); s.scale(sx, sy, sz); s.translate(x, -4, z); pd.geo(z > 100 ? '#6a6e5e' : '#3f6a34', s); } pd.malha(false);
+  // muros, saída (oeste, pela avenida) e o carro de chegada
+  muros(Lm, [{ lado: 'w', a1: 24, a2: 32 }], 'concreto', ['s']);
+  const es = new Obra(); for (const z of [23.7, 32.3]) { es.caixa(-Lm - 36, 0, z - 0.3, -Lm, 0.9, z + 0.3, 'concreto'); L.solidos.push({ x1: -Lm - 36, x2: -Lm, y1: -1, y2: 3, z1: z - 0.3, z2: z + 0.3, semEscalar: true }); }
+  es.caixa(-Lm - 33, 0, 24, -Lm - 32, 1.2, 32, { resto: 'concreto', px: '#c8a020' }); L.solidos.push({ x1: -Lm - 33, x2: -Lm - 32, y1: -1, y2: 3, z1: 24, z2: 32, semEscalar: true }); es.malha(true);
+  placaM2('SAÍDA ←\nParis · Cidade', -Lm + 3, 5, 28, Math.PI / 2, 8, 2.2);
+  AB.saida = { fora: (x, z) => x < -Lm - 16 && z > 23 && z < 33, volta: [-Lm + 6, 26, Math.PI / 2], mapa: [-Lm, 28] }; AB.mapaRects.push({ x1: -Lm - 36, z1: 24, x2: -Lm, z2: 32, cor: '#55555a' });
+  AB.carroChegada = carroAb(-Lm + 8, 26.2, Math.PI / 2, 0xd0b040, true); carroAb(-Lm + 20, 29.8, Math.PI / 2, 0x2a5a8a, true); }
+
+// ---------- a fase do mundo aberto (cidade, Paris ou Rio) ----------
+FASES[6] = { nome: 'Cidade Abandonada', montar(cp) { MS = lerMundo(); const zona = NOMES_ZONA[cp] ? cp : 'c6a'; FASES[6].nome = NOMES_ZONA[zona];
+  L.cps = { c6a: [-25, -14, Math.PI], paris: [-94, 17.5, Math.PI / 2], rio: [-102, 34, Math.PI / 2] }; L.semPoeira = false; L.corPoeira = [0.6, 0.56, 0.5];
+  resetAB(zona);
+  if (zona === 'paris') montarParis(); else if (zona === 'rio') montarRio();
+  else { L.amb = { ceu: [0x6f8296, 0xc4c8c4, 0xf2e6d0], solDir: V3(0.55, 0.55, 0.35), solCor: 0xffecd4, solInt: 2.1, hemi: [0xc8d0d8, 0x5a5a48, 0.85], neblina: [0xb4b8b0, 0.0085], exp: 1.0, nuv: 0.78, briNuv: 0.8 }; montarCidade(); }
+  if (chegadaCarro && AB.carroChegada) { const C = AB.carroChegada; L.cps[zona] = [C.pos.x - Math.cos(C.rot) * 2.3, C.pos.z + Math.sin(C.rot) * 2.3, C.rot]; }
   INV.lanterna = true; INV.bateria = 100; INV.luzOn = false;
   L.anim.push(dt => tickAberto(dt));
-  // Júlia e Davi passeiam junto com o Ricardo e a Nina
-  criarAmigo('Júlia', pessoa({ escala: 0.98, cores: CORES_JULIA, mulher: true, regata: true, tranca: true, equip: 'exploradora' }), -23, -11, Math.PI, true, 2.6);
-  criarAmigo('Davi', pessoa({ escala: 1.02, cores: CORES_DAVI, topete: true, mangaLonga: true, bravo: true, equip: 'lenco' }), -27, -11, Math.PI, true, 3.4);
-  L.inicio = () => { const n = estrelasPegas().length; objetivo(`⭐ Estrelas: ${Math.min(n, TOTAL_ESTRELAS)}/${TOTAL_ESTRELAS} — explore a cidade e os prédios`, true);
-    falar('Nina', 'Uau, a cidade inteira para a gente explorar! Dá para entrar em TODOS os prédios!'); falar('Júlia', 'Dizem que tem estrelas douradas escondidas pela cidade. Vamos achar?');
-    dica('acao', 'Chegue perto de portas, luzes, TVs, bolas e caixas e aperte para mexer', 7); }; } };
+  criarAmigo('Júlia', pessoa({ escala: 0.98, cores: CORES_JULIA, mulher: true, regata: true, tranca: true, equip: 'exploradora' }), 0, 0, Math.PI, true, 2.6);
+  criarAmigo('Davi', pessoa({ escala: 1.02, cores: CORES_DAVI, topete: true, mangaLonga: true, bravo: true, equip: 'lenco' }), 0, 0, Math.PI, true, 3.4);
+  prepararCaderno(); cadBtn.style.display = '';
+  L.inicio = () => { atualizarObjetivoMundo(true); const chegou = chegadaCarro && AB.carroChegada; chegadaCarro = false; if (chegou) entrarCarro(AB.carroChegada, true);
+    if (zona === 'paris') { falar('Nina', 'Paris! Olha a Torre Eiffel lá na frente!'); falar('Júlia', 'Ela tem elevador. Será que ainda funciona?'); }
+    else if (zona === 'rio') { falar('Nina', 'Rio de Janeiro! O Cristo Redentor lá no alto do morro!'); falar('Davi', 'Dá para subir o morro a pé ou de carro. Vamos?'); }
+    else if (!MS.visto) { MS.visto = true; gravarMundo(); falar('Nina', 'Nossa... a cidade está toda abandonada. Tem mato em todo lugar!'); falar('Júlia', 'Eu achei um caderno de objetivos! Aperte B para ver.'); setTimeout(() => aviso('📓 Aperte B para abrir o caderno de objetivos'), 2500); }
+    else falar('Nina', 'De volta à cidade abandonada!'); }; } };
 
 // =================== ESTADO DO JOGO ===================
 const novoInv = () => ({ lanterna: false, bateria: 100, luzOn: false, pilhas: 0, tabuas: 0, corda: 0, notas: [], pegos: [] });
@@ -1935,7 +2348,7 @@ function juntarCena() { for (const g of cena.children.slice()) { if (!g.isGroup 
 function montarCapitulo(n, cp) {
   geracao++; esperas.length = 0; tweens.length = 0; cutsceneAtiva = false; controleLivre = true; camOver = null; pausado = false;
   falaFila = []; falaAte = 0; try { speechSynthesis.cancel(); } catch (e) {} $('legenda').innerHTML = '';
-  limparCena(); CAP = n; CPATUAL = cp; if (window.mapaAb) mapaAb.style.display = 'none';
+  limparCena(); pararCarro(); CAP = n; CPATUAL = cp; if (window.mapaAb) mapaAb.style.display = 'none';
   L = { solidos: [], pisos: [], aguas: [], matos: [], buracos: [], inter: [], gatilhos: [], anim: [], itens: [], brilhos: [], girafas: [], arvores: [], jangada: null, cps: {}, ninaBloq: () => false, inicio: null, relevo: null, amb: null, gigante: null };
   inimigos = []; AMIGOS.length = 0; J.escala = null; NINA.hop = null; J.empurrando = false;
   L.fontes = []; L.fumaca = sistemaParticulas([120, 260, 520, 640][OPC.q], false); L.fogo = sistemaParticulas([80, 160, 300, 360][OPC.q], true); L.vento = V3(0.5, 0, 0.2);
@@ -2284,14 +2697,14 @@ $('nota').addEventListener('click', fecharNota);
 // =================== SALVAR / CARREGAR ===================
 function checkpoint(id, silencioso) { if (CAP === 6) return; CPATUAL = id; SAVE.gravar({ cap: CAP, cp: id, flags: copia(FLAGS), inv: copia(INV) }); SAVE.liberar(CAP); if (!silencioso) aviso('✔ Progresso salvo'); }
 async function recarregar() { emJogo = false; const s = SAVE.ler(); await fadeTela(1, 200);
-  if (s && s.cap === CAP) { FLAGS = copia(s.flags); INV = copia(s.inv); montarCapitulo(CAP, s.cp); } else { FLAGS = {}; montarCapitulo(CAP, primeiroCp(CAP)); }
+  if (CAP === 6) montarCapitulo(6, CPATUAL); else if (s && s.cap === CAP) { FLAGS = copia(s.flags); INV = copia(s.inv); montarCapitulo(CAP, s.cp); } else { FLAGS = {}; montarCapitulo(CAP, primeiroCp(CAP)); }
   emJogo = true; await fadeTela(0, 700); }
 const primeiroCp = n => ({ 1: 'c1a', 2: 'c2a', 3: 'c3a', 4: 'c4a', 5: 'c5a', 6: 'c6a' })[n];
 async function iniciarCapitulo(n, cp, novo) {
   noMenu = false; emJogo = false; $('menu').hidden = true; fecharPainel(); $('creditos').hidden = true;
   await fadeTela(1, 500); montarCapitulo(n, cp); if (novo) checkpoint(cp, true);
   emJogo = true; mostrarHUD(true); musOn = true; await fadeTela(0, 900);
-  if (cp === primeiroCp(n)) mostrarCapitulo(n);
+  if (cp === primeiroCp(n) || n === 6) mostrarCapitulo(n);
   if (L.inicio) L.inicio(); }
 async function fimCapitulo() { if (cutsceneAtiva) return; await cutscene(async () => { SOM.objetivo(); falar('Nina', ['A gente conseguiu!', 'Ufa! Saímos!', 'Lá em cima é mais bonito!'][CAP - 1] || 'Conseguimos!'); await espera(1.6); });
   const prox = CAP + 1; FLAGS = {}; CAP = prox; SAVE.liberar(prox); SAVE.gravar({ cap: prox, cp: primeiroCp(prox), flags: {}, inv: copia(INV) }); iniciarCapitulo(prox, primeiroCp(prox), false); }
@@ -2353,7 +2766,7 @@ function contarFPS(agora) { contaQuadros++; fpsN++; if (agora - fpsT >= 500) { f
     if (emJogo && !pausado && fpsAtual < 20 && OPC.q > 0 && !avisouLento) { lentoT += 0.5; if (lentoT > 12) { avisouLento = true; aviso('Jogo lento? Aperte PAUSA → Opções → 🐢 Modo PC fraco'); } } else lentoT = Math.max(0, lentoT - 0.5); }
   fpsEl.hidden = !OPC.fps; }
 function abrirControle() { dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true })); }
-function abrirPausa() { pausado = true; try { speechSynthesis.pause(); } catch (e) {} document.exitPointerLock && document.exitPointerLock(); SOM.clique();
+function abrirPausa() { pausado = true; somMotor(0); try { speechSynthesis.pause(); } catch (e) {} document.exitPointerLock && document.exitPointerLock(); SOM.clique();
   abrirPainel('Pausado', [{ txt: '▶ Continuar', ok: fecharPausa }, { txt: '↺ Voltar ao último ponto salvo', ok: () => { fecharPausa(); recarregar(); } }, { txt: '⚙ Opções', ok: () => painelOpcoes(abrirPausa) }, { txt: '🎮 Configurar controle', ok: abrirControle },
     { txt: '📜 Bilhetes encontrados', ok: () => abrirPainel('Bilhetes', [...INV.notas.map(id => ({ txt: '📜 ' + NOTAS[id].t, ok: () => { fecharPainel(); abrirNota(id); } })), { txt: '← Voltar', ok: abrirPausa }], abrirPausa) },
     { txt: '⏏ Sair para o menu', ok: () => { fecharPausa(); irMenu(); } }], fecharPausa); }
@@ -2370,7 +2783,7 @@ $('m-caps').onclick = () => { audio(); const lib = SAVE.capsLiberados(); $('menu
   abrirPainel('Capítulos', [...[1, 2, 3, 4, 5].map(n => ({ txt: (n <= lib ? '' : '🔒 ') + n + '. ' + FASES[n].nome, val: () => n <= lib ? 'Jogar' : 'Bloqueado', ok: () => { if (n > lib) { aviso('Termine o capítulo anterior primeiro!'); return; } FLAGS = {}; INV = novoInv(); if (n > 1) { INV.lanterna = true; INV.bateria = 100; } iniciarCapitulo(n, primeiroCp(n), true); } })), { txt: '← Voltar', ok: volta }], volta); };
 $('m-opc').onclick = () => { audio(); $('menu').hidden = true; const volta = () => { fecharPainel(); $('menu').hidden = false; marcarMenu(); }; painelOpcoes(volta); };
 $('m-ctl').onclick = () => { audio(); abrirControle(); };
-$('m-mundo').onclick = () => { audio(); FLAGS = {}; INV = novoInv(); INV.lanterna = true; iniciarCapitulo(6, 'c6a', false); };
+$('m-mundo').onclick = () => { audio(); FLAGS = {}; INV = novoInv(); INV.lanterna = true; MS = lerMundo(); chegadaCarro = false; iniciarCapitulo(6, MS.zona || 'c6a', false); };
 botoesMenu.forEach((id, i) => $(id).addEventListener('mouseenter', () => { const vis = botoesMenu.filter(b => !$(b).disabled); focoMenu = vis.indexOf(id); marcarMenu(); }));
 canvas.addEventListener('click', () => { audio(); if (emJogo && !temToque && !pausado && canvas.requestPointerLock) try { canvas.requestPointerLock(); } catch (e) {} });
 
@@ -2381,8 +2794,8 @@ function atualizarCamera(dt) {
   mouseDX = mouseDY = 0; TOQ.cx = TOQ.cy = 0;
   if (noMenu) { camYaw += dt * 0.06; camPitch = 0.18; }
   if (camOver) { camera.position.lerp(camOver.pos, 1 - Math.exp(-dt * 2.5)); camera.lookAt(camOver.alvo); }
-  else { const rx = Math.cos(camYaw), rz = -Math.sin(camYaw), alt = J.nadando ? 0.9 : lerp(1.6, 1.1, J.ag);
-    const alvo = V3(J.pos.x + rx * (noMenu ? 0 : 0.45), J.pos.y + alt, J.pos.z + rz * (noMenu ? 0 : 0.45)), dist = noMenu ? 4.6 : lerp(3.5, 2.9, J.ag);
+  else { const rx = Math.cos(camYaw), rz = -Math.sin(camYaw), dirg = J.dirigindo && !noMenu, alt = dirg ? 2.2 : J.nadando ? 0.9 : lerp(1.6, 1.1, J.ag);
+    const alvo = V3(J.pos.x + rx * (noMenu || dirg ? 0 : 0.45), J.pos.y + alt, J.pos.z + rz * (noMenu || dirg ? 0 : 0.45)), dist = noMenu ? 4.6 : dirg ? 7.6 : lerp(3.5, 2.9, J.ag);
     const dir = V3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
     const t = raio3D(alvo, dir, dist + 0.3), d2 = Math.max(0.6, Math.min(dist, t - 0.3));
     const des = alvo.clone().addScaledVector(dir, d2); const chao = chaoEm(des.x, des.z, des.y - 0.5); if (des.y < chao + 0.3) des.y = chao + 0.3;
@@ -2396,6 +2809,7 @@ function atualizarCamera(dt) {
 // =================== LAÇO PRINCIPAL ===================
 function passo(dt) {
   // menus e painéis
+  if (cadernoAberto) { if (ENT.novo.caderno || ENT.novo.volta || ENT.novo.pausa || ENT.novo.ok || ENT.novo.acao) fecharCaderno(); return; }
   if (notaAberta) { if (ENT.novo.ok || ENT.novo.acao || ENT.novo.volta || ENT.novo.pausa) fecharNota(); return; }
   if (!$('creditos').hidden) { if (performance.now() - creditosT > 2500 && (ENT.novo.ok || ENT.novo.acao || ENT.novo.volta || ENT.novo.pausa)) irMenu(); }
   if (painelEntrada()) { if (pausado) return; }
@@ -2403,6 +2817,7 @@ function passo(dt) {
     if (ENT.novo.cima) { focoMenu = (focoMenu + vis.length - 1) % vis.length; marcarMenu(); SOM.clique(); } else if (ENT.novo.baixo) { focoMenu = (focoMenu + 1) % vis.length; marcarMenu(); SOM.clique(); }
     else if (ENT.novo.ok || ENT.novo.acao) { SOM.clique(); $(vis[focoMenu]).click(); } }
   else if (emJogo && ENT.novo.pausa && !window.rsEnsinando) { abrirPausa(); return; }
+  else if (emJogo && CAP === 6 && ENT.novo.caderno && !pausado) { abrirCaderno(); return; }
   if (pausado) return;
   tempo += dt;
   for (let i = esperas.length - 1; i >= 0; i--) { const e = esperas[i]; if (e.g !== geracao) { esperas.splice(i, 1); continue; } if (tempo >= e.t) { esperas.splice(i, 1); e.res(); } }
@@ -2424,7 +2839,7 @@ window.__grupos = () => { const r = []; for (const g of cena.children) { if (!g.
 window.__perfil = () => { const r = {}; const add = (k, c, t) => { r[k] = r[k] || [0, 0, 0]; r[k][0]++; r[k][1] += c; r[k][2] += t; }; const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); cena.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine)) return; if (o.frustumCulled && o.geometry.boundingSphere && !fr.intersectsObject(o)) return; const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count, c = Array.isArray(o.material) ? Math.max(1, g.groups.length) : 1; let top = o; while (top.parent && top.parent !== cena) top = top.parent; const k = (o.isSkinnedMesh ? "skin:" : o.isInstancedMesh ? "inst:" : "") + (top.userData.nome || top.type) + (top === o ? "" : ">" + o.type); add(k, c, n / 3 * (o.isInstancedMesh ? o.count : 1)); }); return Object.entries(r).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([k, v]) => k + " n" + v[0] + " calls" + v[1] + " tris" + (v[2] | 0)); };
 window.__info = () => { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, luzes: (() => { let n = 0; cena.traverse(o => { if (o.isLight) n++; }); return n; })() }; };
 window.__jogo = { J, NINA, AMIGOS, AB, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, get tensao() { return tensao; }, get INV() { return INV; }, get FLAGS() { return FLAGS; }, get L() { return L; }, get cap() { return CAP; }, get inimigos() { return inimigos; }, get cutscene() { return cutsceneAtiva; }, get emJogo() { return emJogo; },
-  iniciar: (n, cp, inv) => { FLAGS = {}; INV = Object.assign(novoInv(), inv || {}); return iniciarCapitulo(n, cp || primeiroCp(n), true); }, tp: (x, z, y) => { J.pos.set(x, y !== undefined ? y : chaoEm(x, z, 50), z); J.vy = 0; }, flags: o => Object.assign(FLAGS, o) };
+  iniciar: (n, cp, inv) => { FLAGS = {}; INV = Object.assign(novoInv(), inv || {}); return iniciarCapitulo(n, cp || primeiroCp(n), true); }, tp: (x, z, y) => { J.pos.set(x, y !== undefined ? y : chaoEm(x, z, 50), z); J.vy = 0; }, flags: o => Object.assign(FLAGS, o), get MS() { return MS; }, viajar: z => viajar(z), get dirigindo() { return AB.dirigindo; }, get caderno() { return cadernoAberto; }, get painel() { return painelAtual ? document.getElementById('p-tit').textContent : null; } };
 })();
 </script>
 <script>
