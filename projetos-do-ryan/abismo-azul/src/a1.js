@@ -6,7 +6,10 @@ const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const angDif = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 const temToque = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-const OPC = Object.assign({ q: temToque ? 0 : 1, sens: 1, inv: false, som: 1 }, (() => { try { return JSON.parse(localStorage.getItem('abismo-opc') || '{}'); } catch (e) { return {}; } })());
+const OPC0 = Object.assign({ q: temToque ? 0 : 1, sens: 1, inv: false, som: 1 }, (() => { try { return JSON.parse(localStorage.getItem('abismo-opc') || '{}'); } catch (e) { return {}; } })());
+const OPC = OPC0, BATATA = OPC.q < 0;   // q: -1 batata, 0 leve, 1 bonito
+if (BATATA) { const tira = p => { const q = Object.assign({}, p || {}); for (const k of ['roughness', 'metalness', 'specular', 'shininess', 'envMapIntensity']) delete q[k]; return q; };
+  class Leve extends THREE.MeshLambertMaterial { constructor(p) { super(tira(p)); } } THREE.MeshStandardMaterial = Leve; THREE.MeshPhongMaterial = Leve; }
 const salvarOpc = () => { try { localStorage.setItem('abismo-opc', JSON.stringify(OPC)); } catch (e) {} };
 
 // ---------- ruído (sempre igual: o mapa é o mesmo em todo jogo) ----------
@@ -18,11 +21,11 @@ function semente(s) { let a = s * 9301 + 49297; return () => { a = (a * 16807) %
 
 // ---------- cena ----------
 const canvas = $('cena');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: OPC.q > 0, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, OPC.q > 0 ? 1.5 : 1));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: OPC.q > 0, powerPreference: BATATA ? 'low-power' : 'high-performance', precision: BATATA ? 'mediump' : 'highp' });
+renderer.setPixelRatio(BATATA ? 0.5 : Math.min(window.devicePixelRatio || 1, OPC.q > 0 ? 1.5 : 1));
 renderer.outputEncoding = THREE.sRGBEncoding;
 const cena = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.1, BATATA ? 320 : 900);
 cena.add(camera);
 cena.fog = new THREE.FogExp2(0x1a7090, 0.02);
 cena.background = new THREE.Color(0x1a7090);
@@ -35,7 +38,7 @@ function redimensionar() { const w = innerWidth, h = innerHeight; renderer.setSi
 addEventListener('resize', redimensionar); redimensionar();
 
 // cáusticas (luz dançando no fundo do mar) em qualquer material
-function comCausticas(mat, forca = 0.22) {
+function comCausticas(mat, forca = 0.22) { if (BATATA) return mat;
   mat.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.uniforms.uDia = U.dia; sh.uniforms.uCaus = U.caus;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvMundo = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>

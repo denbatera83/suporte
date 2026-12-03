@@ -3,7 +3,7 @@
 const LIM = 470;                                   // tamanho do mapa (de -LIM a +LIM)
 const FENDA = { x: 250, z: 270, r: 70 };           // o buraco mais fundo do planeta
 const NAVE = { x: -150, z: -95, ry: 0.55 };        // a nave que caiu
-const QM = OPC.q > 0 ? 1 : 0.5;                    // menos coisas no modo leve
+const QM = OPC.q > 0 ? 1 : BATATA ? 0.3 : 0.55;                    // menos coisas no modo leve
 function altura(x, z) { const R = Math.hypot(x, z), n = fbm(x * 0.012 + 7.3, z * 0.012 - 3.1), m = fbm(x * 0.045 + 1.7, z * 0.045 + 9.2, 3);
   let h = -11 - n * 11 - m * 3.5;
   h = lerp(h, -36 - n * 20 - m * 5, sstep(95, 175, R));
@@ -19,20 +19,23 @@ const NOMES_BIOMA = { recife: 'Recife Raso', algas: 'Floresta de Algas', grama: 
 
 // ---------- chão ----------
 const COL = { esf: [], cx: [] };                    // colisão: esferas e caixas
-function montarTerreno() { const seg = OPC.q > 0 ? 230 : 150, g = new THREE.PlaneGeometry(LIM * 2, LIM * 2, seg, seg); g.rotateX(-Math.PI / 2);
+function montarTerreno() { const seg = OPC.q > 0 ? 230 : BATATA ? 90 : 150, g = new THREE.PlaneGeometry(LIM * 2, LIM * 2, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, cor = new Float32Array(p.count * 3), c = new THREE.Color();
-  const CORES = { recife: [0xdcc79a, 0xb89566], algas: [0x8a8256, 0x5e6a3a], grama: [0xb0644a, 0x8a3a2a], areia: [0xd8c690, 0xbfa874], abismo: [0x4a4a5a, 0x34324a], fenda: [0x3a3450, 0x24203a] };
+  const CORES = { recife: [0xcdb486, 0xa8865a], algas: [0x7a7048, 0x4e5a30], grama: [0xa85a42, 0x7a3428], areia: [0xd2bc88, 0xb09468], abismo: [0x3a4468, 0x262a4e], fenda: [0x34305a, 0x1e1a3e] };
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = altura(x, z); p.setY(i, y); const [a, b] = CORES[bioma(x, z)], k = fbm(x * 0.08, z * 0.08, 2);
-    c.setHex(a).lerp(new THREE.Color(b), k); const fundo = clamp((-y - 60) / 200, 0, 0.5); c.multiplyScalar(1 - fundo); cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b; }
+    c.setHex(a).lerp(new THREE.Color(b), k); const fundo = clamp((-y - 60) / 200, 0, 0.35); c.multiplyScalar((1 - fundo) * (0.85 + fbm(x * 0.5, z * 0.5, 2) * 0.3)); cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(cor, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true }))); cena.add(m); }
+  const tex = BATATA ? null : texCanvas(256, 256, (c, w, h) => { const d = c.createImageData(w, h); for (let i = 0; i < w * h; i++) { const x = i % w, y = i / w | 0, v = 205 + Math.random() * 40 + Math.sin(x * 0.15 + Math.sin(y * 0.06) * 3) * 10; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } c.putImageData(d, 0, 0); });
+  if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(150, 150); tex.anisotropy = 4; }
+  const m = new THREE.Mesh(g, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }))); cena.add(m); }
 
 // ---------- superfície da água (ondas) e céu ----------
 let agua = null;
-function montarAgua() { const g = new THREE.PlaneGeometry(1600, 1600, OPC.q > 0 ? 120 : 70, OPC.q > 0 ? 120 : 70); g.rotateX(-Math.PI / 2);
+function montarAgua() { const sg = OPC.q > 0 ? 120 : BATATA ? 30 : 70, g = new THREE.PlaneGeometry(1600, 1600, sg, sg); g.rotateX(-Math.PI / 2);
   const m = new THREE.MeshPhongMaterial({ color: 0x1c7fa0, specular: 0xbfefff, shininess: 80, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
-  m.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
-vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz; transformed.y += sin(wp.x * 0.09 + uT * 1.3) * 0.35 + cos(wp.z * 0.07 + uT * 1.05) * 0.3 + sin((wp.x + wp.z) * 0.21 + uT * 2.1) * 0.12;`); };
+  m.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.uniforms.uDia = U.dia; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uT; uniform float uDia;').replace('#include <fog_fragment>', 'if (!gl_FrontFacing) { float r = pow(abs(sin(vWp.x * 0.45 + sin(vWp.z * 0.3 + uT) * 2.0) * sin(vWp.z * 0.4 - uT * 0.8 + sin(vWp.x * 0.2) * 2.0)), 2.0); gl_FragColor = vec4(mix(vec3(0.3, 0.62, 0.78), vec3(0.85, 1.0, 1.0), 0.25 + r * 0.6) * (0.35 + 0.65 * uDia), 0.9); }\n#include <fog_fragment>');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying vec3 vWp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz; transformed.y += sin(wp.x * 0.09 + uT * 1.3) * 0.35 + cos(wp.z * 0.07 + uT * 1.05) * 0.3 + sin((wp.x + wp.z) * 0.21 + uT * 2.1) * 0.12; vWp = wp;`); };
   agua = new THREE.Mesh(g, m); agua.renderOrder = 5; cena.add(agua); }
 const ondaEm = (x, z) => Math.sin(x * 0.09 + tempo * 1.3) * 0.35 + Math.cos(z * 0.07 + tempo * 1.05) * 0.3 + Math.sin((x + z) * 0.21 + tempo * 2.1) * 0.12;
 
@@ -57,35 +60,50 @@ function montarRochas() { const sr = semente(11), lista = [];
   for (const [x, z, s] of [[-320, 230, 34], [360, -260, 28], [-80, 380, 22]]) { const m = new THREE.Mesh(ilhaG, mi); m.position.set(x, altura(x, z) + s * 0.55, z); m.scale.set(s, s * 1.6, s * 0.8); cena.add(m); COL.esf.push({ x, y: m.position.y, z, r: s * 0.95 }); } }
 
 // ---------- plantas ----------
-function montarFlora() { const sr = semente(23);
-  // algas gigantes
-  const fita = new THREE.PlaneGeometry(1.3, 1, 1, 8); fita.translate(0, 0.5, 0); const fita2 = fita.clone(); fita2.rotateY(Math.PI / 2);
-  const geoAlga = juntar([pintar(fita, 0x6a8a2a), pintar(fita2, 0x5a7a22)]); const algas = [];
-  for (let i = 0; i < 420 * QM; i++) { const pt = pontoEm(sr, ['algas', 'algas', 'recife']); if (!pt || (pt[3] === 'recife' && sr() < 0.85)) continue; const h = Math.min(-pt[1] - 2, 10 + sr() * 22); algas.push({ x: pt[0], y: pt[1], z: pt[2], s: 1, sy: h, sx: 0.8 + sr() * 0.6, ry: sr() * 3 }); }
-  instanciar(geoAlga, comBalanco(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.025), algas);
-  ALGAS.push(...algas);
-  // grama vermelha
-  const lam = new THREE.ConeGeometry(0.12, 1.6, 3); lam.translate(0, 0.8, 0); const grama = [];
-  for (let i = 0; i < 2200 * QM; i++) { const pt = pontoEm(sr, ['grama']); if (!pt) continue; grama.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.7 + sr() * 1.1, ry: sr() * 3, rz: (sr() - 0.5) * 0.4, cor: [0xd0402a, 0xb83a30, 0xe8604a][(sr() * 3) | 0] }); }
-  instanciar(lam, comBalanco(comCausticas(new THREE.MeshLambertMaterial({ color: 0xffffff })), 0.06), grama, true);
-  // corais do recife
-  const cerebro = new THREE.SphereGeometry(1, 12, 8); cerebro.scale(1, 0.6, 1);
-  const galhos = juntar([0, 1, 2, 3, 4].map(k => { const c = new THREE.CylinderGeometry(0.06, 0.14, 1.6, 5); c.translate(0, 0.8, 0); c.rotateZ((k - 2) * 0.35); c.rotateY(k * 1.3); return c; }));
-  const leque = new THREE.CircleGeometry(1.1, 14, 0, Math.PI); const tubos = juntar([0, 1, 2, 3, 4, 5].map(k => { const c = new THREE.CylinderGeometry(0.18, 0.2, 0.8 + (k % 3) * 0.5, 7, 1, true); c.translate(Math.cos(k) * 0.35, 0.5, Math.sin(k) * 0.35); return c; }));
-  const anemona = juntar([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const c = new THREE.ConeGeometry(0.06, 0.7, 4); c.translate(0, 0.35, 0); c.rotateZ(0.5); c.rotateY(k * 0.785); return c; }).concat([new THREE.CylinderGeometry(0.3, 0.35, 0.3, 8)]));
-  const coresCoral = [0xff7aa8, 0xb07aff, 0xffb04a, 0x5ae0c8, 0xff5a5a, 0xf0e06a, 0x7ab0ff];
-  for (const [geo, n, s0, s1, lados] of [[cerebro, 130, 0.5, 1.6, false], [galhos, 170, 0.7, 1.8, false], [leque, 120, 0.6, 1.5, true], [tubos, 110, 0.6, 1.4, true], [anemona, 160, 0.6, 1.3, false]]) { const l = [];
-    for (let i = 0; i < n * QM; i++) { const pt = pontoEm(sr, ['recife', 'recife', 'recife', 'areia', 'algas']); if (!pt) continue; const s = s0 + sr() * (s1 - s0); l.push({ x: pt[0], y: pt[1], z: pt[2], s, ry: sr() * 6, cor: coresCoral[(sr() * coresCoral.length) | 0] }); }
-    instanciar(geo, comCausticas(new THREE.MeshLambertMaterial({ color: 0xffffff, side: lados ? THREE.DoubleSide : THREE.FrontSide })), l, true); }
-  // cogumelos que brilham no escuro (abismo e fenda)
-  const haste = new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6); haste.translate(0, 0.6, 0); const chapeu = new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); chapeu.translate(0, 1.15, 0);
-  const cog = juntar([pintar(haste, 0x6a8aa0), pintar(chapeu, 0xffffff)]), lc = [];
-  for (let i = 0; i < 360 * QM; i++) { const pt = pontoEm(sr, ['abismo', 'fenda', 'fenda']); if (!pt) continue; lc.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.8 + sr() * 2.4, ry: sr() * 6, cor: [0x5ae8ff, 0x9a7aff, 0x5aff9a][(sr() * 3) | 0] }); }
-  instanciar(cog, new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff }), lc, true);
-  // plantinhas de areia (bulbos)
+function montarFlora() { const sr = semente(23), R = (a, b) => a + sr() * (b - a);
+  const grupos = (biomas, nC, nPor, raio, fn) => { for (let c = 0; c < nC; c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; for (let k = 0; k < nPor; k++) { const a = sr() * 6.28, r = Math.sqrt(sr()) * raio, x = pt[0] + Math.cos(a) * r, z = pt[2] + Math.sin(a) * r; if (Math.hypot(x, z) < 9) continue; fn(x, altura(x, z), z, bioma(x, z)); } } };
+  const lamb = (lados, extra) => comCausticas(new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, side: lados ? THREE.DoubleSide : THREE.FrontSide }, extra || {})));
+  // ----- algas gigantes: caule + folhas + bolinhas de ar (altura normalizada 0..1, esticada por sy)
+  const partes = [pintar(new THREE.CylinderGeometry(0.05, 0.08, 1, 5, 6).translate(0, 0.5, 0), 0x4f5f1c)];
+  for (let k = 0; k < 26; k++) { const t = 0.06 + k / 26 * 0.92, lado = k % 2 ? 1 : -1, w = 0.55 + Math.sin(t * 3) * 0.25, f = new THREE.PlaneGeometry(w, 0.05, 2, 1);
+    f.translate(w / 2 * lado, 0, 0); f.rotateZ(lado * -0.5); f.rotateY(k * 2.4); f.translate(0, t, 0); partes.push(pintar(f, k % 3 ? 0x5f7a20 : 0x7a9628));
+    if (k % 4 === 1) partes.push(pintar(new THREE.SphereGeometry(0.11, 6, 4).scale(1, 0.012, 1).translate(0, t + 0.01, 0), 0xe8c43a)); }
+  for (let k = 0; k < 6; k++) { const f = new THREE.PlaneGeometry(0.9, 0.06, 2, 1); f.translate(0.45, 0, 0); f.rotateZ(0.4); f.rotateY(k * 1.05); f.translate(0, 0.99, 0); partes.push(pintar(f, 0x88a830)); }
+  const algas = []; grupos(['algas'], 210 * QM, 11, 11, (x, y, z, b) => { if (b !== 'algas') return; const h = Math.min(-y - 1.5, R(12, 30)); algas.push({ x, y, z, s: 1, sy: h, sx: R(1.2, 2), sz: R(1.2, 2), ry: sr() * 6 }); });
+  grupos(['recife'], 14 * QM, 4, 6, (x, y, z) => algas.push({ x, y, z, s: 1, sy: Math.min(-y - 1.5, R(6, 12)), sx: 1.2, sz: 1.2, ry: sr() * 6 }));
+  instanciar(juntar(partes), comBalanco(lamb(true), 0.03), algas); ALGAS.push(...algas);
+  // ----- capim do mar (verde) e grama vermelha alta (tufos)
+  const tufo = (n, h, w) => juntar(Array.from({ length: n }, (_, k) => { const c = new THREE.ConeGeometry(w, h * (0.6 + (k % 3) * 0.25), 3); c.translate(0, h * 0.4, 0); c.rotateZ((k % 2 ? 1 : -1) * (0.12 + (k % 4) * 0.08)); c.rotateY(k * 2.1); c.translate(Math.cos(k * 1.7) * 0.25, 0, Math.sin(k * 1.7) * 0.25); return pintar(c, 0xffffff); }));
+  const capim = []; grupos(['recife', 'areia', 'algas'], 90 * QM, 12, 7, (x, y, z) => capim.push({ x, y, z, s: R(0.6, 1.3), ry: sr() * 6, cor: [0x5aa83a, 0x6fbf48, 0x4a8f30, 0x9ab83a][(sr() * 4) | 0] }));
+  instanciar(tufo(7, 0.9, 0.05), comBalanco(lamb(false), 0.08), capim, true);
+  const grama = []; grupos(['grama'], 160 * QM, 14, 9, (x, y, z, b) => { if (b === 'grama') grama.push({ x, y, z, s: R(0.8, 1.9), ry: sr() * 6, cor: [0xe0402a, 0xc8302a, 0xff6a4a, 0xb02a3a][(sr() * 4) | 0] }); });
+  instanciar(tufo(8, 2.2, 0.09), comBalanco(lamb(false, { emissive: 0x2a0500 }), 0.07), grama, true);
+  // ----- corais em grupos coloridos
+  const cer = new THREE.SphereGeometry(1, 18, 12), pc = cer.attributes.position; for (let i = 0; i < pc.count; i++) { const v = V3(pc.getX(i), pc.getY(i), pc.getZ(i)); v.multiplyScalar(1 + Math.sin(v.x * 9 + Math.sin(v.z * 7) * 2) * 0.05); pc.setXYZ(i, v.x, Math.max(-0.1, v.y) * 0.65, v.z); } cer.computeVertexNormals();
+  const ramo = (len, r) => new THREE.CylinderGeometry(r * 0.6, r, len, 5).translate(0, len / 2, 0);
+  const galhos = juntar(Array.from({ length: 6 }, (_, k) => { const g = ramo(1.4, 0.13); g.rotateZ((k - 2.5) * 0.28); g.rotateY(k * 1.1); const s = ramo(0.7, 0.08); s.rotateZ(0.8); s.translate(0, 0.8, 0); s.rotateZ((k - 2.5) * 0.28); s.rotateY(k * 1.1 + 0.5); return juntar([g, s]); }));
+  const leque = juntar([new THREE.CircleGeometry(1.2, 18, 0, Math.PI).translate(0, 0.3, 0), ramo(0.4, 0.06)]);
+  const tubos = juntar(Array.from({ length: 7 }, (_, k) => new THREE.CylinderGeometry(0.2, 0.17, 0.7 + (k % 3) * 0.55, 8, 1, true).translate(Math.cos(k * 0.9) * 0.4 * (k > 0), 0.35 + (k % 3) * 0.27, Math.sin(k * 0.9) * 0.4 * (k > 0))));
+  const anem = juntar(Array.from({ length: 16 }, (_, k) => { const c = new THREE.ConeGeometry(0.05, 0.8, 4); c.translate(0, 0.4, 0); c.rotateZ(0.3 + (k % 2) * 0.35); c.rotateY(k * 0.39); return c.translate(0, 0.25, 0); }).concat([new THREE.CylinderGeometry(0.32, 0.38, 0.3, 10).translate(0, 0.15, 0)]));
+  const mesa = juntar([new THREE.CylinderGeometry(1.5, 1.2, 0.16, 16).translate(0, 0.95, 0), ramo(0.95, 0.2)]);
+  const esponja = juntar([0, 1, 2].map(k => new THREE.CylinderGeometry(0.32, 0.26, 1 + k * 0.5, 9, 1, true).translate((k - 1) * 0.45, (1 + k * 0.5) / 2, k === 1 ? 0.3 : 0)));
+  const CC = [0xff6f9c, 0xa36bff, 0xffa23a, 0x3ad8c0, 0xff4a5a, 0xffe04a, 0x5a9cff, 0xff8ad8, 0xff7a3a];
+  const tipos = [[juntar([cer]), 0.6, 1.8, false], [galhos, 0.8, 2.2, false], [leque, 0.8, 1.9, true], [tubos, 0.7, 1.6, true], [anem, 0.6, 1.5, false], [mesa, 0.8, 2.0, false], [esponja, 0.7, 1.8, true]].map(t => ({ geo: t[0], s0: t[1], s1: t[2], lados: t[3], l: [] }));
+  const poe = n => (x, y, z) => { const t = tipos[(sr() * tipos.length) | 0], s = R(t.s0, t.s1) * n; t.l.push({ x, y: y - 0.1, z, s, ry: sr() * 6, cor: CC[(sr() * CC.length) | 0] }); };
+  grupos(['recife'], 85 * QM, 16, 6, poe(1)); grupos(['recife'], 12 * QM, 6, 5, poe(1.8)); grupos(['areia', 'algas'], 40 * QM, 7, 5, poe(1));
+  for (const t of tipos) instanciar(t.geo, lamb(t.lados), t.l.map(o => Object.assign(o, { cor: o.cor })), true);
+  // ----- coisas que brilham no escuro (abismo e fenda)
+  const haste = new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6).translate(0, 0.6, 0), chapeu = new THREE.SphereGeometry(0.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.15, 0);
+  const cog = juntar([pintar(haste, 0x7a9ab0), pintar(chapeu, 0xffffff)]), lc = [], ga = [], tub = [];
+  const CB = [0x5ae8ff, 0xa07aff, 0x5aff9a, 0xff6ad8];
+  grupos(['abismo', 'fenda'], 110 * QM, 7, 6, (x, y, z) => { const r = sr(); const c = CB[(sr() * 4) | 0]; if (r < 0.45) lc.push({ x, y, z, s: R(0.8, 3.2), ry: sr() * 6, cor: c }); else if (r < 0.75) ga.push({ x, y, z, s: R(0.8, 2), ry: sr() * 6, cor: c }); else tub.push({ x, y, z, s: R(1, 2.5), ry: sr() * 6, cor: c }); });
+  instanciar(cog, new THREE.MeshBasicMaterial({ vertexColors: true }), lc, true); instanciar(anem, new THREE.MeshBasicMaterial({ color: 0xffffff }), ga, true);
+  const verme = juntar(Array.from({ length: 5 }, (_, k) => juntar([pintar(new THREE.CylinderGeometry(0.06, 0.08, 1.3 + k * 0.2, 5).translate(Math.cos(k * 1.3) * 0.25, 0.65 + k * 0.1, Math.sin(k * 1.3) * 0.25), 0xd8d8e0), pintar(new THREE.SphereGeometry(0.11, 6, 4).translate(Math.cos(k * 1.3) * 0.25, 1.35 + k * 0.2, Math.sin(k * 1.3) * 0.25), 0xffffff)])));
+  instanciar(verme, comBalanco(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.05), tub, true);
+  // ----- bulbos de areia
   const bulbo = juntar([pintar(new THREE.SphereGeometry(0.35, 8, 6).translate(0, 0.3, 0), 0x9ad06a), pintar(new THREE.ConeGeometry(0.08, 0.9, 4).translate(0, 0.8, 0), 0x6aa04a)]), lb = [];
-  for (let i = 0; i < 260 * QM; i++) { const pt = pontoEm(sr, ['areia']); if (!pt) continue; lb.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.7 + sr() * 1.2, ry: sr() * 6 }); }
-  instanciar(bulbo, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true })), lb); }
+  grupos(['areia'], 50 * QM, 6, 5, (x, y, z) => lb.push({ x, y, z, s: R(0.7, 1.8), ry: sr() * 6 }));
+  instanciar(bulbo, lamb(false), lb); }
 const ALGAS = [];
 
 // ---------- recursos para pegar (cada tipo é uma InstancedMesh; pegar = esconder) ----------

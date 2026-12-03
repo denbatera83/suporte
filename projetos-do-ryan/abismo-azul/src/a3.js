@@ -19,7 +19,7 @@ const CARDUMES = [];
 function montarCardumes() { const sr = semente(71), corpo = new THREE.SphereGeometry(1, 8, 6); corpo.scale(0.11, 0.17, 0.34); const rabo = new THREE.ConeGeometry(0.14, 0.22, 4); rabo.rotateX(-Math.PI / 2); rabo.translate(0, 0, -0.4);
   const olho = new THREE.SphereGeometry(0.04, 5, 4); const geo = juntar([pintar(corpo, 0xffffff), pintar(rabo, 0xdddddd), pintar(olho.clone().translate(0.08, 0.05, 0.2), 0x111111), pintar(olho.clone().translate(-0.08, 0.05, 0.2), 0x111111)]);
   const defs = [['pipoca', ['recife'], 0xffd84a, 7], ['lanterninha', ['algas'], 0x4ab8ff, 5], ['espelho', ['areia', 'grama'], 0xd8e4ee, 5]]; let tot = 0; const lista = [];
-  for (const [esp, biomas, cor, nC] of defs) for (let c = 0; c < nC * (OPC.q > 0 ? 1 : 0.6); c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; const n = 10 + ((sr() * 8) | 0);
+  for (const [esp, biomas, cor, nC] of defs) for (let c = 0; c < nC * (OPC.q > 0 ? 1 : BATATA ? 0.4 : 0.6); c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; const n = 10 + ((sr() * 8) | 0);
     const C = { esp, biomas, centro: V3(pt[0], pt[1] + 3 + sr() * 4, pt[2]), alvo: null, peixes: [], ini: tot, cor }; for (let k = 0; k < n; k++) C.peixes.push({ off: V3(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), pos: C.centro.clone(), fase: rnd(0, 6), vel: V3() }); tot += n; CARDUMES.push(C); }
   const im = new THREE.InstancedMesh(geo, matCria({ emissive: 0x000000 }), tot); im.frustumCulled = false; const c3 = new THREE.Color();
   for (const C of CARDUMES) C.peixes.forEach((p, k) => { c3.setHex(C.cor).offsetHSL(rnd(-0.03, 0.03), 0, rnd(-0.1, 0.1)); im.setColorAt(C.ini + k, c3); }); im.instanceColor.needsUpdate = true; cena.add(im); CARDUMES.im = im; }
@@ -51,7 +51,7 @@ function montarRaias() { const sr = semente(81);
     criatura('raia', g, V3(pt[0], pt[1] + 4, pt[2]), (c, dt) => { if (!c.alvo || c.pos.distanceTo(c.alvo) < 3) c.alvo = alvoNoBioma(c, ['areia', 'recife'], 40, 2, 9); nadarPara(c, c.alvo, 2.4, dt, 0.8); const b = Math.sin(c.t * 2.2) * 0.45; ad.rotation.z = b; ae.rotation.z = -b; }, { asas: [ad, ae], casa: V3(pt[0], 0, pt[2]), raioScan: 4, alto: 1.5 }); } }
 
 function montarMedusas() { const sr = semente(83);
-  for (let i = 0; i < 16 * (OPC.q > 0 ? 1 : 0.7); i++) { const pt = pontoEm(sr, ['algas', 'recife', 'abismo', 'grama']); if (!pt) continue; const g = new THREE.Group();
+  for (let i = 0; i < 16 * (OPC.q > 0 ? 1 : BATATA ? 0.4 : 0.7); i++) { const pt = pontoEm(sr, ['algas', 'recife', 'abismo', 'grama']); if (!pt) continue; const g = new THREE.Group();
     const sino = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8ad8, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); g.add(sino);
     const tm = new THREE.MeshBasicMaterial({ color: 0xffb8ec, transparent: true, opacity: 0.6 }); for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.01, 1.6, 3), tm); const a = k / 6 * 6.28; t.position.set(Math.cos(a) * 0.35, -0.8, Math.sin(a) * 0.35); g.add(t); }
     const y = lerp(pt[1] + 2, -3, sr()); criatura('medusa', g, V3(pt[0], y, pt[2]), (c, dt) => { const p = 1 + Math.sin(c.t * 2.5) * 0.12; sino.scale.set(p, 1 / p, p); c.pos.y += Math.sin(c.t * 0.6) * dt * 0.4; c.pos.x += Math.sin(c.t * 0.21) * dt * 0.3; }, { raioScan: 1.5, choque: true }); } }
@@ -83,7 +83,7 @@ function montarBaleias() { for (const [x, z] of [[-200, 160], [-260, -230]]) { c
       c.cantoT -= dt; if (c.cantoT <= 0) { c.cantoT = rnd(25, 45); if (c.pos.distanceTo(JOG.pos) < 110 && emJogo) SOM.baleia(); } }, { casa: V3(x, 0, z), ang: rnd(0, 6), raioScan: 14, cantoT: 10, alto: 6 }); } }
 
 let SERPENTE = null;
-function montarSerpente() { const n = OPC.q > 0 ? 26 : 18, segs = [], m = matCria({ roughness: 0.4, metalness: 0.2 }), pontos = new THREE.MeshBasicMaterial({ color: 0x5ae8ff }), geoS = pintar(new THREE.SphereGeometry(1, 12, 8), 0x1a2a58);
+function montarSerpente() { const n = OPC.q > 0 ? 26 : BATATA ? 12 : 18, segs = [], m = matCria({ roughness: 0.4, metalness: 0.2 }), pontos = new THREE.MeshBasicMaterial({ color: 0x5ae8ff }), geoS = pintar(new THREE.SphereGeometry(1, 12, 8), 0x1a2a58);
   for (let k = 0; k < n; k++) { const r = k === 0 ? 2.4 : 2.2 * (1 - k / n * 0.75), s = new THREE.Mesh(geoS, m); s.scale.set(r, r * 0.85, r * 1.4); cena.add(s);
     if (k % 2 === 0) for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.16, 5, 4), pontos); p.position.set(sd * 0.75, 0.45, 0); s.add(p); } segs.push(s); }
   const cab = segs[0]; for (const sd of [-1, 1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa83a })); o.position.set(sd * 0.55, 0.35, 0.7); cab.add(o); }

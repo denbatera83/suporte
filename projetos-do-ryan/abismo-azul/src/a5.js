@@ -124,7 +124,7 @@ function painel(html) { $('painel-cx').innerHTML = html; $('painel').hidden = fa
 function fecharPainel() { $('painel').hidden = true; pausado = !$('pda').hidden; if (!emJogo) $('menu').hidden = false; }
 function abrirPausa() { painel(`<h2>⏸ Pausado</h2><div class="linha" data-f data-a="fechar">Continuar <b>▶</b></div><div class="linha" data-f data-a="opc">Opções <b>⚙️</b></div><div class="linha" data-f data-a="ajuda">Como jogar <b>❓</b></div><div class="linha" data-f data-a="sair">Salvar e voltar ao menu <b>💾</b></div>`); }
 function abrirOpcoes() { const sim = b => b ? 'Sim' : 'Não'; painel(`<h2>⚙️ Opções</h2>
-  <div class="linha" data-f data-a="q">Gráficos <b>${OPC.q > 0 ? 'Bonitos' : 'Leves (celular)'}</b></div><div class="linha" data-f data-a="sens">Sensibilidade da câmera <b>${OPC.sens.toFixed(2)}</b></div>
+  <div class="linha" data-f data-a="q">Gráficos <b>${OPC.q > 0 ? '✨ Bonitos' : BATATA ? '🥔 Batata (PC bem fraco)' : '📱 Leves (celular)'}</b></div><div class="linha" data-f data-a="sens">Sensibilidade da câmera <b>${OPC.sens.toFixed(2)}</b></div>
   <div class="linha" data-f data-a="inv">Inverter olhar para cima/baixo <b>${sim(OPC.inv)}</b></div><div class="linha" data-f data-a="som">Volume <b>${Math.round(OPC.som * 100)}%</b></div>
   <p style="font-size:12px;opacity:.7">Mudar os gráficos reinicia a página (o jogo é salvo antes).</p><div class="linha" data-f data-a="${emJogo ? 'pausa' : 'fechar'}">Voltar <b>↩</b></div>`); }
 function abrirAjuda() { painel(`<h2>❓ Como jogar</h2>
@@ -138,7 +138,9 @@ function abrirAjuda() { painel(`<h2>❓ Como jogar</h2>
 $('painel').addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (!t) return; const a = t.dataset.a; SOM.clique();
   if (a === 'fechar') fecharPainel(); else if (a === 'opc') abrirOpcoes(); else if (a === 'ajuda') abrirAjuda(); else if (a === 'pausa') abrirPausa();
   else if (a === 'sair') { salvar(); emJogo = false; $('hud').hidden = true; $('toque').hidden = true; fecharPainel(); prepararMenu(); }
-  else if (a === 'q') { OPC.q = OPC.q > 0 ? 0 : 1; salvarOpc(); if (emJogo) { salvar(); sessionStorage.setItem('abismo-auto', 'cont'); } location.reload(); }
+  else if (a === 'q') { OPC.q = OPC.q > 0 ? 0 : OPC.q === 0 ? -1 : 1; salvarOpc(); if (emJogo) { salvar(); sessionStorage.setItem('abismo-auto', 'cont'); } location.reload(); }
+  else if (a === 'naoLento') { try { localStorage.setItem('abismo-semaviso', '1'); } catch (e) {} fecharPainel(); }
+  else if (a === 'batata') { OPC.q = -1; salvarOpc(); salvar(); sessionStorage.setItem('abismo-auto', 'cont'); location.reload(); }
   else if (a === 'sens') { OPC.sens = OPC.sens >= 2 ? 0.5 : OPC.sens + 0.25; salvarOpc(); abrirOpcoes(); } else if (a === 'inv') { OPC.inv = !OPC.inv; salvarOpc(); abrirOpcoes(); }
   else if (a === 'som') { OPC.som = OPC.som >= 1 ? 0 : OPC.som + 0.5; salvarOpc(); if (master) master.gain.value = 0.7 * OPC.som; abrirOpcoes(); }
   else if (a === 'novoSim') { localStorage.removeItem('abismo-save'); sessionStorage.setItem('abismo-auto', 'novo'); location.reload(); } });
@@ -176,25 +178,28 @@ function prepararMenu() { $('menu').hidden = false; $('m-cont').disabled = !lerS
 document.querySelectorAll('#menu .op').forEach(e => e.dataset.f = 1);
 $('m-cont').onclick = () => { audio(); continuar(); };
 $('m-novo').onclick = () => { audio(); if (lerSave()) painel(`<h2>Novo jogo?</h2><p>O jogo salvo vai ser apagado.</p><div class="linha" data-f data-a="novoSim">Sim, começar de novo <b>✔</b></div><div class="linha" data-f data-a="fechar">Não <b>✖</b></div>`); else { $('menu').hidden = true; novoJogo(); } };
+$('m-batata').textContent = BATATA ? '🥔 Modo Batata: LIGADO' : '🥔 PC fraco? Modo Batata';
+$('m-batata').onclick = () => { OPC.q = BATATA ? 1 : -1; salvarOpc(); location.reload(); };
 $('m-opc').onclick = () => { $('menu').hidden = true; abrirOpcoes(); }; $('m-ajuda').onclick = () => { $('menu').hidden = true; abrirAjuda(); };
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && emJogo && !pausado && !ignorarLock && !temToque) { if (JOG.construindo) pararConstruir(); else abrirPausa(); } });
 
 // ---------- ambiente: luz do dia, neblina, cor da água, neve marinha ----------
-const NEVE = (() => { const n = OPC.q > 0 ? 700 : 300, pos = new Float32Array(n * 3), base = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) base[i] = Math.random() * 40;
+const NEVE = (() => { const n = OPC.q > 0 ? 700 : BATATA ? 0 : 300, pos = new Float32Array(n * 3), base = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) base[i] = Math.random() * 40;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8f0ff, size: 0.07, transparent: true, opacity: 0.55, depthWrite: false }));
   p.frustumCulled = false; cena.add(p); return { p, pos, base, n }; })();
 const COR_RASO = new THREE.Color(0x2a92b8), COR_FUNDO = new THREE.Color(0x05213a), COR_CEU = new THREE.Color(0x9fd8f0), COR_NOITE = new THREE.Color(0x06101c), _cor = new THREE.Color();
 let dicaLuz = false, avisoFome = false, bolhaT = 5, biomaAtual = '';
 function tickAmbiente(dt) { const cy = camera.position.y, sup = superficie(camera.position.x, camera.position.z), debaixo = cy < sup - 0.05, d = Math.max(0, -cy);
   const fase = (tempo / 1200 + 0.3) % 1, dia = clamp(Math.sin(fase * Math.PI * 2) * 1.6 + 0.55, 0.22, 1); U.dia.value = dia;
-  if (debaixo) { _cor.copy(COR_RASO).lerp(COR_FUNDO, sstep(0, 190, d)).multiplyScalar(0.35 + 0.65 * dia); cena.fog.density = (JOG.dentro ? 0.011 : 0.017) + sstep(0, 250, d) * 0.012; }
-  else { _cor.copy(COR_NOITE).lerp(COR_CEU, dia); cena.fog.density = 0.0035; }
+  if (debaixo) { _cor.copy(COR_RASO).lerp(COR_FUNDO, sstep(0, 190, d)).multiplyScalar(0.35 + 0.65 * dia); cena.fog.density = (JOG.dentro ? 0.011 : BATATA ? 0.024 : 0.016) + sstep(0, 250, d) * 0.006; }
+  else { _cor.copy(COR_NOITE).lerp(COR_CEU, dia); cena.fog.density = BATATA ? 0.007 : 0.0032; }
   cena.fog.color.copy(_cor); cena.background.copy(_cor);
   const luzFundo = 1 - sstep(0, 230, d) * 0.88, dn = JOG.dentro && !JOG.naOrca; hemi.intensity = (0.85 * dia * (debaixo ? luzFundo : 1) + 0.1) * (dn ? 0.45 : 1); sol.intensity = dia * (debaixo ? 1 - sstep(0, 110, d) : 1) * (dn ? 0.2 : 1); amb.intensity = 0.25 + (dn ? 0.15 : 0); U.caus.value = dn ? 0 : 1;
   if (agua) agua.visible = !(dn && VOL_CAP && volEm(_c.set(JOG.pos.x, JOG.pos.y - 1.5, JOG.pos.z)) === VOL_CAP);
   lanterna.intensity = JOG.luz ? 1.9 : 0; $('visor').classList.toggle('fora', !debaixo || JOG.dentro);
   if (ambNo) { ambNo.g.gain.value = debaixo ? 0.32 : 0.1; ambNo.f.frequency.value = debaixo ? 260 - Math.min(180, d) : 900; }
-  NEVE.p.visible = debaixo && !JOG.dentro; if (NEVE.p.visible) { const C = camera.position, P = NEVE.pos, B = NEVE.base; for (let i = 0; i < NEVE.n; i++) { const j = i * 3; B[j + 1] -= dt * 0.15; P[j] = C.x - 20 + ((B[j] - C.x) % 40 + 40) % 40; P[j + 1] = C.y - 20 + ((B[j + 1] - C.y) % 40 + 40) % 40; P[j + 2] = C.z - 20 + ((B[j + 2] - C.z) % 40 + 40) % 40; } NEVE.p.geometry.attributes.position.needsUpdate = true; }
+  tickCeu(dt, debaixo, dia, d); NEVE.p.material.color.setHex(d > 70 ? 0x8af0ff : 0xd8f0ff); NEVE.p.material.size = d > 70 ? 0.12 : 0.07;
+  NEVE.p.visible = NEVE.n > 0 && debaixo && !JOG.dentro; if (NEVE.p.visible) { const C = camera.position, P = NEVE.pos, B = NEVE.base; for (let i = 0; i < NEVE.n; i++) { const j = i * 3; B[j + 1] -= dt * 0.15; P[j] = C.x - 20 + ((B[j] - C.x) % 40 + 40) % 40; P[j + 1] = C.y - 20 + ((B[j + 1] - C.y) % 40 + 40) % 40; P[j + 2] = C.z - 20 + ((B[j + 2] - C.z) % 40 + 40) % 40; } NEVE.p.geometry.attributes.position.needsUpdate = true; }
   if (d > 55 && !JOG.luz && !dicaLuz && debaixo) { dicaLuz = true; msg('PDA: Está escuro! Aperte ' + (temToque ? '🔦' : usandoPad ? 'LB' : 'F') + ' para ligar a lanterna.'); }
   if (debaixo && !JOG.dentro && !JOG.naBolha && !JOG.naOrca) { bolhaT -= dt; if (bolhaT <= 0) { bolhaT = rnd(5, 10); SOM.bolhas(); } }
   const b = bioma(JOG.alvoPos.x, JOG.alvoPos.z); if (b !== biomaAtual && JOG.alvoPos.y < -2) { biomaAtual = b; if (!BIOMAS_VISTOS.has(b)) { BIOMAS_VISTOS.add(b); grande(NOMES_BIOMA[b], 2.5); } }
@@ -221,9 +226,10 @@ function tickHUD(dt) { hudT -= dt; if (hudT > 0) return; hudT = 0.1; camera.getW
   $('casco').textContent = JOG.naBolha && BOLHA ? `🫧 Casco ${BOLHA.casco | 0}% · Limite ${BOLHA.lim} m` : JOG.naOrca && ORCA ? `🐋 Casco ${ORCA.casco | 0}% · Limite ${ORCA.lim} m · Velocidade ${Math.abs(ORCA.vel).toFixed(1)}` : ''; }
 
 // ---------- o laço ----------
+let avisoLento = (() => { try { return localStorage.getItem('abismo-semaviso') === '1'; } catch (e) { return false; } })(), fpsN = 0, fpsT = 0, fpsU = 0;
 let ult = performance.now(), salvarT = 30, recT = 5, menuAng = 0;
 function quadro(agora) { requestAnimationFrame(quadro); const dt = Math.min(0.05, (agora - ult) / 1000); ult = agora; lerEntrada(dt);
-  if (!emJogo || pausado) { navegar(); if (!$('pda').hidden && (ENT.novo.pda || ENT.novo.cancelar)) fecharPDA(); else if (!$('painel').hidden && ENT.novo.cancelar) { if (emJogo) fecharPainel(); else fecharPainel(); }
+  if (!emJogo || pausado) { fpsU = 0; navegar(); if (!$('pda').hidden && (ENT.novo.pda || ENT.novo.cancelar)) fecharPDA(); else if (!$('painel').hidden && ENT.novo.cancelar) { if (emJogo) fecharPainel(); else fecharPainel(); }
     if (!emJogo) { menuAng += dt * 0.06; camera.position.set(Math.sin(menuAng) * 16, -3 + Math.sin(menuAng * 2) * 1.5, Math.cos(menuAng) * 16); camera.lookAt(0, -2, 0); tempo += dt; U.t.value = tempo; tickAmbiente(dt); tickCardumes(dt, V3(0, -50, 0)); }
     renderer.render(cena, camera); return; }
   if (JOG.construindo) tickConstruir(); else if (ENT.novo.pausa) { abrirPausa(); renderer.render(cena, camera); return; } else if (ENT.novo.pda) { abrirPDA(); renderer.render(cena, camera); return; }
@@ -232,11 +238,12 @@ function quadro(agora) { requestAnimationFrame(quadro); const dt = Math.min(0.05
   tickJogador(dt); tickCriaturas(dt); tickCardumes(dt, JOG.alvoPos); tickVitais(dt); if (!JOG.construindo && !ENT.scan) tickInteracao(); tickScanner(dt); tickAmbiente(dt); tickHUD(dt); tickLuzBase();
   recT -= dt; if (recT <= 0) { recT = 5; for (const n of NOS) if (!n.ativo && n.volta < tempo && Math.hypot(n.x - JOG.pos.x, n.z - JOG.pos.z) > 25) esconderNo(n, true); verObjetivos(); }
   salvarT -= dt; if (salvarT <= 0) { salvarT = 30; salvar(); }
+  if (!BATATA && !avisoLento) { fpsN++; fpsT += (agora - (fpsU || agora)) / 1000; fpsU = agora; if (fpsT > 8) { if (fpsN / fpsT < 22) { avisoLento = true; painel(`<h2>🐢 O jogo está lento?</h2><p>Seu computador parece estar sofrendo. Quer ligar o modo 🥔 <b>BATATA</b>? Fica bem mais leve (e um pouco mais simples).</p><div class="linha" data-f data-a="batata">Sim, ligar modo Batata 🥔 <b>✔</b></div><div class="linha" data-f data-a="naoLento">Não, deixar assim <b>✖</b></div>`); } fpsN = 0; fpsT = 0; } }
   renderer.render(cena, camera); }
 addEventListener('beforeunload', salvar); document.addEventListener('visibilitychange', () => { if (document.hidden) salvar(); });
 
 // ---------- montar o mundo e abrir o menu ----------
-montarTerreno(); montarAgua(); montarRochas(); montarFlora(); montarNos(); montarNave(); montarTorre(); montarCapsula(); CAPSULA.g.position.set(0, 1.4, 0);
+montarTerreno(); montarAgua(); montarCeu(); montarRochas(); montarFlora(); montarNos(); montarNave(); montarTorre(); montarCapsula(); CAPSULA.g.position.set(0, 1.4, 0);
 (() => { const g = CAPSULA.g, m = new THREE.MeshStandardMaterial({ color: 0x6f808c, roughness: 0.75, metalness: 0.2, side: THREE.BackSide }); const p = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 3.1, 20, 1, true), m); p.position.y = 0.05; g.add(p);
   const t = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), m); t.position.y = 1.6; g.add(t);
   const fx = new THREE.Mesh(new THREE.CylinderGeometry(2.28, 2.28, 0.25, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xff8a2a, side: THREE.BackSide })); fx.position.y = 0.9; g.add(fx);

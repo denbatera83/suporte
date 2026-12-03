@@ -148,6 +148,7 @@ body.toque #vitais { left: calc(4vw + 150px); bottom: 10px; }
   <button class="op" id="m-novo" type="button">Novo jogo</button>
   <button class="op" id="m-opc" type="button">Opções</button>
   <button class="op" id="m-ajuda" type="button">Como jogar</button>
+  <button class="op" id="m-batata" type="button">🥔 Modo Batata: desligado</button>
   <div class="rod">🎮 Controle, ⌨️ teclado e mouse ou 📱 toque<br>Um jogo original feito para o Ryan</div>
 </div></div>
 
@@ -183,7 +184,10 @@ const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const angDif = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 const temToque = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-const OPC = Object.assign({ q: temToque ? 0 : 1, sens: 1, inv: false, som: 1 }, (() => { try { return JSON.parse(localStorage.getItem('abismo-opc') || '{}'); } catch (e) { return {}; } })());
+const OPC0 = Object.assign({ q: temToque ? 0 : 1, sens: 1, inv: false, som: 1 }, (() => { try { return JSON.parse(localStorage.getItem('abismo-opc') || '{}'); } catch (e) { return {}; } })());
+const OPC = OPC0, BATATA = OPC.q < 0;   // q: -1 batata, 0 leve, 1 bonito
+if (BATATA) { const tira = p => { const q = Object.assign({}, p || {}); for (const k of ['roughness', 'metalness', 'specular', 'shininess', 'envMapIntensity']) delete q[k]; return q; };
+  class Leve extends THREE.MeshLambertMaterial { constructor(p) { super(tira(p)); } } THREE.MeshStandardMaterial = Leve; THREE.MeshPhongMaterial = Leve; }
 const salvarOpc = () => { try { localStorage.setItem('abismo-opc', JSON.stringify(OPC)); } catch (e) {} };
 
 // ---------- ruído (sempre igual: o mapa é o mesmo em todo jogo) ----------
@@ -195,11 +199,11 @@ function semente(s) { let a = s * 9301 + 49297; return () => { a = (a * 16807) %
 
 // ---------- cena ----------
 const canvas = $('cena');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: OPC.q > 0, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, OPC.q > 0 ? 1.5 : 1));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: OPC.q > 0, powerPreference: BATATA ? 'low-power' : 'high-performance', precision: BATATA ? 'mediump' : 'highp' });
+renderer.setPixelRatio(BATATA ? 0.5 : Math.min(window.devicePixelRatio || 1, OPC.q > 0 ? 1.5 : 1));
 renderer.outputEncoding = THREE.sRGBEncoding;
 const cena = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.1, BATATA ? 320 : 900);
 cena.add(camera);
 cena.fog = new THREE.FogExp2(0x1a7090, 0.02);
 cena.background = new THREE.Color(0x1a7090);
@@ -212,7 +216,7 @@ function redimensionar() { const w = innerWidth, h = innerHeight; renderer.setSi
 addEventListener('resize', redimensionar); redimensionar();
 
 // cáusticas (luz dançando no fundo do mar) em qualquer material
-function comCausticas(mat, forca = 0.22) {
+function comCausticas(mat, forca = 0.22) { if (BATATA) return mat;
   mat.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.uniforms.uDia = U.dia; sh.uniforms.uCaus = U.caus;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvMundo = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -320,7 +324,7 @@ let emJogo = false, pausado = false, tempo = 0;
 const LIM = 470;                                   // tamanho do mapa (de -LIM a +LIM)
 const FENDA = { x: 250, z: 270, r: 70 };           // o buraco mais fundo do planeta
 const NAVE = { x: -150, z: -95, ry: 0.55 };        // a nave que caiu
-const QM = OPC.q > 0 ? 1 : 0.5;                    // menos coisas no modo leve
+const QM = OPC.q > 0 ? 1 : BATATA ? 0.3 : 0.55;                    // menos coisas no modo leve
 function altura(x, z) { const R = Math.hypot(x, z), n = fbm(x * 0.012 + 7.3, z * 0.012 - 3.1), m = fbm(x * 0.045 + 1.7, z * 0.045 + 9.2, 3);
   let h = -11 - n * 11 - m * 3.5;
   h = lerp(h, -36 - n * 20 - m * 5, sstep(95, 175, R));
@@ -336,20 +340,23 @@ const NOMES_BIOMA = { recife: 'Recife Raso', algas: 'Floresta de Algas', grama: 
 
 // ---------- chão ----------
 const COL = { esf: [], cx: [] };                    // colisão: esferas e caixas
-function montarTerreno() { const seg = OPC.q > 0 ? 230 : 150, g = new THREE.PlaneGeometry(LIM * 2, LIM * 2, seg, seg); g.rotateX(-Math.PI / 2);
+function montarTerreno() { const seg = OPC.q > 0 ? 230 : BATATA ? 90 : 150, g = new THREE.PlaneGeometry(LIM * 2, LIM * 2, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, cor = new Float32Array(p.count * 3), c = new THREE.Color();
-  const CORES = { recife: [0xdcc79a, 0xb89566], algas: [0x8a8256, 0x5e6a3a], grama: [0xb0644a, 0x8a3a2a], areia: [0xd8c690, 0xbfa874], abismo: [0x4a4a5a, 0x34324a], fenda: [0x3a3450, 0x24203a] };
+  const CORES = { recife: [0xcdb486, 0xa8865a], algas: [0x7a7048, 0x4e5a30], grama: [0xa85a42, 0x7a3428], areia: [0xd2bc88, 0xb09468], abismo: [0x3a4468, 0x262a4e], fenda: [0x34305a, 0x1e1a3e] };
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = altura(x, z); p.setY(i, y); const [a, b] = CORES[bioma(x, z)], k = fbm(x * 0.08, z * 0.08, 2);
-    c.setHex(a).lerp(new THREE.Color(b), k); const fundo = clamp((-y - 60) / 200, 0, 0.5); c.multiplyScalar(1 - fundo); cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b; }
+    c.setHex(a).lerp(new THREE.Color(b), k); const fundo = clamp((-y - 60) / 200, 0, 0.35); c.multiplyScalar((1 - fundo) * (0.85 + fbm(x * 0.5, z * 0.5, 2) * 0.3)); cor[i * 3] = c.r; cor[i * 3 + 1] = c.g; cor[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(cor, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true }))); cena.add(m); }
+  const tex = BATATA ? null : texCanvas(256, 256, (c, w, h) => { const d = c.createImageData(w, h); for (let i = 0; i < w * h; i++) { const x = i % w, y = i / w | 0, v = 205 + Math.random() * 40 + Math.sin(x * 0.15 + Math.sin(y * 0.06) * 3) * 10; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } c.putImageData(d, 0, 0); });
+  if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(150, 150); tex.anisotropy = 4; }
+  const m = new THREE.Mesh(g, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }))); cena.add(m); }
 
 // ---------- superfície da água (ondas) e céu ----------
 let agua = null;
-function montarAgua() { const g = new THREE.PlaneGeometry(1600, 1600, OPC.q > 0 ? 120 : 70, OPC.q > 0 ? 120 : 70); g.rotateX(-Math.PI / 2);
+function montarAgua() { const sg = OPC.q > 0 ? 120 : BATATA ? 30 : 70, g = new THREE.PlaneGeometry(1600, 1600, sg, sg); g.rotateX(-Math.PI / 2);
   const m = new THREE.MeshPhongMaterial({ color: 0x1c7fa0, specular: 0xbfefff, shininess: 80, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
-  m.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
-vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz; transformed.y += sin(wp.x * 0.09 + uT * 1.3) * 0.35 + cos(wp.z * 0.07 + uT * 1.05) * 0.3 + sin((wp.x + wp.z) * 0.21 + uT * 2.1) * 0.12;`); };
+  m.onBeforeCompile = sh => { sh.uniforms.uT = U.t; sh.uniforms.uDia = U.dia; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uT; uniform float uDia;').replace('#include <fog_fragment>', 'if (!gl_FrontFacing) { float r = pow(abs(sin(vWp.x * 0.45 + sin(vWp.z * 0.3 + uT) * 2.0) * sin(vWp.z * 0.4 - uT * 0.8 + sin(vWp.x * 0.2) * 2.0)), 2.0); gl_FragColor = vec4(mix(vec3(0.3, 0.62, 0.78), vec3(0.85, 1.0, 1.0), 0.25 + r * 0.6) * (0.35 + 0.65 * uDia), 0.9); }\n#include <fog_fragment>');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying vec3 vWp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz; transformed.y += sin(wp.x * 0.09 + uT * 1.3) * 0.35 + cos(wp.z * 0.07 + uT * 1.05) * 0.3 + sin((wp.x + wp.z) * 0.21 + uT * 2.1) * 0.12; vWp = wp;`); };
   agua = new THREE.Mesh(g, m); agua.renderOrder = 5; cena.add(agua); }
 const ondaEm = (x, z) => Math.sin(x * 0.09 + tempo * 1.3) * 0.35 + Math.cos(z * 0.07 + tempo * 1.05) * 0.3 + Math.sin((x + z) * 0.21 + tempo * 2.1) * 0.12;
 
@@ -374,35 +381,50 @@ function montarRochas() { const sr = semente(11), lista = [];
   for (const [x, z, s] of [[-320, 230, 34], [360, -260, 28], [-80, 380, 22]]) { const m = new THREE.Mesh(ilhaG, mi); m.position.set(x, altura(x, z) + s * 0.55, z); m.scale.set(s, s * 1.6, s * 0.8); cena.add(m); COL.esf.push({ x, y: m.position.y, z, r: s * 0.95 }); } }
 
 // ---------- plantas ----------
-function montarFlora() { const sr = semente(23);
-  // algas gigantes
-  const fita = new THREE.PlaneGeometry(1.3, 1, 1, 8); fita.translate(0, 0.5, 0); const fita2 = fita.clone(); fita2.rotateY(Math.PI / 2);
-  const geoAlga = juntar([pintar(fita, 0x6a8a2a), pintar(fita2, 0x5a7a22)]); const algas = [];
-  for (let i = 0; i < 420 * QM; i++) { const pt = pontoEm(sr, ['algas', 'algas', 'recife']); if (!pt || (pt[3] === 'recife' && sr() < 0.85)) continue; const h = Math.min(-pt[1] - 2, 10 + sr() * 22); algas.push({ x: pt[0], y: pt[1], z: pt[2], s: 1, sy: h, sx: 0.8 + sr() * 0.6, ry: sr() * 3 }); }
-  instanciar(geoAlga, comBalanco(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.025), algas);
-  ALGAS.push(...algas);
-  // grama vermelha
-  const lam = new THREE.ConeGeometry(0.12, 1.6, 3); lam.translate(0, 0.8, 0); const grama = [];
-  for (let i = 0; i < 2200 * QM; i++) { const pt = pontoEm(sr, ['grama']); if (!pt) continue; grama.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.7 + sr() * 1.1, ry: sr() * 3, rz: (sr() - 0.5) * 0.4, cor: [0xd0402a, 0xb83a30, 0xe8604a][(sr() * 3) | 0] }); }
-  instanciar(lam, comBalanco(comCausticas(new THREE.MeshLambertMaterial({ color: 0xffffff })), 0.06), grama, true);
-  // corais do recife
-  const cerebro = new THREE.SphereGeometry(1, 12, 8); cerebro.scale(1, 0.6, 1);
-  const galhos = juntar([0, 1, 2, 3, 4].map(k => { const c = new THREE.CylinderGeometry(0.06, 0.14, 1.6, 5); c.translate(0, 0.8, 0); c.rotateZ((k - 2) * 0.35); c.rotateY(k * 1.3); return c; }));
-  const leque = new THREE.CircleGeometry(1.1, 14, 0, Math.PI); const tubos = juntar([0, 1, 2, 3, 4, 5].map(k => { const c = new THREE.CylinderGeometry(0.18, 0.2, 0.8 + (k % 3) * 0.5, 7, 1, true); c.translate(Math.cos(k) * 0.35, 0.5, Math.sin(k) * 0.35); return c; }));
-  const anemona = juntar([0, 1, 2, 3, 4, 5, 6, 7].map(k => { const c = new THREE.ConeGeometry(0.06, 0.7, 4); c.translate(0, 0.35, 0); c.rotateZ(0.5); c.rotateY(k * 0.785); return c; }).concat([new THREE.CylinderGeometry(0.3, 0.35, 0.3, 8)]));
-  const coresCoral = [0xff7aa8, 0xb07aff, 0xffb04a, 0x5ae0c8, 0xff5a5a, 0xf0e06a, 0x7ab0ff];
-  for (const [geo, n, s0, s1, lados] of [[cerebro, 130, 0.5, 1.6, false], [galhos, 170, 0.7, 1.8, false], [leque, 120, 0.6, 1.5, true], [tubos, 110, 0.6, 1.4, true], [anemona, 160, 0.6, 1.3, false]]) { const l = [];
-    for (let i = 0; i < n * QM; i++) { const pt = pontoEm(sr, ['recife', 'recife', 'recife', 'areia', 'algas']); if (!pt) continue; const s = s0 + sr() * (s1 - s0); l.push({ x: pt[0], y: pt[1], z: pt[2], s, ry: sr() * 6, cor: coresCoral[(sr() * coresCoral.length) | 0] }); }
-    instanciar(geo, comCausticas(new THREE.MeshLambertMaterial({ color: 0xffffff, side: lados ? THREE.DoubleSide : THREE.FrontSide })), l, true); }
-  // cogumelos que brilham no escuro (abismo e fenda)
-  const haste = new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6); haste.translate(0, 0.6, 0); const chapeu = new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); chapeu.translate(0, 1.15, 0);
-  const cog = juntar([pintar(haste, 0x6a8aa0), pintar(chapeu, 0xffffff)]), lc = [];
-  for (let i = 0; i < 360 * QM; i++) { const pt = pontoEm(sr, ['abismo', 'fenda', 'fenda']); if (!pt) continue; lc.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.8 + sr() * 2.4, ry: sr() * 6, cor: [0x5ae8ff, 0x9a7aff, 0x5aff9a][(sr() * 3) | 0] }); }
-  instanciar(cog, new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff }), lc, true);
-  // plantinhas de areia (bulbos)
+function montarFlora() { const sr = semente(23), R = (a, b) => a + sr() * (b - a);
+  const grupos = (biomas, nC, nPor, raio, fn) => { for (let c = 0; c < nC; c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; for (let k = 0; k < nPor; k++) { const a = sr() * 6.28, r = Math.sqrt(sr()) * raio, x = pt[0] + Math.cos(a) * r, z = pt[2] + Math.sin(a) * r; if (Math.hypot(x, z) < 9) continue; fn(x, altura(x, z), z, bioma(x, z)); } } };
+  const lamb = (lados, extra) => comCausticas(new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, side: lados ? THREE.DoubleSide : THREE.FrontSide }, extra || {})));
+  // ----- algas gigantes: caule + folhas + bolinhas de ar (altura normalizada 0..1, esticada por sy)
+  const partes = [pintar(new THREE.CylinderGeometry(0.05, 0.08, 1, 5, 6).translate(0, 0.5, 0), 0x4f5f1c)];
+  for (let k = 0; k < 26; k++) { const t = 0.06 + k / 26 * 0.92, lado = k % 2 ? 1 : -1, w = 0.55 + Math.sin(t * 3) * 0.25, f = new THREE.PlaneGeometry(w, 0.05, 2, 1);
+    f.translate(w / 2 * lado, 0, 0); f.rotateZ(lado * -0.5); f.rotateY(k * 2.4); f.translate(0, t, 0); partes.push(pintar(f, k % 3 ? 0x5f7a20 : 0x7a9628));
+    if (k % 4 === 1) partes.push(pintar(new THREE.SphereGeometry(0.11, 6, 4).scale(1, 0.012, 1).translate(0, t + 0.01, 0), 0xe8c43a)); }
+  for (let k = 0; k < 6; k++) { const f = new THREE.PlaneGeometry(0.9, 0.06, 2, 1); f.translate(0.45, 0, 0); f.rotateZ(0.4); f.rotateY(k * 1.05); f.translate(0, 0.99, 0); partes.push(pintar(f, 0x88a830)); }
+  const algas = []; grupos(['algas'], 210 * QM, 11, 11, (x, y, z, b) => { if (b !== 'algas') return; const h = Math.min(-y - 1.5, R(12, 30)); algas.push({ x, y, z, s: 1, sy: h, sx: R(1.2, 2), sz: R(1.2, 2), ry: sr() * 6 }); });
+  grupos(['recife'], 14 * QM, 4, 6, (x, y, z) => algas.push({ x, y, z, s: 1, sy: Math.min(-y - 1.5, R(6, 12)), sx: 1.2, sz: 1.2, ry: sr() * 6 }));
+  instanciar(juntar(partes), comBalanco(lamb(true), 0.03), algas); ALGAS.push(...algas);
+  // ----- capim do mar (verde) e grama vermelha alta (tufos)
+  const tufo = (n, h, w) => juntar(Array.from({ length: n }, (_, k) => { const c = new THREE.ConeGeometry(w, h * (0.6 + (k % 3) * 0.25), 3); c.translate(0, h * 0.4, 0); c.rotateZ((k % 2 ? 1 : -1) * (0.12 + (k % 4) * 0.08)); c.rotateY(k * 2.1); c.translate(Math.cos(k * 1.7) * 0.25, 0, Math.sin(k * 1.7) * 0.25); return pintar(c, 0xffffff); }));
+  const capim = []; grupos(['recife', 'areia', 'algas'], 90 * QM, 12, 7, (x, y, z) => capim.push({ x, y, z, s: R(0.6, 1.3), ry: sr() * 6, cor: [0x5aa83a, 0x6fbf48, 0x4a8f30, 0x9ab83a][(sr() * 4) | 0] }));
+  instanciar(tufo(7, 0.9, 0.05), comBalanco(lamb(false), 0.08), capim, true);
+  const grama = []; grupos(['grama'], 160 * QM, 14, 9, (x, y, z, b) => { if (b === 'grama') grama.push({ x, y, z, s: R(0.8, 1.9), ry: sr() * 6, cor: [0xe0402a, 0xc8302a, 0xff6a4a, 0xb02a3a][(sr() * 4) | 0] }); });
+  instanciar(tufo(8, 2.2, 0.09), comBalanco(lamb(false, { emissive: 0x2a0500 }), 0.07), grama, true);
+  // ----- corais em grupos coloridos
+  const cer = new THREE.SphereGeometry(1, 18, 12), pc = cer.attributes.position; for (let i = 0; i < pc.count; i++) { const v = V3(pc.getX(i), pc.getY(i), pc.getZ(i)); v.multiplyScalar(1 + Math.sin(v.x * 9 + Math.sin(v.z * 7) * 2) * 0.05); pc.setXYZ(i, v.x, Math.max(-0.1, v.y) * 0.65, v.z); } cer.computeVertexNormals();
+  const ramo = (len, r) => new THREE.CylinderGeometry(r * 0.6, r, len, 5).translate(0, len / 2, 0);
+  const galhos = juntar(Array.from({ length: 6 }, (_, k) => { const g = ramo(1.4, 0.13); g.rotateZ((k - 2.5) * 0.28); g.rotateY(k * 1.1); const s = ramo(0.7, 0.08); s.rotateZ(0.8); s.translate(0, 0.8, 0); s.rotateZ((k - 2.5) * 0.28); s.rotateY(k * 1.1 + 0.5); return juntar([g, s]); }));
+  const leque = juntar([new THREE.CircleGeometry(1.2, 18, 0, Math.PI).translate(0, 0.3, 0), ramo(0.4, 0.06)]);
+  const tubos = juntar(Array.from({ length: 7 }, (_, k) => new THREE.CylinderGeometry(0.2, 0.17, 0.7 + (k % 3) * 0.55, 8, 1, true).translate(Math.cos(k * 0.9) * 0.4 * (k > 0), 0.35 + (k % 3) * 0.27, Math.sin(k * 0.9) * 0.4 * (k > 0))));
+  const anem = juntar(Array.from({ length: 16 }, (_, k) => { const c = new THREE.ConeGeometry(0.05, 0.8, 4); c.translate(0, 0.4, 0); c.rotateZ(0.3 + (k % 2) * 0.35); c.rotateY(k * 0.39); return c.translate(0, 0.25, 0); }).concat([new THREE.CylinderGeometry(0.32, 0.38, 0.3, 10).translate(0, 0.15, 0)]));
+  const mesa = juntar([new THREE.CylinderGeometry(1.5, 1.2, 0.16, 16).translate(0, 0.95, 0), ramo(0.95, 0.2)]);
+  const esponja = juntar([0, 1, 2].map(k => new THREE.CylinderGeometry(0.32, 0.26, 1 + k * 0.5, 9, 1, true).translate((k - 1) * 0.45, (1 + k * 0.5) / 2, k === 1 ? 0.3 : 0)));
+  const CC = [0xff6f9c, 0xa36bff, 0xffa23a, 0x3ad8c0, 0xff4a5a, 0xffe04a, 0x5a9cff, 0xff8ad8, 0xff7a3a];
+  const tipos = [[juntar([cer]), 0.6, 1.8, false], [galhos, 0.8, 2.2, false], [leque, 0.8, 1.9, true], [tubos, 0.7, 1.6, true], [anem, 0.6, 1.5, false], [mesa, 0.8, 2.0, false], [esponja, 0.7, 1.8, true]].map(t => ({ geo: t[0], s0: t[1], s1: t[2], lados: t[3], l: [] }));
+  const poe = n => (x, y, z) => { const t = tipos[(sr() * tipos.length) | 0], s = R(t.s0, t.s1) * n; t.l.push({ x, y: y - 0.1, z, s, ry: sr() * 6, cor: CC[(sr() * CC.length) | 0] }); };
+  grupos(['recife'], 85 * QM, 16, 6, poe(1)); grupos(['recife'], 12 * QM, 6, 5, poe(1.8)); grupos(['areia', 'algas'], 40 * QM, 7, 5, poe(1));
+  for (const t of tipos) instanciar(t.geo, lamb(t.lados), t.l.map(o => Object.assign(o, { cor: o.cor })), true);
+  // ----- coisas que brilham no escuro (abismo e fenda)
+  const haste = new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6).translate(0, 0.6, 0), chapeu = new THREE.SphereGeometry(0.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.15, 0);
+  const cog = juntar([pintar(haste, 0x7a9ab0), pintar(chapeu, 0xffffff)]), lc = [], ga = [], tub = [];
+  const CB = [0x5ae8ff, 0xa07aff, 0x5aff9a, 0xff6ad8];
+  grupos(['abismo', 'fenda'], 110 * QM, 7, 6, (x, y, z) => { const r = sr(); const c = CB[(sr() * 4) | 0]; if (r < 0.45) lc.push({ x, y, z, s: R(0.8, 3.2), ry: sr() * 6, cor: c }); else if (r < 0.75) ga.push({ x, y, z, s: R(0.8, 2), ry: sr() * 6, cor: c }); else tub.push({ x, y, z, s: R(1, 2.5), ry: sr() * 6, cor: c }); });
+  instanciar(cog, new THREE.MeshBasicMaterial({ vertexColors: true }), lc, true); instanciar(anem, new THREE.MeshBasicMaterial({ color: 0xffffff }), ga, true);
+  const verme = juntar(Array.from({ length: 5 }, (_, k) => juntar([pintar(new THREE.CylinderGeometry(0.06, 0.08, 1.3 + k * 0.2, 5).translate(Math.cos(k * 1.3) * 0.25, 0.65 + k * 0.1, Math.sin(k * 1.3) * 0.25), 0xd8d8e0), pintar(new THREE.SphereGeometry(0.11, 6, 4).translate(Math.cos(k * 1.3) * 0.25, 1.35 + k * 0.2, Math.sin(k * 1.3) * 0.25), 0xffffff)])));
+  instanciar(verme, comBalanco(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.05), tub, true);
+  // ----- bulbos de areia
   const bulbo = juntar([pintar(new THREE.SphereGeometry(0.35, 8, 6).translate(0, 0.3, 0), 0x9ad06a), pintar(new THREE.ConeGeometry(0.08, 0.9, 4).translate(0, 0.8, 0), 0x6aa04a)]), lb = [];
-  for (let i = 0; i < 260 * QM; i++) { const pt = pontoEm(sr, ['areia']); if (!pt) continue; lb.push({ x: pt[0], y: pt[1], z: pt[2], s: 0.7 + sr() * 1.2, ry: sr() * 6 }); }
-  instanciar(bulbo, comCausticas(new THREE.MeshLambertMaterial({ vertexColors: true })), lb); }
+  grupos(['areia'], 50 * QM, 6, 5, (x, y, z) => lb.push({ x, y, z, s: R(0.7, 1.8), ry: sr() * 6 }));
+  instanciar(bulbo, lamb(false), lb); }
 const ALGAS = [];
 
 // ---------- recursos para pegar (cada tipo é uma InstancedMesh; pegar = esconder) ----------
@@ -499,6 +521,28 @@ function montarCapsula() { const g = new THREE.Group(); cena.add(g); CAPSULA.g =
   const luzI = new THREE.PointLight(0xbfe8ff, 0.9, 7); luzI.position.y = 1.2; g.add(luzI);
   const banco = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.7), MAT.escuro); banco.position.set(-1.4, -1.2, 0); banco.rotation.y = Math.PI / 2; g.add(banco); }
 
+// =================== CÉU, NUVENS, SOL E RAIOS DE LUZ DEBAIXO DA ÁGUA ===================
+const CEU = { g: null, raios: [], nuvens: [] };
+function montarCeu() { const g = new THREE.Group(); cena.add(g); CEU.g = g;
+  const ceu = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uDia: U.dia },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vD; uniform float uDia; void main(){ float h = clamp(vD.y, 0.0, 1.0); vec3 dia = mix(vec3(0.75,0.9,0.97), vec3(0.18,0.5,0.88), pow(h, 0.6)); vec3 noite = mix(vec3(0.05,0.08,0.16), vec3(0.01,0.02,0.06), h); gl_FragColor = vec4(mix(noite, dia, uDia), 1.0); }' }));
+  ceu.renderOrder = -10; g.add(ceu);
+  const sol = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCanvas(128, 128, (c, w) => { const gr = c.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.2, 'rgba(255,245,200,.9)'); gr.addColorStop(1, 'rgba(255,230,160,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); }), fog: false, depthWrite: false, transparent: true }));
+  sol.scale.setScalar(140); sol.position.set(300, 520, 200); g.add(sol); CEU.sol = sol;
+  if (BATATA) return;
+  const tn = texCanvas(256, 128, (c) => { for (let i = 0; i < 26; i++) { const x = 30 + Math.random() * 196, y = 50 + Math.random() * 40, r = 18 + Math.random() * 34, gr = c.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 256, 128); } });
+  for (let i = 0; i < 16; i++) { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: tn, fog: false, depthWrite: false, transparent: true, opacity: 0.9 })); const a = rnd(0, 6.28), r = rnd(250, 650); n.position.set(Math.cos(a) * r, rnd(110, 220), Math.sin(a) * r); n.scale.set(rnd(160, 300), rnd(60, 100), 1); g.add(n); CEU.nuvens.push(n); }
+  // raios de sol debaixo da água
+  const tr = texCanvas(64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); const gx = c.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = gx; c.fillRect(0, 0, w, h); });
+  for (let i = 0; i < (OPC.q > 0 ? 18 : 10); i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ map: tr, color: 0xcff6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.scale.set(rnd(2, 6), rnd(30, 55), 1); m.rotation.z = rnd(-0.18, 0.18); m.userData = { fase: rnd(0, 6), ok: false }; cena.add(m); CEU.raios.push(m); } }
+function tickCeu(dt, debaixo, dia, prof) { if (!CEU.g) return; const C = camera.position; CEU.g.position.set(C.x, 0, C.z); CEU.g.visible = !debaixo || JOG.dentro && !JOG.naOrca;
+  for (const n of CEU.nuvens) { n.position.x += dt * 1.5; if (n.position.x > 650) n.position.x = -650; }
+  const forca = debaixo ? 0.13 * dia * (1 - sstep(8, 70, prof)) : 0;
+  for (const r of CEU.raios) { const u = r.userData, dx = r.position.x - C.x, dz = r.position.z - C.z; if (!u.ok || dx * dx + dz * dz > 45 * 45) { const a = rnd(0, 6.28), d = rnd(4, 40); r.position.set(C.x + Math.cos(a) * d, 0.2, C.z + Math.sin(a) * d); u.ok = true; }
+    r.visible = forca > 0.005; if (!r.visible) continue; r.rotation.y = Math.atan2(C.x - r.position.x, C.z - r.position.z); r.material.opacity = forca * (0.55 + 0.45 * Math.sin(tempo * 0.6 + u.fase)); } }
+
 // =================== BICHOS DO MAR (todos inventados para este jogo) ===================
 const ESPECIES = {
   pipoca: { nome: 'Peixe-pipoca', txt: 'Peixinho amarelo que nada em cardume. Quando leva um susto, todos fogem juntos, como pipoca estourando! Vive no Recife Raso.' },
@@ -519,7 +563,7 @@ const CARDUMES = [];
 function montarCardumes() { const sr = semente(71), corpo = new THREE.SphereGeometry(1, 8, 6); corpo.scale(0.11, 0.17, 0.34); const rabo = new THREE.ConeGeometry(0.14, 0.22, 4); rabo.rotateX(-Math.PI / 2); rabo.translate(0, 0, -0.4);
   const olho = new THREE.SphereGeometry(0.04, 5, 4); const geo = juntar([pintar(corpo, 0xffffff), pintar(rabo, 0xdddddd), pintar(olho.clone().translate(0.08, 0.05, 0.2), 0x111111), pintar(olho.clone().translate(-0.08, 0.05, 0.2), 0x111111)]);
   const defs = [['pipoca', ['recife'], 0xffd84a, 7], ['lanterninha', ['algas'], 0x4ab8ff, 5], ['espelho', ['areia', 'grama'], 0xd8e4ee, 5]]; let tot = 0; const lista = [];
-  for (const [esp, biomas, cor, nC] of defs) for (let c = 0; c < nC * (OPC.q > 0 ? 1 : 0.6); c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; const n = 10 + ((sr() * 8) | 0);
+  for (const [esp, biomas, cor, nC] of defs) for (let c = 0; c < nC * (OPC.q > 0 ? 1 : BATATA ? 0.4 : 0.6); c++) { const pt = pontoEm(sr, biomas); if (!pt) continue; const n = 10 + ((sr() * 8) | 0);
     const C = { esp, biomas, centro: V3(pt[0], pt[1] + 3 + sr() * 4, pt[2]), alvo: null, peixes: [], ini: tot, cor }; for (let k = 0; k < n; k++) C.peixes.push({ off: V3(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)), pos: C.centro.clone(), fase: rnd(0, 6), vel: V3() }); tot += n; CARDUMES.push(C); }
   const im = new THREE.InstancedMesh(geo, matCria({ emissive: 0x000000 }), tot); im.frustumCulled = false; const c3 = new THREE.Color();
   for (const C of CARDUMES) C.peixes.forEach((p, k) => { c3.setHex(C.cor).offsetHSL(rnd(-0.03, 0.03), 0, rnd(-0.1, 0.1)); im.setColorAt(C.ini + k, c3); }); im.instanceColor.needsUpdate = true; cena.add(im); CARDUMES.im = im; }
@@ -551,7 +595,7 @@ function montarRaias() { const sr = semente(81);
     criatura('raia', g, V3(pt[0], pt[1] + 4, pt[2]), (c, dt) => { if (!c.alvo || c.pos.distanceTo(c.alvo) < 3) c.alvo = alvoNoBioma(c, ['areia', 'recife'], 40, 2, 9); nadarPara(c, c.alvo, 2.4, dt, 0.8); const b = Math.sin(c.t * 2.2) * 0.45; ad.rotation.z = b; ae.rotation.z = -b; }, { asas: [ad, ae], casa: V3(pt[0], 0, pt[2]), raioScan: 4, alto: 1.5 }); } }
 
 function montarMedusas() { const sr = semente(83);
-  for (let i = 0; i < 16 * (OPC.q > 0 ? 1 : 0.7); i++) { const pt = pontoEm(sr, ['algas', 'recife', 'abismo', 'grama']); if (!pt) continue; const g = new THREE.Group();
+  for (let i = 0; i < 16 * (OPC.q > 0 ? 1 : BATATA ? 0.4 : 0.7); i++) { const pt = pontoEm(sr, ['algas', 'recife', 'abismo', 'grama']); if (!pt) continue; const g = new THREE.Group();
     const sino = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8ad8, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); g.add(sino);
     const tm = new THREE.MeshBasicMaterial({ color: 0xffb8ec, transparent: true, opacity: 0.6 }); for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.01, 1.6, 3), tm); const a = k / 6 * 6.28; t.position.set(Math.cos(a) * 0.35, -0.8, Math.sin(a) * 0.35); g.add(t); }
     const y = lerp(pt[1] + 2, -3, sr()); criatura('medusa', g, V3(pt[0], y, pt[2]), (c, dt) => { const p = 1 + Math.sin(c.t * 2.5) * 0.12; sino.scale.set(p, 1 / p, p); c.pos.y += Math.sin(c.t * 0.6) * dt * 0.4; c.pos.x += Math.sin(c.t * 0.21) * dt * 0.3; }, { raioScan: 1.5, choque: true }); } }
@@ -583,7 +627,7 @@ function montarBaleias() { for (const [x, z] of [[-200, 160], [-260, -230]]) { c
       c.cantoT -= dt; if (c.cantoT <= 0) { c.cantoT = rnd(25, 45); if (c.pos.distanceTo(JOG.pos) < 110 && emJogo) SOM.baleia(); } }, { casa: V3(x, 0, z), ang: rnd(0, 6), raioScan: 14, cantoT: 10, alto: 6 }); } }
 
 let SERPENTE = null;
-function montarSerpente() { const n = OPC.q > 0 ? 26 : 18, segs = [], m = matCria({ roughness: 0.4, metalness: 0.2 }), pontos = new THREE.MeshBasicMaterial({ color: 0x5ae8ff }), geoS = pintar(new THREE.SphereGeometry(1, 12, 8), 0x1a2a58);
+function montarSerpente() { const n = OPC.q > 0 ? 26 : BATATA ? 12 : 18, segs = [], m = matCria({ roughness: 0.4, metalness: 0.2 }), pontos = new THREE.MeshBasicMaterial({ color: 0x5ae8ff }), geoS = pintar(new THREE.SphereGeometry(1, 12, 8), 0x1a2a58);
   for (let k = 0; k < n; k++) { const r = k === 0 ? 2.4 : 2.2 * (1 - k / n * 0.75), s = new THREE.Mesh(geoS, m); s.scale.set(r, r * 0.85, r * 1.4); cena.add(s);
     if (k % 2 === 0) for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.16, 5, 4), pontos); p.position.set(sd * 0.75, 0.45, 0); s.add(p); } segs.push(s); }
   const cab = segs[0]; for (const sd of [-1, 1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa83a })); o.position.set(sd * 0.55, 0.35, 0.7); cab.add(o); }
@@ -982,7 +1026,7 @@ function painel(html) { $('painel-cx').innerHTML = html; $('painel').hidden = fa
 function fecharPainel() { $('painel').hidden = true; pausado = !$('pda').hidden; if (!emJogo) $('menu').hidden = false; }
 function abrirPausa() { painel(`<h2>⏸ Pausado</h2><div class="linha" data-f data-a="fechar">Continuar <b>▶</b></div><div class="linha" data-f data-a="opc">Opções <b>⚙️</b></div><div class="linha" data-f data-a="ajuda">Como jogar <b>❓</b></div><div class="linha" data-f data-a="sair">Salvar e voltar ao menu <b>💾</b></div>`); }
 function abrirOpcoes() { const sim = b => b ? 'Sim' : 'Não'; painel(`<h2>⚙️ Opções</h2>
-  <div class="linha" data-f data-a="q">Gráficos <b>${OPC.q > 0 ? 'Bonitos' : 'Leves (celular)'}</b></div><div class="linha" data-f data-a="sens">Sensibilidade da câmera <b>${OPC.sens.toFixed(2)}</b></div>
+  <div class="linha" data-f data-a="q">Gráficos <b>${OPC.q > 0 ? '✨ Bonitos' : BATATA ? '🥔 Batata (PC bem fraco)' : '📱 Leves (celular)'}</b></div><div class="linha" data-f data-a="sens">Sensibilidade da câmera <b>${OPC.sens.toFixed(2)}</b></div>
   <div class="linha" data-f data-a="inv">Inverter olhar para cima/baixo <b>${sim(OPC.inv)}</b></div><div class="linha" data-f data-a="som">Volume <b>${Math.round(OPC.som * 100)}%</b></div>
   <p style="font-size:12px;opacity:.7">Mudar os gráficos reinicia a página (o jogo é salvo antes).</p><div class="linha" data-f data-a="${emJogo ? 'pausa' : 'fechar'}">Voltar <b>↩</b></div>`); }
 function abrirAjuda() { painel(`<h2>❓ Como jogar</h2>
@@ -996,7 +1040,9 @@ function abrirAjuda() { painel(`<h2>❓ Como jogar</h2>
 $('painel').addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (!t) return; const a = t.dataset.a; SOM.clique();
   if (a === 'fechar') fecharPainel(); else if (a === 'opc') abrirOpcoes(); else if (a === 'ajuda') abrirAjuda(); else if (a === 'pausa') abrirPausa();
   else if (a === 'sair') { salvar(); emJogo = false; $('hud').hidden = true; $('toque').hidden = true; fecharPainel(); prepararMenu(); }
-  else if (a === 'q') { OPC.q = OPC.q > 0 ? 0 : 1; salvarOpc(); if (emJogo) { salvar(); sessionStorage.setItem('abismo-auto', 'cont'); } location.reload(); }
+  else if (a === 'q') { OPC.q = OPC.q > 0 ? 0 : OPC.q === 0 ? -1 : 1; salvarOpc(); if (emJogo) { salvar(); sessionStorage.setItem('abismo-auto', 'cont'); } location.reload(); }
+  else if (a === 'naoLento') { try { localStorage.setItem('abismo-semaviso', '1'); } catch (e) {} fecharPainel(); }
+  else if (a === 'batata') { OPC.q = -1; salvarOpc(); salvar(); sessionStorage.setItem('abismo-auto', 'cont'); location.reload(); }
   else if (a === 'sens') { OPC.sens = OPC.sens >= 2 ? 0.5 : OPC.sens + 0.25; salvarOpc(); abrirOpcoes(); } else if (a === 'inv') { OPC.inv = !OPC.inv; salvarOpc(); abrirOpcoes(); }
   else if (a === 'som') { OPC.som = OPC.som >= 1 ? 0 : OPC.som + 0.5; salvarOpc(); if (master) master.gain.value = 0.7 * OPC.som; abrirOpcoes(); }
   else if (a === 'novoSim') { localStorage.removeItem('abismo-save'); sessionStorage.setItem('abismo-auto', 'novo'); location.reload(); } });
@@ -1034,25 +1080,28 @@ function prepararMenu() { $('menu').hidden = false; $('m-cont').disabled = !lerS
 document.querySelectorAll('#menu .op').forEach(e => e.dataset.f = 1);
 $('m-cont').onclick = () => { audio(); continuar(); };
 $('m-novo').onclick = () => { audio(); if (lerSave()) painel(`<h2>Novo jogo?</h2><p>O jogo salvo vai ser apagado.</p><div class="linha" data-f data-a="novoSim">Sim, começar de novo <b>✔</b></div><div class="linha" data-f data-a="fechar">Não <b>✖</b></div>`); else { $('menu').hidden = true; novoJogo(); } };
+$('m-batata').textContent = BATATA ? '🥔 Modo Batata: LIGADO' : '🥔 PC fraco? Modo Batata';
+$('m-batata').onclick = () => { OPC.q = BATATA ? 1 : -1; salvarOpc(); location.reload(); };
 $('m-opc').onclick = () => { $('menu').hidden = true; abrirOpcoes(); }; $('m-ajuda').onclick = () => { $('menu').hidden = true; abrirAjuda(); };
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && emJogo && !pausado && !ignorarLock && !temToque) { if (JOG.construindo) pararConstruir(); else abrirPausa(); } });
 
 // ---------- ambiente: luz do dia, neblina, cor da água, neve marinha ----------
-const NEVE = (() => { const n = OPC.q > 0 ? 700 : 300, pos = new Float32Array(n * 3), base = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) base[i] = Math.random() * 40;
+const NEVE = (() => { const n = OPC.q > 0 ? 700 : BATATA ? 0 : 300, pos = new Float32Array(n * 3), base = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) base[i] = Math.random() * 40;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8f0ff, size: 0.07, transparent: true, opacity: 0.55, depthWrite: false }));
   p.frustumCulled = false; cena.add(p); return { p, pos, base, n }; })();
 const COR_RASO = new THREE.Color(0x2a92b8), COR_FUNDO = new THREE.Color(0x05213a), COR_CEU = new THREE.Color(0x9fd8f0), COR_NOITE = new THREE.Color(0x06101c), _cor = new THREE.Color();
 let dicaLuz = false, avisoFome = false, bolhaT = 5, biomaAtual = '';
 function tickAmbiente(dt) { const cy = camera.position.y, sup = superficie(camera.position.x, camera.position.z), debaixo = cy < sup - 0.05, d = Math.max(0, -cy);
   const fase = (tempo / 1200 + 0.3) % 1, dia = clamp(Math.sin(fase * Math.PI * 2) * 1.6 + 0.55, 0.22, 1); U.dia.value = dia;
-  if (debaixo) { _cor.copy(COR_RASO).lerp(COR_FUNDO, sstep(0, 190, d)).multiplyScalar(0.35 + 0.65 * dia); cena.fog.density = (JOG.dentro ? 0.011 : 0.017) + sstep(0, 250, d) * 0.012; }
-  else { _cor.copy(COR_NOITE).lerp(COR_CEU, dia); cena.fog.density = 0.0035; }
+  if (debaixo) { _cor.copy(COR_RASO).lerp(COR_FUNDO, sstep(0, 190, d)).multiplyScalar(0.35 + 0.65 * dia); cena.fog.density = (JOG.dentro ? 0.011 : BATATA ? 0.024 : 0.016) + sstep(0, 250, d) * 0.006; }
+  else { _cor.copy(COR_NOITE).lerp(COR_CEU, dia); cena.fog.density = BATATA ? 0.007 : 0.0032; }
   cena.fog.color.copy(_cor); cena.background.copy(_cor);
   const luzFundo = 1 - sstep(0, 230, d) * 0.88, dn = JOG.dentro && !JOG.naOrca; hemi.intensity = (0.85 * dia * (debaixo ? luzFundo : 1) + 0.1) * (dn ? 0.45 : 1); sol.intensity = dia * (debaixo ? 1 - sstep(0, 110, d) : 1) * (dn ? 0.2 : 1); amb.intensity = 0.25 + (dn ? 0.15 : 0); U.caus.value = dn ? 0 : 1;
   if (agua) agua.visible = !(dn && VOL_CAP && volEm(_c.set(JOG.pos.x, JOG.pos.y - 1.5, JOG.pos.z)) === VOL_CAP);
   lanterna.intensity = JOG.luz ? 1.9 : 0; $('visor').classList.toggle('fora', !debaixo || JOG.dentro);
   if (ambNo) { ambNo.g.gain.value = debaixo ? 0.32 : 0.1; ambNo.f.frequency.value = debaixo ? 260 - Math.min(180, d) : 900; }
-  NEVE.p.visible = debaixo && !JOG.dentro; if (NEVE.p.visible) { const C = camera.position, P = NEVE.pos, B = NEVE.base; for (let i = 0; i < NEVE.n; i++) { const j = i * 3; B[j + 1] -= dt * 0.15; P[j] = C.x - 20 + ((B[j] - C.x) % 40 + 40) % 40; P[j + 1] = C.y - 20 + ((B[j + 1] - C.y) % 40 + 40) % 40; P[j + 2] = C.z - 20 + ((B[j + 2] - C.z) % 40 + 40) % 40; } NEVE.p.geometry.attributes.position.needsUpdate = true; }
+  tickCeu(dt, debaixo, dia, d); NEVE.p.material.color.setHex(d > 70 ? 0x8af0ff : 0xd8f0ff); NEVE.p.material.size = d > 70 ? 0.12 : 0.07;
+  NEVE.p.visible = NEVE.n > 0 && debaixo && !JOG.dentro; if (NEVE.p.visible) { const C = camera.position, P = NEVE.pos, B = NEVE.base; for (let i = 0; i < NEVE.n; i++) { const j = i * 3; B[j + 1] -= dt * 0.15; P[j] = C.x - 20 + ((B[j] - C.x) % 40 + 40) % 40; P[j + 1] = C.y - 20 + ((B[j + 1] - C.y) % 40 + 40) % 40; P[j + 2] = C.z - 20 + ((B[j + 2] - C.z) % 40 + 40) % 40; } NEVE.p.geometry.attributes.position.needsUpdate = true; }
   if (d > 55 && !JOG.luz && !dicaLuz && debaixo) { dicaLuz = true; msg('PDA: Está escuro! Aperte ' + (temToque ? '🔦' : usandoPad ? 'LB' : 'F') + ' para ligar a lanterna.'); }
   if (debaixo && !JOG.dentro && !JOG.naBolha && !JOG.naOrca) { bolhaT -= dt; if (bolhaT <= 0) { bolhaT = rnd(5, 10); SOM.bolhas(); } }
   const b = bioma(JOG.alvoPos.x, JOG.alvoPos.z); if (b !== biomaAtual && JOG.alvoPos.y < -2) { biomaAtual = b; if (!BIOMAS_VISTOS.has(b)) { BIOMAS_VISTOS.add(b); grande(NOMES_BIOMA[b], 2.5); } }
@@ -1079,9 +1128,10 @@ function tickHUD(dt) { hudT -= dt; if (hudT > 0) return; hudT = 0.1; camera.getW
   $('casco').textContent = JOG.naBolha && BOLHA ? `🫧 Casco ${BOLHA.casco | 0}% · Limite ${BOLHA.lim} m` : JOG.naOrca && ORCA ? `🐋 Casco ${ORCA.casco | 0}% · Limite ${ORCA.lim} m · Velocidade ${Math.abs(ORCA.vel).toFixed(1)}` : ''; }
 
 // ---------- o laço ----------
+let avisoLento = (() => { try { return localStorage.getItem('abismo-semaviso') === '1'; } catch (e) { return false; } })(), fpsN = 0, fpsT = 0, fpsU = 0;
 let ult = performance.now(), salvarT = 30, recT = 5, menuAng = 0;
 function quadro(agora) { requestAnimationFrame(quadro); const dt = Math.min(0.05, (agora - ult) / 1000); ult = agora; lerEntrada(dt);
-  if (!emJogo || pausado) { navegar(); if (!$('pda').hidden && (ENT.novo.pda || ENT.novo.cancelar)) fecharPDA(); else if (!$('painel').hidden && ENT.novo.cancelar) { if (emJogo) fecharPainel(); else fecharPainel(); }
+  if (!emJogo || pausado) { fpsU = 0; navegar(); if (!$('pda').hidden && (ENT.novo.pda || ENT.novo.cancelar)) fecharPDA(); else if (!$('painel').hidden && ENT.novo.cancelar) { if (emJogo) fecharPainel(); else fecharPainel(); }
     if (!emJogo) { menuAng += dt * 0.06; camera.position.set(Math.sin(menuAng) * 16, -3 + Math.sin(menuAng * 2) * 1.5, Math.cos(menuAng) * 16); camera.lookAt(0, -2, 0); tempo += dt; U.t.value = tempo; tickAmbiente(dt); tickCardumes(dt, V3(0, -50, 0)); }
     renderer.render(cena, camera); return; }
   if (JOG.construindo) tickConstruir(); else if (ENT.novo.pausa) { abrirPausa(); renderer.render(cena, camera); return; } else if (ENT.novo.pda) { abrirPDA(); renderer.render(cena, camera); return; }
@@ -1090,11 +1140,12 @@ function quadro(agora) { requestAnimationFrame(quadro); const dt = Math.min(0.05
   tickJogador(dt); tickCriaturas(dt); tickCardumes(dt, JOG.alvoPos); tickVitais(dt); if (!JOG.construindo && !ENT.scan) tickInteracao(); tickScanner(dt); tickAmbiente(dt); tickHUD(dt); tickLuzBase();
   recT -= dt; if (recT <= 0) { recT = 5; for (const n of NOS) if (!n.ativo && n.volta < tempo && Math.hypot(n.x - JOG.pos.x, n.z - JOG.pos.z) > 25) esconderNo(n, true); verObjetivos(); }
   salvarT -= dt; if (salvarT <= 0) { salvarT = 30; salvar(); }
+  if (!BATATA && !avisoLento) { fpsN++; fpsT += (agora - (fpsU || agora)) / 1000; fpsU = agora; if (fpsT > 8) { if (fpsN / fpsT < 22) { avisoLento = true; painel(`<h2>🐢 O jogo está lento?</h2><p>Seu computador parece estar sofrendo. Quer ligar o modo 🥔 <b>BATATA</b>? Fica bem mais leve (e um pouco mais simples).</p><div class="linha" data-f data-a="batata">Sim, ligar modo Batata 🥔 <b>✔</b></div><div class="linha" data-f data-a="naoLento">Não, deixar assim <b>✖</b></div>`); } fpsN = 0; fpsT = 0; } }
   renderer.render(cena, camera); }
 addEventListener('beforeunload', salvar); document.addEventListener('visibilitychange', () => { if (document.hidden) salvar(); });
 
 // ---------- montar o mundo e abrir o menu ----------
-montarTerreno(); montarAgua(); montarRochas(); montarFlora(); montarNos(); montarNave(); montarTorre(); montarCapsula(); CAPSULA.g.position.set(0, 1.4, 0);
+montarTerreno(); montarAgua(); montarCeu(); montarRochas(); montarFlora(); montarNos(); montarNave(); montarTorre(); montarCapsula(); CAPSULA.g.position.set(0, 1.4, 0);
 (() => { const g = CAPSULA.g, m = new THREE.MeshStandardMaterial({ color: 0x6f808c, roughness: 0.75, metalness: 0.2, side: THREE.BackSide }); const p = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 3.1, 20, 1, true), m); p.position.y = 0.05; g.add(p);
   const t = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), m); t.position.y = 1.6; g.add(t);
   const fx = new THREE.Mesh(new THREE.CylinderGeometry(2.28, 2.28, 0.25, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xff8a2a, side: THREE.BackSide })); fx.position.y = 0.9; g.add(fx);
