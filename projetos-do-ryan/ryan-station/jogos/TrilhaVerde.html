@@ -105,7 +105,7 @@ button { font-family: inherit; }
   <button class="op" id="m-caps" type="button">Capítulos</button>
   <button class="op" id="m-opc" type="button">Opções</button>
   <button class="op" id="m-ctl" type="button">Configurar controle</button>
-  <div class="rodape">🎮 Controle ou ⌨️ teclado e mouse · RYAN STATION</div>
+  <div class="rodape">🎮 Controle ou ⌨️ teclado e mouse · RYAN STATION<br>🐢 Jogo travando? Vá em <b>Opções → Modo PC fraco</b></div>
 </div></div>
 
 <div class="painel" id="painel" hidden><div class="caixa"><h2 id="p-tit"></h2><div id="p-corpo" style="display:grid;gap:8px"></div></div></div>
@@ -144,8 +144,8 @@ const angDif = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; 
 let seed = 1; const srnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
 // =================== CONFIG E SAVE ===================
-const OPC = { sens: 1, inverter: false, voz: true, qualidade: 1, volume: 0.8 };
-try { Object.assign(OPC, JSON.parse(localStorage.getItem('trilha-opc') || '{}')); } catch (e) {}
+const OPC = { sens: 1, inverter: false, voz: true, q: 2, volume: 0.8, fps: false, auto: false }; // q: 0 = PC fraco, 1 = leve, 2 = normal, 3 = alta
+try { const s = JSON.parse(localStorage.getItem('trilha-opc') || '{}'); if (s.q === undefined && s.qualidade !== undefined) s.q = s.qualidade + 1; delete s.qualidade; Object.assign(OPC, s); OPC.q = clamp(OPC.q | 0, 0, 3); } catch (e) {}
 const salvarOpc = () => { try { localStorage.setItem('trilha-opc', JSON.stringify(OPC)); } catch (e) {} };
 const SAVE = { ler() { try { return JSON.parse(localStorage.getItem('trilha-save') || 'null'); } catch (e) { return null; } },
   gravar(s) { try { localStorage.setItem('trilha-save', JSON.stringify(s)); } catch (e) {} },
@@ -253,16 +253,16 @@ const glifo = acao => usandoPad ? { acao: '✕', agachar: '○', luz: '□', cor
 
 // =================== MOTOR 3D ===================
 const canvas = $('cena');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: OPC.q >= 2, powerPreference: 'high-performance' });
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = OPC.q > 0; renderer.shadowMap.type = OPC.q >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 let cena = new THREE.Scene();
-function ajustarTela() { const pr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 1.75][OPC.qualidade]); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function ajustarTela() { const pr = OPC.q === 0 ? 0.6 : Math.min(window.devicePixelRatio || 1, [0.6, 0.85, 1.25, 1.75][OPC.q]); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', ajustarTela); ajustarTela();
 
 // =================== TEXTURAS (desenhadas na hora) ===================
-function texCanvas(w, h, desenhar, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); desenhar(g, w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+function texCanvas(w, h, desenhar, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); desenhar(g, w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.encoding = THREE.sRGBEncoding; t.anisotropy = OPC.q >= 2 ? 4 : 1; return t; }
 const pintaRuido = (g, w, h, cores, n, tam) => { for (let i = 0; i < n; i++) { g.fillStyle = cores[(Math.random() * cores.length) | 0]; const s = Math.random() * tam + 1; g.globalAlpha = Math.random() * 0.5 + 0.2; g.fillRect(Math.random() * w, Math.random() * h, s, s); } g.globalAlpha = 1; };
 const TEX = {};
 function prepararTexturas() {
@@ -286,7 +286,9 @@ function texPredio(cor, janela, musgo) { return texCanvas(256, 512, (g, w, h) =>
 
 // =================== MATERIAIS ===================
 const MAT = {};
-const mat = (cor, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.85, metalness: 0 }, o)); m.color.convertSRGBToLinear(); return m; };
+// no Modo PC fraco usa um material bem mais leve (Lambert) para placas de vídeo fracas
+const mat = (cor, o = {}) => { let m; if (OPC.q === 0) { const r = Object.assign({}, o); delete r.roughness; delete r.metalness; m = new THREE.MeshLambertMaterial(Object.assign({ color: cor }, r)); } else m = new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.85, metalness: 0 }, o)); m.color.convertSRGBToLinear(); return m; };
+const fatorGrama = () => [0.18, 0.45, 1, 1.25][OPC.q];
 function prepararMateriais() {
   prepararTexturas();
   Object.assign(MAT, {
@@ -328,11 +330,11 @@ function carro(x, z, rot = 0, cor) { const g = new THREE.Group(), m = mat(cor !=
   L.solidos.push({ x1: x - cw / 2, x2: x + cw / 2, y1: 0, y2: 1.7, z1: z - cd / 2, z2: z + cd / 2 }); return g; }
 function caixote(x, z, s = 1, y = 0) { return caixa(s, s, s, MAT.madeira, x, y, z); }
 // grama (instanciada) e mato alto (esconderijo)
-function grama(x1, z1, x2, z2, n, alt = 0.5, cor = [0x5d7a30, 0x6e8a3a, 0x4a6424], y = 0) { if (OPC.qualidade === 0) n = n * 0.4 | 0; const geo = new THREE.ConeGeometry(0.06, 1, 3); geo.translate(0, 0.5, 0);
+function grama(x1, z1, x2, z2, n, alt = 0.5, cor = [0x5d7a30, 0x6e8a3a, 0x4a6424], y = 0) { n = Math.max(1, n * fatorGrama() | 0); const geo = new THREE.ConeGeometry(0.06, 1, 3); geo.translate(0, 0.5, 0);
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }), im = new THREE.InstancedMesh(geo, m, n), d = new THREE.Object3D(), c = new THREE.Color();
   for (let i = 0; i < n; i++) { d.position.set(rnd(x1, x2), y, rnd(z1, z2)); d.rotation.set(rnd(-0.3, 0.3), rnd(0, 6.3), rnd(-0.3, 0.3)); d.scale.set(1, alt * rnd(0.6, 1.4), 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); c.setHex(cor[i % cor.length]); c.offsetHSL(0, 0, rnd(-0.05, 0.05)); c.convertSRGBToLinear(); im.setColorAt(i, c); }
   im.receiveShadow = true; cena.add(im); return im; }
-function matoAlto(x1, z1, x2, z2) { grama(x1, z1, x2, z2, Math.round((x2 - x1) * (z2 - z1) * 26), 1.25, [0x6a7a30, 0x7a8a3a, 0x5a6a28, 0x8a8a40]); L.matos.push({ x1, x2, z1, z2 }); }
+function matoAlto(x1, z1, x2, z2) { grama(x1, z1, x2, z2, Math.round((x2 - x1) * (z2 - z1) * 26 * [0.4, 0.6, 1, 1.1][OPC.q] / fatorGrama()), 1.25, [0x6a7a30, 0x7a8a3a, 0x5a6a28, 0x8a8a40]); L.matos.push({ x1, x2, z1, z2 }); }
 function trepadeira(x, y, z, w, h, rotY) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), texRep(MAT.folha, w / 2, h / 2)); p.position.set(x, y + h / 2, z); p.rotation.y = rotY; cena.add(p); }
 function poste(x, z) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), MAT.metal); p.position.set(x, 3, z); p.castShadow = true; cena.add(p); const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.08), MAT.metal); b.position.set(x + 0.5, 5.9, z); cena.add(b); L.solidos.push({ x1: x - 0.12, x2: x + 0.12, y1: 0, y2: 6, z1: z - 0.12, z2: z + 0.12 }); }
 function agua(x1, z1, x2, z2, nivel, fundo) { const me = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), texRep(MAT.agua, (x2 - x1) / 6, (z2 - z1) / 6)); me.rotation.x = -Math.PI / 2; me.position.set((x1 + x2) / 2, nivel, (z1 + z2) / 2); cena.add(me);
@@ -417,7 +419,7 @@ function girafa() { const g = new THREE.Group(), esc = mat(0x5a3418, { roughness
 function criaturaSombra() { const g = new THREE.Group(), partes = [];
   for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.3, 0.55), 10, 8), MAT.sombra); b.position.set(rnd(-0.3, 0.3), 0.5 + i * 0.17, rnd(-0.25, 0.25)); g.add(b); partes.push({ m: b, y: b.position.y, f: Math.random() * 6 }); }
   const olhos = new THREE.Group(); olhos.position.set(0, 1.75, 0.34); g.add(olhos); for (const x of [-0.13, 0.13]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), MAT.olho.clone()); o.position.x = x; o.scale.y = 0.6; olhos.add(o); }
-  const luz = new THREE.PointLight(0xc080ff, 0.6, 4); luz.position.set(0, 1.7, 0.4); g.add(luz);
+  const luz = OPC.q > 0 ? new THREE.PointLight(0xc080ff, 0.6, 4) : { color: new THREE.Color(), intensity: 0, position: V3() }; luz.position.set(0, 1.7, 0.4); if (luz.isLight) g.add(luz);
   g.userData = { partes, olhos, luz }; return g; }
 
 // =================== CORPOS (formas arredondadas, rosto de verdade) ===================
@@ -743,7 +745,8 @@ const FASES = [null,
   bloco(4, -26.6, 4.2, -24.7, 3, MAT.madeira); bloco(4, -23.3, 4.2, -21.4, 3, MAT.madeira); caixa(6.6, 0.3, 5.6, MAT.tronco, 7, 3, -24, false);
   const tel = new THREE.Mesh(new THREE.ConeGeometry(4.8, 1.6, 4), MAT.tronco); tel.position.set(7, 4.1, -24); tel.rotation.y = Math.PI / 4; tel.scale.z = 0.85; tel.castShadow = true; cena.add(tel);
   chaoRet(4.2, -26.4, 9.8, -21.6, MAT.madeira, 0.02, 2, false);
-  const lamp = new THREE.PointLight(0xffb060, 1.2, 9); lamp.position.set(7, 2.4, -24); cena.add(lamp);
+  if (OPC.q > 0) { const lamp = new THREE.PointLight(0xffb060, 1.2, 9); lamp.position.set(7, 2.4, -24); cena.add(lamp); }
+  const lampada = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc070 })); lampada.position.set(7, 2.6, -24); cena.add(lampada);
   if (!FLAGS.cabana) { const b = barreiraTabuas(4.1, -24.8, 4.1, -23.2, 2.3);
     inter({ x: 3, z: -24, r: 2.2, txt: 'Quebrar as tábuas da porta', fn: async () => { await golpear(b, V3(1, 0, 0)); FLAGS.cabana = true; falar('Nina', 'Uma cabana! Será que tem alguma coisa lá dentro?'); } }); }
   item('tabua', 8.4, -25.3, 0, 't3'); item('pilha', 8.8, -22.4, 0, 'p3a'); item('nota', 5.2, -25.8, 0.02, 'n3');
@@ -791,7 +794,7 @@ const FASES = [null,
   const flores = (n, cores, alt) => { const g2 = new THREE.ConeGeometry(0.06, 1, 3); g2.translate(0, 0.5, 0); const im = new THREE.InstancedMesh(g2, new THREE.MeshStandardMaterial({ roughness: 1 }), n), d = new THREE.Object3D(), c = new THREE.Color();
     for (let i = 0; i < n; i++) { const x = rnd(-40, 40), z = rnd(-110, 10); d.position.set(x, L.relevo(x, z), z); d.rotation.set(rnd(-0.3, 0.3), rnd(0, 6), rnd(-0.3, 0.3)); d.scale.set(1, alt * rnd(0.5, 1.4), 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); c.setHex(cores[i % cores.length]).convertSRGBToLinear(); im.setColorAt(i, c); }
     cena.add(im); };
-  flores(OPC.qualidade ? 7000 : 2500, [0x7a9a3a, 0x8aaa40, 0x6a8a30, 0xa0a848], 0.55); flores(500, [0xf0d040, 0xffffff, 0xe070a0, 0xa070e0], 0.35);
+  flores([1300, 2500, 7000, 8500][OPC.q], [0x7a9a3a, 0x8aaa40, 0x6a8a30, 0xa0a848], 0.55); flores([200, 350, 500, 600][OPC.q], [0xf0d040, 0xffffff, 0xe070a0, 0xa070e0], 0.35);
   // cerca em volta
   for (const [x1, z1, x2, z2] of [[-40, 10, 40, 10], [-40, -110, 40, -110], [-40, -110, -40, 10], [40, -110, 40, 10]]) { const comp = Math.hypot(x2 - x1, z2 - z1), n = Math.round(comp / 3);
     for (let k = 0; k <= n; k++) { const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n); caixa(0.15, 1.2, 0.15, MAT.tronco, x, L.relevo(x, z), z, false); }
@@ -896,7 +899,7 @@ function ambiente(a) {
   ceuMesh = ceu(a.ceu[0], a.ceu[1], a.ceu[2], a.solDir);
   cena.fog = new THREE.FogExp2(new THREE.Color(a.neblina[0]), a.neblina[1]);
   hemi = new THREE.HemisphereLight(a.hemi[0], a.hemi[1], a.hemi[2]); cena.add(hemi);
-  sol = new THREE.DirectionalLight(a.solCor, a.solInt); sol.castShadow = true; const ts = [1024, 2048, 2048][OPC.qualidade];
+  sol = new THREE.DirectionalLight(a.solCor, a.solInt); sol.castShadow = OPC.q > 0; const ts = [512, 1024, 2048, 2048][OPC.q];
   sol.shadow.mapSize.set(ts, ts); const sc = sol.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 140; sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
   L.solDir = a.solDir.clone().normalize(); cena.add(sol, sol.target);
   renderer.toneMappingExposure = a.exp; L.escuro = !!a.escuro;
@@ -1141,15 +1144,15 @@ let painelAtual = null;
 function marcar() { if (!painelAtual) return; painelAtual.linhas.forEach((l, i) => l.el.classList.toggle('foco', i === painelAtual.foco)); const el = painelAtual.linhas[painelAtual.foco]; if (el) el.el.scrollIntoView({ block: 'nearest' }); }
 function abrirPainel(tit, itens, volta) { $('p-tit').textContent = tit; const corpo = $('p-corpo'); corpo.innerHTML = '';
   const linhas = itens.map((it, i) => { const el = document.createElement('div'); el.className = 'linha-op'; const rot = () => { el.innerHTML = ''; const s = document.createElement('span'); s.textContent = it.txt; el.appendChild(s); if (it.val) { const b = document.createElement('b'); b.textContent = (it.dir ? '◀ ' : '') + it.val() + (it.dir ? ' ▶' : ''); el.appendChild(b); } }; rot();
-    el.addEventListener('click', ev => { audio(); painelAtual.foco = i; marcar(); if (it.ok) it.ok(); else if (it.dir) { const r = el.getBoundingClientRect(); (ev.clientX < r.left + r.width * 0.6 && it.esq ? it.esq : it.dir)(); rot(); SOM.clique(); } }); corpo.appendChild(el); return { el, it, rot }; });
+    el.addEventListener('click', ev => { audio(); painelAtual.foco = i; marcar(); if (it.ok) it.ok(); else if (it.dir) { const r = el.getBoundingClientRect(); (ev.clientX < r.left + r.width * 0.6 && it.esq ? it.esq : it.dir)(); painelAtual.linhas.forEach(x => x.rot()); SOM.clique(); } }); corpo.appendChild(el); return { el, it, rot }; });
   $('painel').hidden = false; painelAtual = { linhas, foco: 0, volta }; marcar(); }
 function fecharPainel() { $('painel').hidden = true; painelAtual = null; }
 function painelEntrada() { const p = painelAtual; if (!p) return false; const l = p.linhas[p.foco];
   if (ENT.novo.cima) { p.foco = (p.foco + p.linhas.length - 1) % p.linhas.length; marcar(); SOM.clique(); }
   else if (ENT.novo.baixo) { p.foco = (p.foco + 1) % p.linhas.length; marcar(); SOM.clique(); }
-  else if (ENT.novo.esq && l.it.esq) { l.it.esq(); l.rot(); SOM.clique(); }
-  else if (ENT.novo.dir && l.it.dir) { l.it.dir(); l.rot(); SOM.clique(); }
-  else if (ENT.novo.ok || (ENT.novo.acao && !teclas.has(' '))) { if (l.it.ok) { SOM.clique(); l.it.ok(); } else if (l.it.dir) { l.it.dir(); l.rot(); SOM.clique(); } }
+  else if (ENT.novo.esq && l.it.esq) { l.it.esq(); p.linhas.forEach(x => x.rot()); SOM.clique(); }
+  else if (ENT.novo.dir && l.it.dir) { l.it.dir(); p.linhas.forEach(x => x.rot()); SOM.clique(); }
+  else if (ENT.novo.ok || (ENT.novo.acao && !teclas.has(' '))) { if (l.it.ok) { SOM.clique(); l.it.ok(); } else if (l.it.dir) { l.it.dir(); p.linhas.forEach(x => x.rot()); SOM.clique(); } }
   else if (ENT.novo.volta || ENT.novo.pausa) { SOM.clique(); p.volta && p.volta(); }
   return true; }
 const ciclo = (v, n, d) => (v + d + n) % n;
@@ -1157,10 +1160,33 @@ function painelOpcoes(volta) { abrirPainel('Opções', [
   { txt: 'Sensibilidade da câmera', val: () => OPC.sens.toFixed(1), esq: () => { OPC.sens = Math.max(0.3, +(OPC.sens - 0.1).toFixed(1)); salvarOpc(); }, dir: () => { OPC.sens = Math.min(2.5, +(OPC.sens + 0.1).toFixed(1)); salvarOpc(); } },
   { txt: 'Inverter câmera (cima/baixo)', val: () => OPC.inverter ? 'Sim' : 'Não', esq: () => { OPC.inverter = !OPC.inverter; salvarOpc(); }, dir: () => { OPC.inverter = !OPC.inverter; salvarOpc(); } },
   { txt: 'Vozes dos personagens', val: () => OPC.voz ? 'Ligadas' : 'Desligadas', esq: () => { OPC.voz = !OPC.voz; salvarOpc(); }, dir: () => { OPC.voz = !OPC.voz; salvarOpc(); } },
-  { txt: 'Qualidade dos gráficos', val: () => ['Leve', 'Normal', 'Alta'][OPC.qualidade], esq: () => { OPC.qualidade = ciclo(OPC.qualidade, 3, -1); salvarOpc(); aplicarQualidade(); }, dir: () => { OPC.qualidade = ciclo(OPC.qualidade, 3, 1); salvarOpc(); aplicarQualidade(); } },
+  { txt: '🐢 Modo PC fraco (placa de vídeo fraca)', val: () => OPC.q === 0 ? 'Ligado' : 'Desligado', esq: () => mudarQualidade(OPC.q === 0 ? 2 : 0), dir: () => mudarQualidade(OPC.q === 0 ? 2 : 0) },
+  { txt: 'Qualidade dos gráficos', val: () => ['PC fraco', 'Leve', 'Normal', 'Alta'][OPC.q], esq: () => mudarQualidade(Math.max(0, OPC.q - 1)), dir: () => mudarQualidade(Math.min(3, OPC.q + 1)) },
+  { txt: 'Mostrar FPS (quadros por segundo)', val: () => OPC.fps ? 'Sim' : 'Não', esq: () => { OPC.fps = !OPC.fps; salvarOpc(); }, dir: () => { OPC.fps = !OPC.fps; salvarOpc(); } },
   { txt: 'Volume', val: () => Math.round(OPC.volume * 100) + '%', esq: () => { OPC.volume = Math.max(0, +(OPC.volume - 0.1).toFixed(1)); salvarOpc(); if (master) master.gain.value = OPC.volume; }, dir: () => { OPC.volume = Math.min(1, +(OPC.volume + 0.1).toFixed(1)); salvarOpc(); if (master) master.gain.value = OPC.volume; } },
-  { txt: '← Voltar', ok: volta }], volta); }
-function aplicarQualidade() { ajustarTela(); if (sol) { const ts = [1024, 2048, 2048][OPC.qualidade]; sol.shadow.mapSize.set(ts, ts); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } } }
+  { txt: '← Voltar', ok: () => sairOpcoes(volta) }], () => sairOpcoes(volta)); }
+// gráficos: resolução e sombras mudam na hora; materiais e grama precisam remontar a fase
+let refazerGraficos = false;
+function mudarQualidade(q) { const antes = OPC.q; if (q === antes) return; OPC.q = q; salvarOpc(); aplicarQualidade();
+  if ((antes === 0) !== (q === 0) || fatorGrama() !== [0.18, 0.45, 1, 1.25][antes]) refazerGraficos = true; }
+function aplicarQualidade() { ajustarTela(); renderer.shadowMap.enabled = OPC.q > 0; renderer.shadowMap.type = OPC.q >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  if (sol) { sol.castShadow = OPC.q > 0; const ts = [512, 1024, 2048, 2048][OPC.q]; sol.shadow.mapSize.set(ts, ts); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } }
+  cena.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); }
+function sairOpcoes(volta) { if (!refazerGraficos) { volta(); return; } refazerGraficos = false; prepararMateriais();
+  if (noMenu) { fecharPainel(); irMenu(); } else { fecharPausa(); recarregar(); setTimeout(() => aviso('Gráficos trocados! (voltou ao último ponto salvo)'), 1200); } }
+// detecção automática de PC fraco (só na primeira vez) e aviso se o jogo ficar lento
+let contaQuadros = 0, lentoT = 0, avisouLento = false;
+function medirPC() { if (OPC.auto) return; const n0 = contaQuadros, t0 = performance.now();
+  setTimeout(() => { if (OPC.auto || !noMenu || painelAtual || $('menu').hidden) return; // só decide se a pessoa ainda está parada no menu
+    const fps = (contaQuadros - n0) / ((performance.now() - t0) / 1000); OPC.auto = true; let q = OPC.q;
+    if (fps < 22) q = 0; else if (fps < 38) q = Math.min(q, 1); salvarOpc();
+    if (q !== OPC.q) { const virouFraco = q === 0; OPC.q = q; salvarOpc(); aplicarQualidade(); if (virouFraco) { prepararMateriais(); irMenu(); }
+      setTimeout(() => aviso(virouFraco ? '🐢 Seu PC parece fraco: liguei o Modo PC fraco (dá para mudar em Opções)' : 'Ajustei os gráficos para o seu PC ficar mais rápido'), 1500); } }, 4000); }
+const fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:60;font:700 12px monospace;color:#cfe8a0;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:6px;pointer-events:none'; fpsEl.hidden = true; document.body.appendChild(fpsEl);
+let fpsN = 0, fpsT = performance.now(), fpsAtual = 60;
+function contarFPS(agora) { contaQuadros++; fpsN++; if (agora - fpsT >= 500) { fpsAtual = fpsN * 1000 / (agora - fpsT); fpsN = 0; fpsT = agora; fpsEl.textContent = Math.round(fpsAtual) + ' FPS' + (OPC.q === 0 ? ' 🐢' : '');
+    if (emJogo && !pausado && fpsAtual < 20 && OPC.q > 0 && !avisouLento) { lentoT += 0.5; if (lentoT > 12) { avisouLento = true; aviso('Jogo lento? Aperte PAUSA → Opções → 🐢 Modo PC fraco'); } } else lentoT = Math.max(0, lentoT - 0.5); }
+  fpsEl.hidden = !OPC.fps; }
 function abrirControle() { dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true })); }
 function abrirPausa() { pausado = true; try { speechSynthesis.pause(); } catch (e) {} document.exitPointerLock && document.exitPointerLock(); SOM.clique();
   abrirPainel('Pausado', [{ txt: '▶ Continuar', ok: fecharPausa }, { txt: '↺ Voltar ao último ponto salvo', ok: () => { fecharPausa(); recarregar(); } }, { txt: '⚙ Opções', ok: () => painelOpcoes(abrirPausa) }, { txt: '🎮 Configurar controle', ok: abrirControle },
@@ -1171,7 +1197,7 @@ const botoesMenu = ['m-cont', 'm-novo', 'm-caps', 'm-opc', 'm-ctl']; let focoMen
 function marcarMenu() { const vis = botoesMenu.filter(id => !$(id).disabled); focoMenu = clamp(focoMenu, 0, vis.length - 1); botoesMenu.forEach(id => $(id).classList.toggle('foco', id === vis[focoMenu])); }
 async function irMenu() { noMenu = true; emJogo = false; mostrarHUD(false); $('creditos').hidden = true; await fadeTela(1, 400);
   const s = SAVE.ler(); FLAGS = {}; INV = novoInv(); montarCapitulo(s && s.cap ? s.cap : 1, primeiroCp(s && s.cap ? s.cap : 1)); emJogo = false; mostrarHUD(false);
-  $('m-cont').disabled = !s; $('menu').hidden = false; focoMenu = 0; marcarMenu(); musOn = true; await fadeTela(0, 800); }
+  $('m-cont').disabled = !s; $('menu').hidden = false; focoMenu = 0; marcarMenu(); musOn = true; await fadeTela(0, 800); medirPC(); }
 $('m-cont').onclick = () => { audio(); const s = SAVE.ler(); if (!s) return; FLAGS = copia(s.flags || {}); INV = Object.assign(novoInv(), copia(s.inv || {})); iniciarCapitulo(s.cap, s.cp, false); };
 $('m-novo').onclick = () => { audio(); FLAGS = {}; INV = novoInv(); iniciarCapitulo(1, 'c1a', true); };
 $('m-caps').onclick = () => { audio(); const lib = SAVE.capsLiberados(); $('menu').hidden = true;
@@ -1219,7 +1245,7 @@ function passo(dt) {
   tickFala(tempo); tickMusica();
 }
 let ultT = performance.now();
-function loop(agora) { requestAnimationFrame(loop); let dt = Math.min(0.1, Math.max(0, (agora - ultT) / 1000)) * (window.__vel || 1); ultT = agora; lerEntrada(); if (!L || !J.mesh) { renderer.render(cena, camera); return; }
+function loop(agora) { requestAnimationFrame(loop); contarFPS(agora); let dt = Math.min(0.1, Math.max(0, (agora - ultT) / 1000)) * (window.__vel || 1); ultT = agora; lerEntrada(); if (!L || !J.mesh) { renderer.render(cena, camera); return; }
   let primeiro = true; while (dt > 1e-4 || primeiro) { const d = Math.min(dt, 0.033); passo(d); dt -= d; if (primeiro) { for (const k in ENT.novo) ENT.novo[k] = false; mouseDX = mouseDY = 0; } primeiro = false; if (dt <= 1e-4) break; }
   renderer.render(cena, camera); }
 
