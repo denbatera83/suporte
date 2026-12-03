@@ -525,10 +525,10 @@ function criaturaSombra() { const g = new THREE.Group(), partes = [];
 // =================== CORPOS REALISTAS: pele contínua presa em "ossos" (igual aos jogos de verdade) ===================
 function torno(perfil, seg = 22) { const pts = perfil.map(([r, y]) => new THREE.Vector2(Math.max(0.0005, r), y)); const g = new THREE.LatheGeometry(pts, seg); g.computeVertexNormals(); return g; }
 // membro arredondado (com músculo) que começa no pivô (y = 0) e desce
-function membro(r1, r2, comp, musc = 0, mPos = 0.35, seg = 18) { const p = [];
-  for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([r1 * Math.sin(a), r1 * Math.cos(a) * 0.7]); }
-  for (let i = 1; i <= 12; i++) { const t = i / 12; p.push([lerp(r1, r2, t) + musc * Math.exp(-Math.pow((t - mPos) / 0.22, 2)), -t * comp]); }
-  for (let i = 1; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([r2 * Math.cos(a), -comp - r2 * Math.sin(a) * 0.7]); }
+function membro(r1, r2, comp, musc = 0, mPos = 0.35, seg = 18) { const p = [], nc = OPC.q === 0 ? 2 : 6, nm = OPC.q === 0 ? 3 : 12;
+  for (let i = 0; i <= nc; i++) { const a = i / nc * Math.PI / 2; p.push([r1 * Math.sin(a), r1 * Math.cos(a) * 0.7]); }
+  for (let i = 1; i <= nm; i++) { const t = i / nm; p.push([lerp(r1, r2, t) + musc * Math.exp(-Math.pow((t - mPos) / 0.22, 2)), -t * comp]); }
+  for (let i = 1; i <= nc; i++) { const a = i / nc * Math.PI / 2; p.push([r2 * Math.cos(a), -comp - r2 * Math.sin(a) * 0.7]); }
   return torno(p.reverse(), seg); }
 function deformarCabeca(g, r, crianca) { const p = g.attributes.position, v = new THREE.Vector3(), fj = typeof crianca === 'number' ? crianca : crianca ? 0.16 : 0.3;
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const ny = v.y / r, nz = v.z / r; let x = v.x, y = v.y * 1.1, z = v.z;
@@ -629,23 +629,23 @@ function cascaCabeca(F, raio, feicoes, w, h, ...a) { const g = esfera(1, w, h, .
     if (feicoes === true) U.setXY(i, nz > 0.04 ? 0.5 + nx * 0.5 : nx < 0 ? 0.004 : 0.996, 0.5 + ny * 0.5); }
   g.computeVertexNormals(); soldarNormais(g); return g; }
 // cabelo que acompanha a cabeça e termina numa linha natural (testa, têmporas, orelhas, nuca)
-function cabeloCasca(F, raio, linha, w = 44, h = 32) { const g = cascaCabeca(F, raio, false, w, h), src = esfera(1, w, h).attributes.position, id = g.index.array, ix = [];
+function cabeloCasca(F, raio, linha, w = OPC.q === 0 ? 22 : 44, h = OPC.q === 0 ? 14 : 32) { const g = cascaCabeca(F, raio, false, w, h), src = esfera(1, w, h).attributes.position, id = g.index.array, ix = [];
   for (let i = 0; i < id.length; i += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { x += src.getX(id[i + k]) / 3; y += src.getY(id[i + k]) / 3; z += src.getZ(id[i + k]) / 3; } if (y > linha(x, z)) ix.push(id[i], id[i + 1], id[i + 2]); }
   g.setIndex(ix); return g; }
 // mão de verdade: palma, quatro dedos dobradinhos e polegar
 function geoMao(s, lado, grosso) { const t = [], ob = new THREE.Object3D(), k = s * grosso, junta = (geo, ...trs) => { ob.position.set(0, 0, 0); ob.rotation.set(0, 0, 0); ob.scale.set(1, 1, 1); let m = new THREE.Matrix4();
     for (const [x, y, z, rx, ry, rz] of trs) { const mm = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)); m.multiply(mm); }
     const g = geo.clone(); g.applyMatrix4(m); t.push(g); };
-  const palma = esfera(1, 14, 10); palma.scale(0.021 * k, 0.047 * s, 0.041 * s); junta(palma, [0, -0.046 * s, 0, 0, 0, 0]);
+  const palma = esfera(1, OPC.q === 0 ? 8 : 14, OPC.q === 0 ? 5 : 10); palma.scale(0.021 * k, 0.047 * s, 0.041 * s); junta(palma, [0, -0.046 * s, 0, 0, 0, 0]);
   const dedos = [[0.031, 0.072], [0.011, 0.08], [-0.009, 0.076], [-0.028, 0.06]];
   dedos.forEach(([dz, len], i) => { const c1 = 0.18 + i * 0.06, c2 = 0.35 + i * 0.05, r = 0.0088 * k * (i === 3 ? 0.88 : 1), l1 = len * 0.55 * s, l2 = len * 0.45 * s;
-    junta(membro(r, r * 0.93, l1, 0, 0.35, 8), [0, -0.088 * s, dz * s, 0, 0, -lado * c1]);
-    junta(membro(r * 0.92, r * 0.78, l2, 0, 0.35, 8), [0, -0.088 * s, dz * s, 0, 0, -lado * c1], [0, -l1, 0, 0, 0, -lado * c2]); });
-  const rp = 0.0105 * k; junta(membro(rp, rp * 0.85, 0.034 * s, 0, 0.3, 8), [-lado * 0.006 * s, -0.028 * s, 0.03 * s, -0.75, 0, -lado * 0.35]);
-  junta(membro(rp * 0.9, rp * 0.75, 0.028 * s, 0, 0.3, 8), [-lado * 0.006 * s, -0.028 * s, 0.03 * s, -0.75, 0, -lado * 0.35], [0, -0.034 * s, 0, -0.25, 0, -lado * 0.25]);
+    junta(membro(r, r * 0.93, l1, 0, 0.35, OPC.q === 0 ? 5 : 8), [0, -0.088 * s, dz * s, 0, 0, -lado * c1]);
+    junta(membro(r * 0.92, r * 0.78, l2, 0, 0.35, OPC.q === 0 ? 5 : 8), [0, -0.088 * s, dz * s, 0, 0, -lado * c1], [0, -l1, 0, 0, 0, -lado * c2]); });
+  const rp = 0.0105 * k; junta(membro(rp, rp * 0.85, 0.034 * s, 0, 0.3, OPC.q === 0 ? 5 : 8), [-lado * 0.006 * s, -0.028 * s, 0.03 * s, -0.75, 0, -lado * 0.35]);
+  junta(membro(rp * 0.9, rp * 0.75, 0.028 * s, 0, 0.3, OPC.q === 0 ? 5 : 8), [-lado * 0.006 * s, -0.028 * s, 0.03 * s, -0.75, 0, -lado * 0.35], [0, -0.034 * s, 0, -0.25, 0, -lado * 0.25]);
   return t; }
 // sapato: forma arredondada com bico, sola plana e cano
-function geoSapato(s, alto) { const g = esfera(1, 24, 14), P = g.attributes.position;
+function geoSapato(s, alto) { const g = esfera(1, OPC.q === 0 ? 10 : 24, OPC.q === 0 ? 6 : 14), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = Math.max(P.getY(i), -0.62), z = P.getZ(i); const bico = z > 0 ? 1 - 0.22 * z * z : 1;
     x *= 0.05 * s * bico * (z > 0.2 ? 1.08 : 1); y = y * 0.055 * s + (z > 0.75 ? (z - 0.75) * 0.03 * s : 0) - (z > 0.4 && y > 0 ? (z - 0.4) * y * 0.06 * s : 0); z = z * 0.128 * s + 0.045 * s; P.setXYZ(i, x, y, z); }
   g.computeVertexNormals(); soldarNormais(g);
@@ -691,14 +691,14 @@ function pessoa(o) {
       if (yr < -0.04 * s) z -= Math.exp(-Math.pow((yr + 0.1 * s) / (0.05 * s), 2)) * Math.exp(-Math.pow((Math.abs(x) - 0.06 * s) / (0.05 * s), 2)) * 0.02 * s; } // bumbum
     return [x, y, z]; };
   const iQ = OI(quadril), iT = OI(tronco), iP = OI(pesc), iC = OI(cabeca);
-  const tT = tuboAneis(pt, 36, 0, 0, defoT);
+  const tT = tuboAneis(pt, OPC.q === 0 ? 16 : 36, 0, 0, defoT);
   malha.add(tT.geo, tT.mats, (x, y) => { const ws = { [iQ]: 1 }; mixW(ws, iT, ss(YQ + 0.03 * s, YQ + 0.2 * s, y));
     for (const [b, l] of [[bE, -1], [bD, 1]]) mixW(ws, OI(b.om), ss(ombroX - 0.09 * s, ombroX - 0.01 * s, x * l) * ss(YOM - 0.12 * s, YOM - 0.01 * s, y) * 0.5);
     for (const [p, l] of [[pE, -1], [pD, 1]]) mixW(ws, OI(p.qu), ss(YQU + 0.03 * s, YQU - 0.07 * s, y) * ss(0.01 * s, 0.07 * s, x * l) * 0.6);
     mixW(ws, iP, ss(YP - 0.04 * s, YP + 0.02 * s, y) * 0.5); return fimW(ws); });
   // ----- pescoço -----
   const kn = fem ? 0.98 : crianca ? 1 : o.guerreiro ? 1.25 : 1.12;
-  const tP = tuboAneis([[YC + 0.02 * s, 0, 0, PELE], [YC, 0.046 * s * kn, 0.044 * s * kn, PELE], [YC - 0.06 * s, 0.05 * s * kn, 0.048 * s * kn, PELE], [YP, 0.056 * s * kn, 0.052 * s * kn, PELE], [YP - 0.04 * s, 0.064 * s * kn, 0.058 * s * kn, PELE], [YP - 0.08 * s, 0, 0, PELE]], 20, 0, 0.004 * s);
+  const tP = tuboAneis([[YC + 0.02 * s, 0, 0, PELE], [YC, 0.046 * s * kn, 0.044 * s * kn, PELE], [YC - 0.06 * s, 0.05 * s * kn, 0.048 * s * kn, PELE], [YP, 0.056 * s * kn, 0.052 * s * kn, PELE], [YP - 0.04 * s, 0.064 * s * kn, 0.058 * s * kn, PELE], [YP - 0.08 * s, 0, 0, PELE]], OPC.q === 0 ? 10 : 20, 0, 0.004 * s);
   malha.add(tP.geo, tP.mats, (x, y) => { const ws = { [iT]: 1 }; mixW(ws, iP, ss(YP - 0.05 * s, YP + 0.01 * s, y)); mixW(ws, iC, ss(YC - 0.08 * s, YC - 0.01 * s, y)); return fimW(ws); });
   // ----- braços: ombro, bíceps, cotovelo, antebraço e pulso numa pele só -----
   const ka = (fem ? 0.86 : crianca ? 0.95 : 1) * gr, semManga = o.guerreiro || o.regata, yManga = semManga ? null : o.mangaLonga ? -0.545 : o.mangaCurta ? -0.12 : -0.27;
@@ -709,7 +709,7 @@ function pessoa(o) {
     for (const [yr, r0] of perfB) { if (yManga !== null && yr < yManga && pb.length && pb[pb.length - 1][3] === CAMISA) { const rs = (rB(yManga) + musc(yManga)) * ka; pb.push([YOM + yManga * s, (rs + folga) * s, (rs * 1.05 + folga) * s, CAMISA]); pb.push([YOM + yManga * s, rs * s, rs * 1.05 * s, PELE]); }
       const r = (r0 + musc(yr)) * ka * (r0 > 0 ? 1 : 0), cob = yManga !== null && yr >= yManga, f = cob && r0 > 0 ? folga : 0, ach = 1 - 0.25 * ss(-0.38, -0.55, yr);
       pb.push([YOM + yr * s, (r * ach + f) * s, (r * 1.05 + f) * s, cob ? CAMISA : yr < -0.555 ? MAO : PELE]); }
-    const tb = tuboAneis(pb, 18, l * ombroX, 0), iO = OI(b.om), iCo = OI(b.co), iM = OI(b.mao);
+    const tb = tuboAneis(pb, OPC.q === 0 ? 9 : 18, l * ombroX, 0), iO = OI(b.om), iCo = OI(b.co), iM = OI(b.mao);
     malha.add(tb.geo, tb.mats, (x, y) => { const yr = y - YOM, ws = { [iO]: 1 }; mixW(ws, iCo, ss(-0.25 * s, -0.33 * s, yr)); mixW(ws, iM, ss(-0.535 * s, -0.575 * s, yr)); mixW(ws, iT, ss(0, 0.07 * s, yr) * 0.55); return fimW(ws); });
     for (const pg of geoMao(s, l, Math.sqrt(gr) * (fem ? 0.9 : 1))) { pg.translate(l * ombroX, YOM - 0.57 * s, 0); malha.add(pg, MAO, fixo(b.mao)); } }
   // ----- pernas: coxa, joelho, panturrilha e tornozelo -----
@@ -717,12 +717,12 @@ function pessoa(o) {
   for (const [p, l] of [[pE, -1], [pD, 1]]) { const pp = [];
     for (const [yr, r0, dz = 0] of perfP) { const r = r0 * kp, f = r0 > 0 && yr > -0.8 ? 0.012 : 0; if (yr < -0.8 && pp.length && pp[pp.length - 1][3] === CALCA) { pp.push([YQU - 0.8 * s, (0.041 * kp + 0.016) * s, (0.043 * kp + 0.016) * s, CALCA]); pp.push([YQU - 0.8 * s, 0.04 * kp * s, 0.042 * kp * s, PELE]); }
       pp.push([YQU + yr * s, (r + f) * s, (r * 1.05 + f) * s, yr > -0.8 ? CALCA : PELE, dz * s]); }
-    const tp = tuboAneis(pp, 20, l * 0.092 * s, 0), iU = OI(p.qu), iJ = OI(p.jo), iPe = OI(p.pe);
+    const tp = tuboAneis(pp, OPC.q === 0 ? 10 : 20, l * 0.092 * s, 0), iU = OI(p.qu), iJ = OI(p.jo), iPe = OI(p.pe);
     malha.add(tp.geo, tp.mats, (x, y) => { const yr = y - YQU, ws = { [iU]: 1 }; mixW(ws, iJ, ss(-0.4 * s, -0.48 * s, yr)); mixW(ws, iPe, ss(-0.8 * s, -0.86 * s, yr)); mixW(ws, iQ, ss(-0.02 * s, 0.075 * s, yr) * 0.6); return fimW(ws); });
     const sp = geoSapato(s, !!o.botaAlta); for (const [geo, m] of [[sp.g, SAPATO], [sp.cano, SAPATO], [sp.sola, SOLA]]) { geo.translate(l * 0.092 * s, YPE, 0); malha.add(geo, m, fixo(p.pe)); } }
   // ----- cabeça esculpida com rosto pintado -----
   const r = (crianca ? 0.15 : fem ? 0.108 : 0.115) * s, fj = crianca ? 0.16 : fem ? 0.22 : o.guerreiro ? 0.24 : 0.3, ns = crianca ? 0.6 : fem ? 0.82 : 1;
-  const F = formaCabeca(r, fj, ns, fem, crianca), segC = OPC.q === 0 ? 56 : 96;
+  const F = formaCabeca(r, fj, ns, fem, crianca), segC = OPC.q === 0 ? 30 : 96;
   const gCab = cascaCabeca(F, 1, true, segC, Math.round(segC * 0.75)); gCab.translate(0, YC, 0.01 * s); malha.add(gCab, ROSTO, fixo(cabeca));
   for (const lx of [-1, 1]) { const ore = esfera(r * 0.2, 12, 10); ore.scale(0.4, 1, 0.66); const q = F(lx * 0.99, 0, -0.05, false, 1); ore.translate(q[0] * 0.98, -r * 0.03 + YC, q[2] + 0.01 * s - r * 0.02); malha.add(ore, PELE, fixo(cabeca));
     const ore2 = esfera(r * 0.08, 8, 6); ore2.scale(0.5, 1.6, 0.8); ore2.translate(q[0] * 1.05, -r * 0.0 + YC, q[2] + 0.01 * s - r * 0.06); malha.add(ore2, PELE, fixo(cabeca)); }
@@ -738,13 +738,13 @@ function pessoa(o) {
   // boca aberta (aparece quando fala)
   const qb = F(0, -0.455, 0.89, true, 1), bocaA = new THREE.Mesh(esfera(r * 0.12, 10, 6), M(0x3a1414, { roughness: 0.6 })); bocaA.position.set(0, qb[1], qb[2] - r * 0.015); bocaA.scale.set(1.25, 0.05, 0.35); cabeca.add(bocaA);
   // ----- cabelo (com fios) e barba -----
-  if (o.barba) { const bg = cascaCabeca(F, 1.025, true, 40, 30, 0, Math.PI, Math.PI * 0.6, Math.PI * 0.4), P = bg.attributes.position, ix = [];
+  if (o.barba) { const bg = cascaCabeca(F, 1.025, true, OPC.q === 0 ? 20 : 40, OPC.q === 0 ? 14 : 30, 0, Math.PI, Math.PI * 0.6, Math.PI * 0.4), P = bg.attributes.position, ix = [];
     const src = esfera(1, 40, 30, 0, Math.PI, Math.PI * 0.6, Math.PI * 0.4).attributes.position; const idx = bg.index.array;
     for (let i = 0; i < idx.length; i += 3) { let cxn = 0, cyn = 0; for (let k = 0; k < 3; k++) { cxn += src.getX(idx[i + k]) / 3; cyn += src.getY(idx[i + k]) / 3; } if (Math.abs(cxn) < 0.3 && cyn > -0.63) continue; if (Math.abs(cxn) > 0.75 && cyn > -0.5) continue; ix.push(idx[i], idx[i + 1], idx[i + 2]); }
     bg.setIndex(ix); const b = parte(bg, cabD, cabeca); b.userData.barba = true;
     const curva = new THREE.CatmullRomCurve3([[-0.22, -0.47], [-0.12, -0.375], [0, -0.365], [0.12, -0.375], [0.22, -0.47]].map(([a, c]) => new THREE.Vector3(...F(a, c, Math.sqrt(1 - a * a - c * c), true, 1.03))));
     parte(new THREE.TubeGeometry(curva, 20, r * 0.045, 8), cab, cabeca); }
-  if (o.careca) { const sc = new THREE.Mesh(cascaCabeca(F, 1.004, false, 30, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0x2a1a10, transparent: true, opacity: 0.14, depthWrite: false })); cabeca.add(sc); }
+  if (o.careca) { const sc = new THREE.Mesh(cascaCabeca(F, 1.004, false, OPC.q === 0 ? 16 : 30, OPC.q === 0 ? 8 : 14, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0x2a1a10, transparent: true, opacity: 0.14, depthWrite: false })); cabeca.add(sc); }
   else { const frente = o.tranca || o.topete ? 0.5 : o.rabo ? 0.3 : 0.42, nuca = o.tranca ? -0.35 : -0.5;
     const linha = (x, z) => z > 0 ? lerp(frente, -0.08, ss(0.2, 0.95, Math.abs(x))) - (o.rabo ? 0.0 : 0) : lerp(-0.08, nuca, ss(0, 0.8, -z));
     const topo = parte(cabeloCasca(F, o.topete ? 1.05 : 1.045, linha), cabD, cabeca);
@@ -777,10 +777,22 @@ function pessoa(o) {
   if (o.guerreiro) armadura(s, j, parte, piv, g, gr);
   if (o.equip === 'exploradora') equipExploradora(s, j, parte, piv, g, M);
   if (o.equip === 'lenco') equipLenco(s, j, parte, piv, g, M);
-  g.userData.j = j;
+  g.userData.j = j; juntarParados(g, j);
   return g; }
 
 // armadura do guerreiro: alça cruzada, ombreiras com espinhos, braçadeiras, cinto, avental, joelheiras, botas e machado
+// junta os enfeites parados (armadura, cinto, mochila...) de cada osso num pedaço só: o PC desenha bem menos vezes
+function juntarParados(g, j) { const prot = new Set(); const marca = o => { if (o && o.traverse) o.traverse(c => prot.add(c)); };
+  for (const k in g.userData) { const v = g.userData[k]; if (k === 'j') continue; (Array.isArray(v) ? v : [v]).forEach(marca); } (j.olhos || []).forEach(marca); marca(j.bocaA); marca(j.boca);
+  const ossos = []; g.traverse(o => { if (o.isBone) ossos.push(o); });
+  for (const os of ossos) { const lista = []; os.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(os.matrixWorld).invert();
+    const anda = o => { for (const c of o.children) { if (c.isBone || prot.has(c)) continue; if (c.isMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && c.visible && c.geometry.attributes.position) lista.push(c); if (!c.isMesh) anda(c); } }; anda(os);
+    const porMat = new Map(); for (const m of lista) { if (!porMat.has(m.material)) porMat.set(m.material, []); porMat.get(m.material).push(m); }
+    for (const [mt, ms] of porMat) { if (ms.length < 2) continue; let tot = 0; const gs = ms.map(m => { const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); gg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); tot += gg.attributes.position.count; return gg; });
+      const P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), U = new Float32Array(tot * 2); let v = 0;
+      for (const gg of gs) { const c = gg.attributes.position.count; P.set(gg.attributes.position.array, v * 3); if (gg.attributes.normal) N.set(gg.attributes.normal.array, v * 3); if (gg.attributes.uv) U.set(gg.attributes.uv.array, v * 2); v += c; gg.dispose(); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.computeBoundingSphere();
+      for (const m of ms) m.parent.remove(m); const nm = new THREE.Mesh(geo, mt); nm.castShadow = true; nm.receiveShadow = true; os.add(nm); } } }
 function armadura(s, j, parte, piv, g, gr) {
   const couro = mat(0x4a2e1a, { roughness: 0.7 }), couro2 = mat(0x6e4626, { roughness: 0.65 }), ferro = mat(0x8e9298, { metalness: 0.75, roughness: 0.32 }), ouro = mat(0xb48c3c, { metalness: 0.85, roughness: 0.28 });
   const espinho = (pai, x, y, z, rx, rz, t = 1) => { const e = parte(new THREE.ConeGeometry(0.022 * s * t, 0.1 * s * t, 8), ferro, pai, x, y, z); e.rotation.set(rx, 0, rz); return e; };
@@ -1447,7 +1459,7 @@ function predioAberto(P) { transfPredio(P); AB.predios.push(P); const { W, D, n 
     if (P.loja) { P.cx(ob, xp - 2.4, Y0 + 2.6, D, xp + 2.4, Y0 + 2.7, D + 1.4, P.loja.cor); P.cx(ob, xp - 2, Y0 + 2.75, D, xp + 2, Y0 + 3.15, D + 0.08, '#f0ece0'); placaLoja(P, P.loja.nome, xp, Y0 + 2.95, D + 0.09); } }
   else { P.sol(P.solCasca, xp - 0.7, Y0 + 2.4, D - t, xp + 0.7, Y0 + H_AND, D); }
   // degrau da entrada
-  P.cx(ob, xp - 1, 0, D, xp + 1, Y0, D + 0.5, 'concreto');
+  P.cx(ob, xp - 1, 0, D, xp + 1, Y0 + 0.03, D + 0.5, 'concreto');
   P.casca = ob.malha(true);
   // porta da frente (abre e fecha)
   if (!ruina) portaAberta(P, xp - 0.7, D - t / 2, 1.4, 2.4, Y0, 'frente', null);
@@ -1481,7 +1493,7 @@ function montarDentro(P) { const { W, D, n } = P, t = PAR, ob = new Obra(), sr =
   const sx = t, hx2 = t + 2.6, hz = 3.69, zP = clamp(D * 0.45, 5.2, D - 5), xM = W / 2, xp = W / 2;
   const cx = (...a) => P.cx(ob, ...a), sol = (...a) => P.sol(lst, ...a);
   // térreo
-  cx(t, 0, t, W - t, Y0, D - t, { py: piso0, resto: 'concreto' }); L.pisos.push(Object.assign({ y: Y0 }, (([a, b, c, d]) => ({ x1: a, z1: b, x2: c, z2: d }))(P.ret(t, t, W - t, D - t)))); Dn.piso = L.pisos[L.pisos.length - 1];
+  cx(t, 0, t, W - t, Y0 + 0.01, D - t, { py: piso0, resto: 'concreto' }); L.pisos.push(Object.assign({ y: Y0 + 0.01 }, (([a, b, c, d]) => ({ x1: a, z1: b, x2: c, z2: d }))(P.ret(t, t, W - t, D - t)))); Dn.piso = L.pisos[L.pisos.length - 1];
   const nAnd = ruina ? Math.min(n, 2) : n;
   for (let f = 0; f < nAnd; f++) { const y0 = Y0 + f * H_AND, pisoF = f === 0 ? piso0 : aband ? 'cimento' : f % 2 ? 'laminado' : 'ladrilho';
     // laje do andar de cima (menos no último, que é o telhado da casca)
@@ -1558,7 +1570,7 @@ function mobiliar(P, ob, Dn, tipo, x1, z1, x2, z2, y, evitar, andar) { const sr 
   const planta = (px, pz) => { const [wx, wz] = P.pt(px, pz); const vaso = new THREE.CylinderGeometry(0.2, 0.15, 0.4, 12); vaso.translate(wx, y + 0.2, wz); ob.geo('#a0583a', vaso);
     for (let k = 0; k < 7; k++) { const f = new THREE.PlaneGeometry(0.5, 0.5); f.rotateX(-0.5 - sr() * 0.6); f.rotateY(sr() * 6.3); f.translate(wx + rnd(-0.1, 0.1), y + 0.65 + sr() * 0.3, wz + rnd(-0.1, 0.1)); ob.geo('folhas', f); }
     P.sol(Dn.solidos, px - 0.2, y, pz - 0.2, px + 0.2, y + 0.4, pz + 0.2); };
-  const tapete = (tx, tz, tw, td, cor) => P.cx(ob, tx - tw / 2, y, tz - td / 2, tx + tw / 2, y + 0.012, tz + td / 2, { py: cor, resto: cor });
+  const tapete = (tx, tz, tw, td, cor) => P.cx(ob, tx - tw / 2, y, tz - td / 2, tx + tw / 2, y + 0.028, tz + td / 2, { py: cor, resto: cor });
   const balcao = (bx1, bz, bx2, dr) => { const pc = [[0, 0, -0.3, bx2 - bx1, 0.86, 0.3, '#e8e4dc'], [0, 0.86, -0.32, bx2 - bx1, 0.9, 0.32, 'pedra'], [0.5, 0.9, -0.2, 1.0, 0.91, 0.2, 'inox'], [0.72, 0.9, -0.28, 0.78, 1.2, -0.22, 'inox'], [0.72, 1.14, -0.25, 0.78, 1.18, -0.05, 'inox']];
     for (let k = 0; k + 0.6 <= bx2 - bx1; k += 0.6) pc.push([k + 0.29, 0.05, 0.3, k + 0.31, 0.82, 0.31, '#b8b4ac']);
     movel(P, ob, Dn, bx1, bz, dr, y, pc, [0, -0.32, bx2 - bx1, 0.32, 0.9]);
@@ -1750,8 +1762,8 @@ function montarCidade() { prepMA(); Object.assign(AB, { predios: [], props: [], 
   const ob = new Obra(), Lm = MAPA_LIM;
   // chão de terra/concreto embaixo de tudo + ruas de asfalto com faixas
   ob.caixa(-Lm - 40, -0.5, -Lm - 40, Lm + 40, 0, Lm + 40, { py: 'asfalto', resto: null });
-  for (const r of RUAS_AB) { for (let k = -Lm; k < Lm; k += 6) { if (RUAS_AB.some(q => Math.abs(k + 1.5 - q) < 6)) continue; ob.caixa(r - 0.08, 0, k, r + 0.08, 0.01, k + 3, { py: '#e8e4d8', resto: null }); ob.caixa(k, 0, r - 0.08, k + 3, 0.01, r + 0.08, { py: '#e8e4d8', resto: null }); }
-    for (const q of RUAS_AB) for (let k = -3.4; k <= 3.4; k += 0.9) { ob.caixa(r + k - 0.25, 0, q - 7.2, r + k + 0.25, 0.012, q - 5, { py: '#f0ece0', resto: null }); ob.caixa(r + k - 0.25, 0, q + 5, r + k + 0.25, 0.012, q + 7.2, { py: '#f0ece0', resto: null }); ob.caixa(q - 7.2, 0, r + k - 0.25, q - 5, 0.012, r + k + 0.25, { py: '#f0ece0', resto: null }); ob.caixa(q + 5, 0, r + k - 0.25, q + 7.2, 0.012, r + k + 0.25, { py: '#f0ece0', resto: null }); } }
+  for (const r of RUAS_AB) { for (let k = -Lm; k < Lm; k += 6) { if (RUAS_AB.some(q => Math.abs(k + 1.5 - q) < 6)) continue; ob.caixa(r - 0.08, 0, k, r + 0.08, 0.025, k + 3, { py: '#e8e4d8', resto: null }); ob.caixa(k, 0, r - 0.08, k + 3, 0.025, r + 0.08, { py: '#e8e4d8', resto: null }); }
+    for (const q of RUAS_AB) for (let k = -3.4; k <= 3.4; k += 0.9) { ob.caixa(r + k - 0.25, 0, q - 7.2, r + k + 0.25, 0.03, q - 5, { py: '#f0ece0', resto: null }); ob.caixa(r + k - 0.25, 0, q + 5, r + k + 0.25, 0.03, q + 7.2, { py: '#f0ece0', resto: null }); ob.caixa(q - 7.2, 0, r + k - 0.25, q - 5, 0.03, r + k + 0.25, { py: '#f0ece0', resto: null }); ob.caixa(q + 5, 0, r + k - 0.25, q + 7.2, 0.03, r + k + 0.25, { py: '#f0ece0', resto: null }); } }
   // quarteirões: calçada alta com meio-fio
   const faixas = [[-Lm, -54], [-46, -4], [4, 46], [54, Lm]];
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const [x1, x2] = faixas[i], [z1, z2] = faixas[k], tipo = i === 1 && k === 1 ? 'parque' : i === 2 && k === 1 ? 'ruina' : 'cidade';
@@ -1911,6 +1923,15 @@ function escada(o) { inter({ x: o.x, z: o.z, r: 1.6, once: false, txt: 'Subir a 
     NINA.pose = null; await moverNina([[s.x + 0.9, s.y, s.z + 0.2]], 0.5); soltarNina(); falar('Nina', ['Ufa! Subi!', 'Nem tive medo!', 'Lá de cima dá pra ver tudo!'][(Math.random() * 3) | 0]); }); } }); }
 
 function limparCena() { cena.traverse(o => { if (o.geometry) o.geometry.dispose(); }); cena = new THREE.Scene(); }
+// PC fraco: cada grupo parado do cenário (carro, poste, banco...) vira um pedaço só por material
+function juntarCena() { for (const g of cena.children.slice()) { if (!g.isGroup || Object.keys(g.userData).length || g.children.length < 2) continue;
+    if (!g.children.every(c => c.isMesh && !c.isSkinnedMesh && !c.isInstancedMesh && !c.children.length && c.visible && !Array.isArray(c.material) && Object.keys(c.userData).length === 0)) continue;
+    const porMat = new Map(); for (const m of g.children) { if (!porMat.has(m.material)) porMat.set(m.material, []); porMat.get(m.material).push(m); }
+    for (const [mt, ms] of porMat) { if (ms.length < 2) continue; let tot = 0; const gs = ms.map(m => { m.updateMatrix(); const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); gg.applyMatrix4(m.matrix); tot += gg.attributes.position.count; return gg; });
+      const P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), U = new Float32Array(tot * 2); let v = 0;
+      for (const gg of gs) { const c = gg.attributes.position.count; P.set(gg.attributes.position.array, v * 3); if (gg.attributes.normal) N.set(gg.attributes.normal.array, v * 3); if (gg.attributes.uv) U.set(gg.attributes.uv.array, v * 2); v += c; gg.dispose(); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.computeBoundingSphere();
+      const nm = new THREE.Mesh(geo, mt); nm.castShadow = ms.some(m => m.castShadow); nm.receiveShadow = true; for (const m of ms) g.remove(m); g.add(nm); } } }
 function montarCapitulo(n, cp) {
   geracao++; esperas.length = 0; tweens.length = 0; cutsceneAtiva = false; controleLivre = true; camOver = null; pausado = false;
   falaFila = []; falaAte = 0; try { speechSynthesis.cancel(); } catch (e) {} $('legenda').innerHTML = '';
@@ -1919,7 +1940,7 @@ function montarCapitulo(n, cp) {
   inimigos = []; AMIGOS.length = 0; J.escala = null; NINA.hop = null; J.empurrando = false;
   L.fontes = []; L.fumaca = sistemaParticulas([120, 260, 520, 640][OPC.q], false); L.fogo = sistemaParticulas([80, 160, 300, 360][OPC.q], true); L.vento = V3(0.5, 0, 0.2);
   FASES[n].montar(cp);
-  ambiente(L.amb);
+  ambiente(L.amb); if (OPC.q === 0) juntarCena();
   J.mesh = pessoa({ escala: 1.05, cores: CORES_RIC, barba: true, careca: true, guerreiro: true }); cena.add(J.mesh);
   NINA.mesh = pessoa({ escala: 0.68, cores: CORES_NINA, rabo: true, mangaCurta: true, crianca: true }); cena.add(NINA.mesh);
   J.mesh.traverse(o => { if (o.isMesh) o.castShadow = true; }); NINA.mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -1936,14 +1957,16 @@ function montarCapitulo(n, cp) {
 }
 function ambiente(a) {
   ceuMesh = ceu(a.ceu[0], a.ceu[1], a.ceu[2], a.solDir, a.nuv !== undefined ? a.nuv : a.lua ? 0.32 : a.escuro ? 0.7 : 0.45, a.briNuv !== undefined ? a.briNuv : a.lua ? 0.22 : a.escuro ? 0.1 : 1);
-  cena.fog = new THREE.FogExp2(new THREE.Color(a.neblina[0]), a.neblina[1]);
+  // PC fraco: enxerga menos longe (a neblina esconde) e o céu fica mais perto, assim desenha bem menos coisas
+  const fraco = OPC.q === 0; camera.far = fraco ? 115 : 400; camera.updateProjectionMatrix(); if (fraco) ceuMesh.scale.setScalar(0.3);
+  cena.fog = new THREE.FogExp2(new THREE.Color(a.neblina[0]), fraco ? Math.max(a.neblina[1], 0.013) : a.neblina[1]);
   hemi = new THREE.HemisphereLight(a.hemi[0], a.hemi[1], a.hemi[2]); cena.add(hemi);
   sol = new THREE.DirectionalLight(a.solCor, a.solInt); sol.castShadow = OPC.q > 0; const ts = [512, 1024, 2048, 2048][OPC.q];
   sol.shadow.mapSize.set(ts, ts); const sc = sol.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 140; sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
   L.solDir = a.solDir.clone().normalize(); cena.add(sol, sol.target);
   renderer.toneMappingExposure = a.exp; L.escuro = !!a.escuro;
   lanterna = new THREE.SpotLight(0xfff0d8, 0, 28, 0.42, 0.5, 1.3); cena.add(lanterna, lanterna.target);
-  if (a.lua) { const lua = new THREE.Mesh(new THREE.SphereGeometry(8, 20, 14), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, fog: false })); lua.position.copy(a.solDir.clone().normalize().multiplyScalar(250)); L.lua = lua; cena.add(lua); }
+  if (a.lua) { const lua = new THREE.Mesh(new THREE.SphereGeometry(8, 20, 14), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, fog: false })); lua.position.copy(a.solDir.clone().normalize().multiplyScalar(250)); if (OPC.q === 0) lua.scale.setScalar(0.36); L.lua = lua; cena.add(lua); }
 }
 
 // =================== FÍSICA ===================
@@ -2273,7 +2296,7 @@ async function iniciarCapitulo(n, cp, novo) {
 async function fimCapitulo() { if (cutsceneAtiva) return; await cutscene(async () => { SOM.objetivo(); falar('Nina', ['A gente conseguiu!', 'Ufa! Saímos!', 'Lá em cima é mais bonito!'][CAP - 1] || 'Conseguimos!'); await espera(1.6); });
   const prox = CAP + 1; FLAGS = {}; CAP = prox; SAVE.liberar(prox); SAVE.gravar({ cap: prox, cp: primeiroCp(prox), flags: {}, inv: copia(INV) }); iniciarCapitulo(prox, primeiroCp(prox), false); }
 async function final() { objetivo('', true); await cutscene(async () => { pararNina(); const y = L.relevo(0, -78); J.pos.set(-0.7, y, -78); J.rot = Math.PI; NINA.pos.set(0.7, L.relevo(0.7, -78), -78); NINA.rot = Math.PI;
-  camFoco(V3(0, y + 1, -230), V3(1.5, y + 2.3, -72.5)); musOn = true;
+  camera.far = 400; camera.updateProjectionMatrix(); cena.fog.density = Math.min(cena.fog.density, 0.006); camFoco(V3(0, y + 1, -230), V3(1.5, y + 2.3, -72.5)); musOn = true;
   falar('Nina', 'Ricardo... olha! Luzes! A cidade tem luz!', 4); await espera(4.3); falar('Ricardo', 'Chegamos, Nina. A gente conseguiu.', 3.5); await espera(3.8);
   falar('Nina', 'Você vai ficar comigo lá?', 3); await espera(3.3); falar('Ricardo', 'Sempre. Eu prometi, não prometi?', 3.6); await espera(3.6); NINA.pose = 'aceno'; await espera(2); await fadeTela(1, 2000); });
   // continua no capítulo 5: a cidade gigante
@@ -2366,7 +2389,7 @@ function atualizarCamera(dt) {
     if (t < dist) camera.position.copy(des); else camera.position.lerp(des, 1 - Math.exp(-dt * 16));
     camera.lookAt(alvo); }
   if (tremor > 0) { camera.position.x += rnd(-1, 1) * tremor * 0.15; camera.position.y += rnd(-1, 1) * tremor * 0.15; tremor = Math.max(0, tremor - dt * 1.5); }
-  if (ceuMesh) ceuMesh.position.copy(camera.position); if (L.lua) L.lua.position.copy(camera.position).addScaledVector(L.solDir, 250);
+  if (ceuMesh) ceuMesh.position.copy(camera.position); if (L.lua) L.lua.position.copy(camera.position).addScaledVector(L.solDir, OPC.q === 0 ? 90 : 250);
   if (sol) { sol.position.copy(J.pos).addScaledVector(L.solDir, 60); sol.target.position.copy(J.pos); }
 }
 
@@ -2397,6 +2420,9 @@ prepararMateriais();
 irMenu().then(() => { window.__pronto = true; });
 requestAnimationFrame(loop);
 // ganchos para testes automáticos
+window.__grupos = () => { const r = []; for (const g of cena.children) { if (!g.isGroup) continue; let n = 0, t = 0; g.traverseVisible(o => { if (o.isMesh) { n++; } }); if (n > 2) r.push(n + (g.children.some(c => c.isSkinnedMesh) ? " PESSOA" : "") + " @" + g.position.x.toFixed(0) + "," + g.position.z.toFixed(0)); } return r.sort((a, b) => parseInt(b) - parseInt(a)).slice(0, 12).join(" | ") + " || grupos:" + cena.children.filter(g => g.isGroup).length; };
+window.__perfil = () => { const r = {}; const add = (k, c, t) => { r[k] = r[k] || [0, 0, 0]; r[k][0]++; r[k][1] += c; r[k][2] += t; }; const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); cena.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine)) return; if (o.frustumCulled && o.geometry.boundingSphere && !fr.intersectsObject(o)) return; const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count, c = Array.isArray(o.material) ? Math.max(1, g.groups.length) : 1; let top = o; while (top.parent && top.parent !== cena) top = top.parent; const k = (o.isSkinnedMesh ? "skin:" : o.isInstancedMesh ? "inst:" : "") + (top.userData.nome || top.type) + (top === o ? "" : ">" + o.type); add(k, c, n / 3 * (o.isInstancedMesh ? o.count : 1)); }); return Object.entries(r).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([k, v]) => k + " n" + v[0] + " calls" + v[1] + " tris" + (v[2] | 0)); };
+window.__info = () => { const i = renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, luzes: (() => { let n = 0; cena.traverse(o => { if (o.isLight) n++; }); return n; })() }; };
 window.__jogo = { J, NINA, AMIGOS, AB, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, get tensao() { return tensao; }, get INV() { return INV; }, get FLAGS() { return FLAGS; }, get L() { return L; }, get cap() { return CAP; }, get inimigos() { return inimigos; }, get cutscene() { return cutsceneAtiva; }, get emJogo() { return emJogo; },
   iniciar: (n, cp, inv) => { FLAGS = {}; INV = Object.assign(novoInv(), inv || {}); return iniciarCapitulo(n, cp || primeiroCp(n), true); }, tp: (x, z, y) => { J.pos.set(x, y !== undefined ? y : chaoEm(x, z, 50), z); J.vy = 0; }, flags: o => Object.assign(FLAGS, o) };
 })();
