@@ -75,6 +75,42 @@ button { font-family: inherit; }
 .tb { width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(10,7,4,.45); color: #fff; font: 800 13px "Segoe UI", sans-serif; z-index: 2; }
 #t-a { right: 5vw; bottom: 8vh; } #t-b { right: calc(5vw + 80px); bottom: 5vh; } #t-x { right: calc(5vw + 30px); bottom: calc(8vh + 80px); } #t-y { right: calc(5vw + 110px); bottom: calc(5vh + 80px); }
 #t-p { right: 16px; top: 70px; width: 46px; height: 46px; border-radius: 10px; }
+
+/* celular / tela baixinha: tudo cabe na tela */
+#t-g { right: 16px; top: 124px; width: 46px; height: 46px; border-radius: 10px; font-size: 20px; display: none; }
+#menu { overflow: auto; }
+@media (max-height: 560px) {
+  #menu { align-items: center; padding: 3vh 5vw; background: linear-gradient(90deg, rgba(10,6,2,.82) 0%, rgba(10,6,2,.55) 60%, rgba(10,6,2,.2) 100%); }
+  #menu .cx { max-width: 900px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 5vw; row-gap: 4px; align-items: center; }
+  #menu h1 { grid-column: 1; grid-row: 1 / 4; font-size: clamp(32px, 15vh, 70px); }
+  #menu .sub { grid-column: 1; grid-row: 4; margin: 0; font-size: 15px; }
+  #menu .rodape { grid-column: 1; grid-row: 5 / 7; margin: 0; font-size: 11px; line-height: 1.4; }
+  #menu .op { grid-column: 2; font-size: 14px; padding: 8px 14px; letter-spacing: .1em; min-height: 36px; }
+  .painel .caixa { max-height: 94vh; padding: 14px 18px; width: min(94vw, 640px); }
+  .painel h2 { font-size: 20px; margin-bottom: 2px; }
+  .painel .op { padding: 8px 14px; font-size: 14px; }
+  .linha-op { padding: 9px 14px !important; font-size: 14px !important; min-height: 40px; box-sizing: border-box; }
+  #p-corpo { gap: 5px !important; }
+  #objetivo { left: 12px; top: 10px; max-width: 46vw; }
+  #objetivo small { font-size: 9px; }
+  #objetivo div { font-size: 13px; }
+  #legenda { bottom: 2vh; font-size: 14px; width: min(60vw, 560px); }
+  #dica { bottom: 20vh; font-size: 13px; }
+  #aviso { font-size: clamp(18px, 6vh, 30px); top: 34%; width: 70vw; }
+  #capitulo h2 { font-size: clamp(26px, 10vh, 48px); }
+  #t-stick { width: 118px; height: 118px; left: 3vw; bottom: 4vh; }
+  #t-stick i { width: 50px; height: 50px; margin: -25px; }
+  .tb { width: 56px; height: 56px; font-size: 11px; }
+  #t-a { right: 3vw; bottom: 5vh; } #t-b { right: calc(3vw + 66px); bottom: 3vh; } #t-x { right: calc(3vw + 22px); bottom: calc(5vh + 64px); } #t-y { right: calc(3vw + 88px); bottom: calc(3vh + 64px); }
+  #t-p { top: 10px; right: auto; left: calc(50% - 23px); }
+  #t-g { top: 10px; right: auto; left: calc(50% + 32px); }
+  #caderno .pag { max-height: 94vh !important; padding: 12px 16px 12px 70px !important; font-size: 14px; }
+  #caderno h2 { font-size: 19px !important; }
+  #mapa-ab { width: 96px !important; height: 96px !important; top: 8px !important; right: 8px !important; }
+  #mochila { top: 112px; right: 10px; transform: scale(.8); transform-origin: top right; }
+}
+#girar { display: none; }
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) { #girar { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; text-align: center; background: #120c06; color: #f6efe4; font: 700 22px "Segoe UI", sans-serif; padding: 30px; } #girar span { display: block; font-size: 64px; margin-bottom: 14px; } }
 </style>
 </head>
 <body>
@@ -118,9 +154,10 @@ button { font-family: inherit; }
   <div id="t-stick"><i></i></div>
   <button class="tb" id="t-a" type="button">AÇÃO</button><button class="tb" id="t-b" type="button">AGACHAR</button>
   <button class="tb" id="t-x" type="button">🔦</button><button class="tb" id="t-y" type="button">CORRER</button>
-  <button class="tb" id="t-p" type="button">☰</button>
+  <button class="tb" id="t-p" type="button">☰</button><button class="tb" id="t-g" type="button" title="Chamar / soltar os amigos">👥</button>
 </div>
 <div id="erro" hidden></div>
+<div id="girar"><div><span>📱↻</span>Vire o celular de lado<br>para jogar a Trilha Verde!</div></div>
 <script>
 // caçador de erros: se algo quebrar, mostra uma caixa vermelha para tirar foto e mandar
 (function () { let n = 0; const mostrar = t => { if (n++ > 3) return; const e = document.getElementById('erro'); if (!e) return; e.hidden = false; e.textContent += (e.textContent ? '\n' : '') + '⚠ ' + t; };
@@ -226,7 +263,7 @@ addEventListener('mousedown', e => { audio(); if (e.button === 2) mouseDir = tru
 addEventListener('mouseup', e => { if (e.button === 2) mouseDir = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 const temToque = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
-const TOQ = { mx: 0, my: 0, cx: 0, cy: 0, a: false, b: false, x: false, y: false, p: false };
+const TOQ = { mx: 0, my: 0, cx: 0, cy: 0, a: false, b: false, x: false, y: false, p: false, g: false, lt: {} };
 (() => { const st = $('t-stick'), bola = st.querySelector('i'); let id = null, c = null;
   st.addEventListener('pointerdown', e => { audio(); id = e.pointerId; const r = st.getBoundingClientRect(); c = [r.left + r.width / 2, r.top + r.height / 2]; st.setPointerCapture(id); mover(e); });
   const mover = e => { if (e.pointerId !== id) return; let dx = (e.clientX - c[0]) / 60, dy = (e.clientY - c[1]) / 60; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } TOQ.mx = dx; TOQ.my = dy; bola.style.transform = `translate(${dx * 44}px,${dy * 44}px)`; };
@@ -234,7 +271,7 @@ const TOQ = { mx: 0, my: 0, cx: 0, cy: 0, a: false, b: false, x: false, y: false
   const cam = $('t-cam'); let cid = null, ult = null; cam.addEventListener('pointerdown', e => { cid = e.pointerId; ult = [e.clientX, e.clientY]; cam.setPointerCapture(cid); });
   cam.addEventListener('pointermove', e => { if (e.pointerId !== cid) return; TOQ.cx += (e.clientX - ult[0]); TOQ.cy += (e.clientY - ult[1]); ult = [e.clientX, e.clientY]; });
   const cf = e => { if (e.pointerId === cid) cid = null; }; cam.addEventListener('pointerup', cf); cam.addEventListener('pointercancel', cf);
-  for (const [id2, k] of [['t-a', 'a'], ['t-b', 'b'], ['t-x', 'x'], ['t-y', 'y'], ['t-p', 'p']]) { const el = $(id2); el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); TOQ[k] = true; }); const up = () => { TOQ[k] = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } })();
+  for (const [id2, k] of [['t-a', 'a'], ['t-b', 'b'], ['t-x', 'x'], ['t-y', 'y'], ['t-p', 'p'], ['t-g', 'g']]) { const el = $(id2); el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); TOQ[k] = true; TOQ.lt[k] = true; }); const up = () => { TOQ[k] = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } })();
 // controle: escolhe o controle que está sendo mexido (ignora o "fantasma" dos receptores duplos)
 const PAD = { snap: {}, ativo: -1, hat: {} };
 const padsLista = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
@@ -254,15 +291,15 @@ function lerPad(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || 
 const ENT = { mx: 0, my: 0, cx: 0, cy: 0, acao: false, agachar: false, luz: false, correr: false, forte: false, pausa: false, ok: false, volta: false, cima: false, baixo: false, ant: {}, novo: {} };
 function lerEntrada() {
   const g = padAtual(), P = g ? lerPad(g) : null; if (P && (Math.abs(P.mx) + Math.abs(P.my) + Math.abs(P.cx) > 0.5 || P.A || P.B || P.X || P.Y)) usandoPad = true;
-  const t = k => teclas.has(k);
+  const t = k => teclas.has(k), tq = k => TOQ[k] || !!TOQ.lt[k];
   let mx = (t('d') || t('arrowright') ? 1 : 0) - (t('a') || t('arrowleft') ? 1 : 0), my = (t('s') || t('arrowdown') ? 1 : 0) - (t('w') || t('arrowup') ? 1 : 0);
   mx += TOQ.mx; my += TOQ.my; let cx = 0, cy = 0;
   if (P) { if (Math.abs(P.mx) > 0.18 || Math.abs(P.my) > 0.18) { mx += P.mx; my += P.my; } if (Math.abs(P.cx) > 0.15) cx += (P.cx - Math.sign(P.cx) * 0.15) / 0.85; if (Math.abs(P.cy) > 0.15) cy += (P.cy - Math.sign(P.cy) * 0.15) / 0.85; }
   const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
-  const v = { acao: t(' ') || t('e') || t('enter') || TOQ.a || !!(P && P.A), agachar: t('c') || t('control') || TOQ.b || !!(P && P.B), luz: t('f') || TOQ.x || !!(P && P.X), correr: t('shift') || TOQ.y || !!(P && P.Y),
-    forte: mouseDir || t('q') || !!(P && P.RB), pausa: t('escape') || t('p') || TOQ.p || !!(P && P.ST), ok: t('enter') || t(' ') || !!(P && P.OK), volta: t('escape') || t('backspace') || !!(P && P.VOLTA), cima: my < -0.6, baixo: my > 0.6, esq: mx < -0.6, dir: mx > 0.6, caderno: t('b') || !!(P && P.SEL), chamar: t('g') || !!(P && P.LB) };
+  const v = { acao: t(' ') || t('e') || t('enter') || tq('a') || !!(P && P.A), agachar: t('c') || t('control') || tq('b') || !!(P && P.B), luz: t('f') || tq('x') || !!(P && P.X), correr: t('shift') || tq('y') || !!(P && P.Y),
+    forte: mouseDir || t('q') || !!(P && P.RB), pausa: t('escape') || t('p') || tq('p') || !!(P && P.ST), ok: t('enter') || t(' ') || !!(P && P.OK), volta: t('escape') || t('backspace') || !!(P && P.VOLTA), cima: my < -0.6, baixo: my > 0.6, esq: mx < -0.6, dir: mx > 0.6, caderno: t('b') || !!(P && P.SEL), chamar: t('g') || tq('g') || !!(P && P.LB) };
   for (const k in v) { ENT.novo[k] = v[k] && !ENT.ant[k]; ENT[k] = v[k]; ENT.ant[k] = v[k]; }
-  ENT.mx = mx; ENT.my = my; ENT.cx = cx; ENT.cy = cy;
+  TOQ.lt = {}; ENT.mx = mx; ENT.my = my; ENT.cx = cx; ENT.cy = cy;
 }
 const glifo = acao => usandoPad ? { acao: '✕', agachar: '○', luz: '□', correr: '△', forte: 'RB' }[acao] : { acao: 'E', agachar: 'C', luz: 'F', correr: 'Shift', forte: 'Q' }[acao];
 // texturas de fotos reais (Poly Haven, CC0)
@@ -1750,7 +1787,7 @@ function atualizarPedestres(dt) { for (const p of AB.pedestres) { const d = Math
 // ---------- mapinha ----------
 let mapaAb = null, mapaBase = null;
 const MAPA_LIM = 96;
-function prepararMapa() { if (!mapaAb) { mapaAb = document.createElement('canvas'); mapaAb.width = mapaAb.height = 150; mapaAb.style.cssText = 'position:fixed;right:12px;top:12px;width:150px;height:150px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:30;display:none;pointer-events:none'; document.body.appendChild(mapaAb); window.mapaAb = mapaAb; }
+function prepararMapa() { if (!mapaAb) { mapaAb = document.createElement('canvas'); mapaAb.id = 'mapa-ab'; mapaAb.width = mapaAb.height = 150; mapaAb.style.cssText = 'position:fixed;right:12px;top:12px;width:150px;height:150px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:30;display:none;pointer-events:none'; document.body.appendChild(mapaAb); window.mapaAb = mapaAb; }
   mapaBase = document.createElement('canvas'); mapaBase.width = mapaBase.height = 384; const g = mapaBase.getContext('2d'), LM = AB.lim || MAPA_LIM, E = v => (v + LM) / (LM * 2) * 384;
   g.fillStyle = AB.mapaFundo || '#4a5a3a'; g.fillRect(0, 0, 384, 384);
   for (const r of AB.mapaRects || []) { g.fillStyle = r.cor; g.fillRect(E(r.x1), E(r.z1), E(r.x2) - E(r.x1), E(r.z2) - E(r.z1)); }
@@ -1994,7 +2031,7 @@ function ligarMotor() { if (!AC || motor) return; try { const o = AC.createOscil
 function somMotor(v) { if (!motor || !AC) return; const t = AC.currentTime, r = 36 + Math.abs(v) * 4.2; motor.o.frequency.setTargetAtTime(r, t, 0.08); motor.o2.frequency.setTargetAtTime(r * 0.5, t, 0.08); motor.f.frequency.setTargetAtTime(260 + Math.abs(v) * 45, t, 0.1);
   motor.g.gain.setTargetAtTime(pausado || !AB.dirigindo ? 0 : 0.04 + Math.abs(v) * 0.0025, t, 0.1); }
 function desligarMotor() { if (!motor) return; const m = motor; motor = null; try { m.g.gain.setTargetAtTime(0, AC.currentTime, 0.08); setTimeout(() => { try { m.o.stop(); m.o2.stop(); } catch (e) {} }, 700); } catch (e) {} }
-function pararCarro() { desligarMotor(); J.dirigindo = false; if (AB) AB.dirigindo = null; if (cadBtn) cadBtn.style.display = 'none'; if (cadernoAberto) { cadEl.hidden = true; cadernoAberto = false; } }
+function pararCarro() { const tg = $('t-g'); if (tg) tg.style.display = 'none'; desligarMotor(); J.dirigindo = false; if (AB) AB.dirigindo = null; if (cadBtn) cadBtn.style.display = 'none'; if (cadernoAberto) { cadEl.hidden = true; cadernoAberto = false; } }
 const companheiros = () => [NINA].concat(AMIGOS);
 function entrarCarro(C, chegada) { if (AB.segurando) soltarSegurado(); vidaLargarTudo(); if (AB.sentado) levantar(); AB.dirigindo = C; J.dirigindo = true; controleLivre = false; C.v = chegada ? 7 : 0; C.camT = 0; C.freando = false;
   const i = L.solidos.indexOf(C.sol); if (i >= 0) L.solidos.splice(i, 1);
@@ -2046,7 +2083,7 @@ function tickMundo2(dt) { tickCarro(dt); tickVida(dt);
     if (emJogo && !cutsceneAtiva && !AB.dirigindo && Math.hypot(c.x - J.pos.x, c.z - J.pos.z) < 1.15 && Math.abs(c.y - (J.pos.y + 0.6)) < 1.3) pegarColeta(c); }
   const s = AB.saida; if (s && emJogo && !cutsceneAtiva && !painelAtual && !pausado && s.fora(J.pos.x, J.pos.z)) { if (AB.dirigindo) abrirViagem(); else if (AB.apeT < tempo) { AB.apeT = tempo + 6; aviso('🚶 É longe demais para ir a pé! Volte e pegue um carro.'); } }
   if (AB.zona === 'rio' && !MS.cristo && emJogo && Math.hypot(J.pos.x, J.pos.z + 58) < 15 && J.pos.y > 25) { MS.cristo = true; gravarMundo(); SOM.objetivo(); aviso('⛰️ Você chegou no Cristo Redentor!'); falar('Nina', 'Ele é GIGANTE! E dá para ver o mar inteirinho daqui!'); atualizarObjetivoMundo(false); fogosArtificio(); }
-  if (cadBtn) cadBtn.style.display = emJogo ? '' : 'none'; }
+  if (cadBtn) cadBtn.style.display = emJogo ? '' : 'none'; const tg = $('t-g'); if (tg && tg.style.display !== 'block') tg.style.display = 'block'; }
 
 // ---------- muros em volta e placas ----------
 function muros(Lm, aberturas, tex = 'tijolo2', semVisual = []) { const mb = new Obra(), corta = (lado, a, b) => { let r = [[a, b]]; for (const g of aberturas.filter(g => g.lado === lado)) r = r.flatMap(([p, q]) => g.a2 <= p || g.a1 >= q ? [[p, q]] : [[p, g.a1], [g.a2, q]].filter(([u, v]) => v - u > 0.1)); return r; };
@@ -2882,7 +2919,7 @@ let painelAtual = null;
 function marcar() { if (!painelAtual) return; painelAtual.linhas.forEach((l, i) => l.el.classList.toggle('foco', i === painelAtual.foco)); const el = painelAtual.linhas[painelAtual.foco]; if (el) el.el.scrollIntoView({ block: 'nearest' }); }
 function abrirPainel(tit, itens, volta) { $('p-tit').textContent = tit; const corpo = $('p-corpo'); corpo.innerHTML = '';
   const linhas = itens.map((it, i) => { const el = document.createElement('div'); el.className = 'linha-op'; const rot = () => { el.innerHTML = ''; const s = document.createElement('span'); s.textContent = it.txt; el.appendChild(s); if (it.val) { const b = document.createElement('b'); b.textContent = (it.dir ? '◀ ' : '') + it.val() + (it.dir ? ' ▶' : ''); el.appendChild(b); } }; rot();
-    el.addEventListener('click', ev => { audio(); painelAtual.foco = i; marcar(); if (it.ok) it.ok(); else if (it.dir) { const r = el.getBoundingClientRect(); (ev.clientX < r.left + r.width * 0.6 && it.esq ? it.esq : it.dir)(); painelAtual.linhas.forEach(x => x.rot()); SOM.clique(); } }); corpo.appendChild(el); return { el, it, rot }; });
+    el.addEventListener('click', ev => { audio(); painelAtual.foco = i; marcar(); if (it.ok) it.ok(); else if (it.dir) { const vb = el.querySelector('b'), r = vb ? vb.getBoundingClientRect() : el.getBoundingClientRect(); (vb && ev.clientX < r.left + 34 && it.esq ? it.esq : it.dir)(); painelAtual.linhas.forEach(x => x.rot()); SOM.clique(); } }); corpo.appendChild(el); return { el, it, rot }; });
   $('painel').hidden = false; painelAtual = { linhas, foco: 0, volta }; marcar(); }
 function fecharPainel() { $('painel').hidden = true; painelAtual = null; }
 function painelEntrada() { const p = painelAtual; if (!p) return false; const l = p.linhas[p.foco];
