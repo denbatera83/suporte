@@ -1,7 +1,7 @@
 import { world, system, ItemStack, EntityDamageCause } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Player} Player */
 // ABISMO AZUL para Minecraft — equipamentos de mergulho, submarino ORCA, sonar e os perigos do fundo do mar.
-const ORCA = "ryan:orca", MEDUSA = "ryan:medusa_lume", SERPENTE = "ryan:serpente_lanterna";
+const ORCA = "ryan:orca", TORPEDO = "ryan:torpedo", MEDUSA = "ryan:medusa_lume", SERPENTE = "ryan:serpente_lanterna";
 const NOMES = {
   "ryan:peixe_pipoca": "Peixe-pipoca", "ryan:peixe_lanterninha": "Peixe-lanterninha", "ryan:mordisco": "§cMordisco",
   "ryan:raia_vela": "Raia-vela", "ryan:medusa_lume": "§dMedusa-lume", "ryan:baleia_gentil": "§bBaleia-gentil",
@@ -69,6 +69,11 @@ function usar(j, id) {
       if (!pode(j, id, 6)) return;
       const on = !motor.get(j.id); motor.set(j.id, on); som(o, "random.click", 1, on ? 1.4 : 0.8); break;
     }
+    case "ryan:lancador": {
+      const o = orcaDe(j); if (!o) { barra(j, "§eEntre na ORCA para lançar torpedos!"); return; }
+      if (!pode(j, id, 14)) return;
+      lancarTorpedo(j, o); break;
+    }
     case "ryan:faca_mergulho": break;
     default: break;
   }
@@ -123,11 +128,61 @@ function tickOrca() {
     }
   }
 }
-function darManche(j) { // quem entra na ORCA ganha o Manche
-  const c = j.getComponent("minecraft:inventory").container;
-  for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it && it.typeId === "ryan:manche") return; }
-  c.addItem(new ItemStack("ryan:manche", 1)); barra(j, "§aVocê ganhou o MANCHE da ORCA! Use ele para ligar o motor.");
+/** @param {Player} j */
+function darManche(j) { // quem entra na ORCA ganha o Manche e o Lança-torpedos
+  const c = /** @type {import("@minecraft/server").EntityInventoryComponent} */ (j.getComponent("minecraft:inventory")).container;
+  for (const [id, msg] of [["ryan:manche", "§aVocê ganhou o MANCHE da ORCA! Use ele para ligar o motor."], ["ryan:lancador", "§cVocê ganhou o LANÇA-TORPEDOS! Use para atirar mísseis."]]) {
+    let tem = false;
+    for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it && it.typeId === id) { tem = true; break; } }
+    if (!tem) { c.addItem(new ItemStack(id, 1)); barra(j, msg); }
+  }
 }
+
+// ---------------- TORPEDOS (mísseis teleguiados) ----------------
+const torpedos = new Map(); // id -> { e, idade, dir, orca, dono }
+function lancarTorpedo(j, o) {
+  const d = j.getViewDirection(), p = o.location;
+  const saida = { x: p.x + d.x * 2.6, y: p.y + 0.4 + d.y * 2.6, z: p.z + d.z * 2.6 };
+  const t = o.dimension.spawnEntity(TORPEDO, saida);
+  try { t.setRotation({ x: 0, y: j.getRotation().y }); } catch (e) {}
+  torpedos.set(t.id, { e: t, idade: 0, dir: { x: d.x, y: d.y, z: d.z }, orca: o.id, dono: j.id });
+  som(o, "firework.launch", 1.5, 0.7); som(o, "mob.blaze.shoot", 0.8, 1.4);
+  barra(j, "§c>>> TORPEDO LANÇADO! >>>");
+}
+system.runInterval(() => seguro("torpedos", tickTorpedos), 1);
+function tickTorpedos() {
+  for (const [id, tp] of torpedos) {
+    const t = tp.e; tp.idade++;
+    if (!t.isValid()) { torpedos.delete(id); continue; }
+    const l = t.location, dim = t.dimension, agua = naAgua(t), vel = agua ? 0.9 : 0.6;
+    // procura o monstro mais perto na frente e vira devagar para ele (teleguiado)
+    if (tp.idade > 4) {
+      let melhor, md = 22;
+      for (const e of dim.getEntities({ location: l, maxDistance: 22, families: ["monster"] })) {
+        const dx = e.location.x - l.x, dy = e.location.y + 0.5 - l.y, dz = e.location.z - l.z, dist = Math.hypot(dx, dy, dz) || 1;
+        const frente = (dx * tp.dir.x + dy * tp.dir.y + dz * tp.dir.z) / dist;
+        if (frente > 0.2 && dist < md) { md = dist; melhor = { x: dx / dist, y: dy / dist, z: dz / dist }; }
+      }
+      if (melhor) { const k = 0.18; tp.dir = norm({ x: tp.dir.x * (1 - k) + melhor.x * k, y: tp.dir.y * (1 - k) + melhor.y * k, z: tp.dir.z * (1 - k) + melhor.z * k }); }
+    }
+    if (!agua) tp.dir = norm({ x: tp.dir.x, y: tp.dir.y - 0.03, z: tp.dir.z }); // fora d'água ele cai um pouco
+    try { t.clearVelocity(); t.applyImpulse({ x: tp.dir.x * vel, y: tp.dir.y * vel, z: tp.dir.z * vel }); } catch (e) {}
+    if (tp.idade % 2 === 0) try { dim.spawnParticle(agua ? "minecraft:basic_bubble_particle" : "minecraft:basic_smoke_particle", l); } catch (e) {}
+    // bateu?
+    const prox = { x: l.x + tp.dir.x * 0.9, y: l.y + 0.2 + tp.dir.y * 0.9, z: l.z + tp.dir.z * 0.9 };
+    let bloco = false;
+    try { const b = dim.getBlock(prox); bloco = !!b && !b.isAir && !b.isLiquid && b.typeId !== "minecraft:water"; } catch (e) {}
+    const alvo = tp.idade > 3 && dim.getEntities({ location: l, maxDistance: 1.8 })
+      .some(o => o.id !== t.id && o.id !== tp.orca && o.id !== tp.dono && o.typeId !== TORPEDO && o.typeId !== "minecraft:item");
+    if (bloco || alvo || tp.idade > 120) {
+      t.remove(); torpedos.delete(id);
+      dim.createExplosion(l, 2.6, { breaksBlocks: false, causesFire: false, allowUnderwater: true });
+      for (const e of dim.getEntities({ location: l, maxDistance: 4, families: ["monster"] })) try { e.applyDamage(14); } catch (err) {}
+      try { dim.spawnParticle("minecraft:huge_explosion_emitter", l); } catch (e) {}
+    }
+  }
+}
+const norm = v => { const n = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / n, y: v.y / n, z: v.z / n }; };
 // ORCA sem ninguém fora d'água afunda devagar (não fica voando)
 system.runInterval(() => seguro("orca parada", () => {
   for (const nome of ["overworld", "nether", "the_end"]) {
@@ -177,6 +232,6 @@ world.afterEvents.playerSpawn.subscribe(({ player: j, initialSpawn }) => {
   system.runTimeout(() => seguro("ola", () => {
     j.sendMessage("§b~~~ ABISMO AZUL ativado! ~~~");
     j.sendMessage("§fCriaturas novas nos oceanos. Digite §e/function abismo §fpara ganhar o kit de mergulho (precisa de comandos ativados).");
-    j.sendMessage("§fNa ORCA: use o §eMANCHE §fpara ligar o motor, §eOLHE §fpara onde quer ir, §eAGACHE §fpara sair.");
+    j.sendMessage("§fNa ORCA: use o §eMANCHE §fpara ligar o motor, o §cLANÇA-TORPEDOS §fpara atirar mísseis, §eOLHE §fpara onde quer ir, §eAGACHE §fpara sair.");
   }), 60);
 });

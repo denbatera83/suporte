@@ -53,6 +53,14 @@ tile('olho_lume', 20, (255, 50, 60), None, lambda x, y, a: g.rectangle([x + 6, y
 tile('raia', 21, (50, 100, 190), (30, 60, 130), pontos((140, 230, 255), 4))
 tile('osso', 22, (225, 215, 190), (170, 160, 135))
 tile('pipoca', 23, (255, 225, 90), None, lambda x, y, a: [g.ellipse([x + i, y + j, x + i + 3, y + j + 3], (255, 255, 245, a)) for i, j in ((2, 2), (9, 4), (4, 10), (11, 11))])
+tile('branco_liso', 24, (238, 242, 247))
+tile('vidro_liso', 25, (150, 215, 245))
+tile('laranja_liso', 26, (255, 125, 25))
+tile('cinza_liso', 27, (120, 128, 140))
+tile('torpedo_vermelho', 28, (220, 40, 45))
+tile('fogo_lume', 29, (255, 170, 60), brilha=True)
+tile('preto_liso', 30, (30, 32, 38))
+x, y = 31 % 8 * 16, 31 // 8 * 16; TILES['vidro_transp'] = (x, y); g.rectangle([x, y, x + 15, y + 15], fill=(160, 225, 255, 110)); g.line([x + 3, y + 3, x + 8, y + 3], (255, 255, 255, 200))
 os.makedirs(f'{RP}/textures/entity', exist_ok=True); im.save(f'{RP}/textures/entity/abismo.png')
 
 def cubo(origem, tam, cor, **k):
@@ -62,6 +70,18 @@ def cubo(origem, tam, cor, **k):
 def esp(c):  # espelha da esquerda para a direita
     o, s = c["origin"], c["size"]; return {**c, "origin": [-o[0] - s[0], o[1], o[2]]}
 def par(c): return [c, esp(c)]
+def elipsoide(cx, cy, cz, rx, ry, rz, cor, passo=2, faixa=None):
+    # bola/ovo feito de fatias: cada fatia tem 3 retângulos em cruz -> parece redondo
+    cubos = []; z = -rz
+    while z < rz - 0.01:
+        p = min(passo, rz - z); t = (z + p / 2) / rz; k = max(0.0, 1 - t * t) ** 0.5
+        ax, ay = rx * k, ry * k
+        for fw, fh in ((1.0, 0.42), (0.88, 0.76), (0.55, 1.0)):
+            w2, h2 = ax * fw, ay * fh
+            if w2 > 0.15 and h2 > 0.15: cubos.append(cubo([cx - w2, cy - h2, cz + z], [2 * w2, 2 * h2, p], cor))
+        if faixa and abs(t) < 0.88: cubos.append(cubo([cx - ax - 0.15, cy - 1.2, cz + z], [2 * ax + 0.3, 2.4, p], faixa))
+        z += p
+    return cubos
 
 # =====================================================================================
 # MODELOS 3D (a frente do bicho fica no -Z)
@@ -107,16 +127,27 @@ MODELOS['serpente_lanterna'] = [
   {"name": "lanterna", "parent": "cabeca", "pivot": [0, 20, -30], "cubes": [cubo([-0.5, 20, -30], [1, 10, 1], 'teal_escuro'), cubo([-0.5, 29, -37], [1, 1, 8], 'teal_escuro'), cubo([-2, 25, -41], [4, 4, 4], 'amarelo_lume')]},
   seg(1, -14, 16, 15, 20, 'corpo'), seg(2, 6, 14, 13, 20, 'seg1'), seg(3, 26, 12, 11, 20, 'seg2'), seg(4, 46, 10, 9, 18, 'seg3'), seg(5, 64, 8, 7, 16, 'seg4'),
   {"name": "cauda", "parent": "seg5", "pivot": [0, 12, 80], "cubes": [cubo([-3, 9.5, 80], [6, 5, 12], 'teal_escuro'), cubo([-0.5, 5, 86], [1, 14, 12], 'roxo'), cubo([-0.7, 11, 82], [1.4, 2, 14], 'amarelo_lume')]}]
-helice = lambda nome, x: {"name": nome, "parent": "casco", "pivot": [x, 10, 21], "cubes": [cubo([x - 0.5, 5, 20.5], [1, 10, 1], 'laranja_sub'), cubo([x - 5, 9.5, 20.5], [10, 1, 1], 'laranja_sub')]}
+helice = lambda nome, x: {"name": nome, "parent": "casco", "pivot": [x, 7, 16.5], "cubes": [cubo([x - 0.5, 2.5, 16], [1, 9, 1], 'laranja_liso'), cubo([x - 4.5, 6.5, 16], [9, 1, 1], 'laranja_liso'), cubo([x - 1, 6, 15.5], [2, 2, 1.5], 'preto_liso')]}
 MODELOS['orca'] = [
-  {"name": "casco", "pivot": [0, 10, 0], "cubes": [cubo([-12, 2, -20], [24, 18, 40], 'branco'), cubo([-12.3, 8, -20], [24.6, 3, 40], 'laranja_sub'),
-     cubo([-10, 4, -30], [20, 14, 10], 'vidro'), cubo([-8, 0, -16], [16, 2, 30], 'metal'), cubo([-5, 20, -4], [10, 3, 10], 'metal'),
-     *par(cubo([-12.5, 14, -22], [1, 2, 2], 'amarelo_lume')), *par(cubo([-8, 6, -30.4], [4, 3, 0.5], 'amarelo_lume')),
-     *par(cubo([-18, 6, 4], [6, 8, 16], 'metal')), *par(cubo([-18.2, 9, 6], [6.4, 1, 12], 'laranja_sub')), cubo([-0.5, 20, 10], [1, 6, 8], 'laranja_sub')]},
-  helice('helice_e', -15), helice('helice_d', 15)]
-
+  {"name": "casco", "pivot": [0, 10, 0], "cubes": [
+     *elipsoide(0, 10, 2, 11, 9, 21, 'branco_liso', faixa='laranja_liso'),                 # casco em forma de ovo
+     *elipsoide(0, 18.5, 6, 3.5, 1.6, 6, 'cinza_liso'),                                    # escotilha em cima
+     *elipsoide(13, 7, 6, 3.2, 3.2, 9, 'cinza_liso'), *elipsoide(-13, 7, 6, 3.2, 3.2, 9, 'cinza_liso'),   # motores dos lados
+     *par(cubo([-13.5, 6, 14.6], [2, 2, 0.6], 'fogo_lume')),                               # fogo azulado dos motores
+     *par(cubo([-12, 6.6, 0], [2, 1, 4], 'cinza_liso')),                                   # braço que liga o motor
+     *elipsoide(7, 2, -3, 1.6, 1.6, 8, 'cinza_liso', 1.5), *elipsoide(-7, 2, -3, 1.6, 1.6, 8, 'cinza_liso', 1.5),  # tubos de torpedo
+     *par(cubo([-7.9, 1.1, -11.6], [1.8, 1.8, 1], 'torpedo_vermelho')),
+     cubo([-0.6, 17, 14], [1.2, 7, 8], 'laranja_liso', pivot=[0, 17, 18], rotation=[-25, 0, 0]),    # barbatana de cima
+     *par(cubo([-19, 9.4, 13], [7, 1.2, 6], 'laranja_liso', pivot=[-12, 10, 16], rotation=[0, -20, 0])),  # barbatanas dos lados
+     *par(cubo([-7.5, 5, -19.6], [2.4, 2, 1], 'amarelo_lume')),                           # faróis
+     cubo([-0.5, 19, 9], [1, 4, 1], 'preto_liso'), cubo([-1, 22.5, 8.5], [2, 1, 2], 'olho_lume')]},  # antena com luz
+  {"name": "vidro", "parent": "casco", "pivot": [0, 12, -14], "cubes": elipsoide(0, 12, -13, 8.6, 8, 10, 'vidro_transp', 1.5)},
+  helice('helice_e', -13), helice('helice_d', 13)]
+MODELOS['torpedo'] = [
+  {"name": "corpo", "pivot": [0, 2, 0], "cubes": [*elipsoide(0, 2, 0, 1.6, 1.6, 6, 'cinza_liso', 1), *elipsoide(0, 2, -4.6, 1.5, 1.5, 2, 'torpedo_vermelho', 1),
+     cubo([-0.25, -0.5, 3], [0.5, 5, 2.5], 'laranja_liso'), cubo([-2.5, 1.75, 3], [5, 0.5, 2.5], 'laranja_liso'), cubo([-0.8, 1.2, 5.6], [1.6, 1.6, 1.2], 'fogo_lume')]}]
 GEO = {'peixe_pipoca': (1, 1, 0.5), 'peixe_lanterninha': (1, 1, 0.5), 'mordisco': (1.5, 1, 0.5), 'raia_vela': (3, 2, 0.5), 'medusa_lume': (1.5, 2, 1),
-       'baleia_gentil': (8, 4, 1.5), 'serpente_lanterna': (12, 5, 1.5), 'orca': (4, 3, 1)}
+       'baleia_gentil': (8, 4, 1.5), 'serpente_lanterna': (12, 5, 1.5), 'orca': (4, 3, 1), 'torpedo': (1, 1, 0.2)}
 for nome, ossos in MODELOS.items():
     vb = GEO[nome]
     w(f'{RP}/models/entity/{nome}.geo.json', {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": f"geometry.ryan_{nome}", "texture_width": 128, "texture_height": 64,
@@ -137,15 +168,18 @@ ANIM = {
                                     "cauda": {"rotation": [0, f"math.sin({t} * 180 - 330) * 22", 0]}, "cabeca": {"rotation": [0, f"math.sin({t} * 180 + 50) * 8", 0]},
                                     "lanterna": {"rotation": [f"math.sin({t} * 240) * 10", 0, 0]}, "mandibula": {"rotation": [f"math.abs(math.sin({t} * 90)) * 8", 0, 0]}},
   "animation.ryan.serpente.atacar": {"mandibula": {"rotation": [f"20 + math.abs(math.sin({t} * 400)) * 20", 0, 0]}},
+  "animation.ryan.torpedo.girar": {"corpo": {"rotation": [0, 0, f"{t} * 720"]}},
   "animation.ryan.orca.helice": {"helice_e": {"rotation": [0, 0, f"{t} * 900"]}, "helice_d": {"rotation": [0, 0, f"-{t} * 900"]}},
 }
 w(f'{RP}/animations/abismo.animation.json', {"format_version": "1.8.0", "animations": {k: {"loop": True, "bones": v} for k, v in ANIM.items()}})
 
 def cliente(nome, anims, roda, ovo, escala=None):
-    d = {"identifier": f"ryan:{nome}", "materials": {"default": "entity_emissive_alpha"}, "textures": {"default": "textures/entity/abismo"},
+    d = {"identifier": f"ryan:{nome}", "materials": {"default": "entity_emissive_alpha", "vidro": "entity_alphablend"}, "textures": {"default": "textures/entity/abismo"},
          "geometry": {"default": f"geometry.ryan_{nome}"}, "animations": anims, "scripts": {"animate": roda}, "render_controllers": ["controller.render.default"],
-         "spawn_egg": {"base_color": ovo[0], "overlay_color": ovo[1]}}
+         "spawn_egg": {"base_color": ovo[0], "overlay_color": ovo[1]} if ovo else {}}
     if escala: d["scripts"]["scale"] = escala
+    if nome == 'orca': d["render_controllers"] = ["controller.render.ryan_orca"]
+    if not ovo: del d["spawn_egg"]
     return {"format_version": "1.10.0", "minecraft:client_entity": {"description": d}}
 CLIENTE = {
   'peixe_pipoca': ({"nadar": "animation.ryan.peixe.nadar"}, ["nadar"], ('#ffd646', '#ff8c28')),
@@ -156,8 +190,12 @@ CLIENTE = {
   'baleia_gentil': ({"nadar": "animation.ryan.baleia.nadar"}, ["nadar"], ('#5f738c', '#c8d2dc')),
   'serpente_lanterna': ({"nadar": "animation.ryan.serpente.nadar", "atacar": "animation.ryan.serpente.atacar"}, ["nadar", {"atacar": "query.has_target"}], ('#14464b', '#fff078')),
   'orca': ({"helice": "animation.ryan.orca.helice"}, [{"helice": "query.has_rider"}], ('#ebf0f5', '#ff7814')),
+  'torpedo': ({"girar": "animation.ryan.torpedo.girar"}, ["girar"], None),
 }
 ESCALA = {'serpente_lanterna': "1.5"}
+# a ORCA usa vidro transparente na bolha da frente (dá pra ver quem está dentro)
+w(f'{RP}/render_controllers/orca.render_controllers.json', {"format_version": "1.8.0", "render_controllers": {"controller.render.ryan_orca": {
+  "geometry": "Geometry.default", "textures": ["Texture.default"], "materials": [{"*": "Material.default"}, {"vidro": "Material.vidro"}]}}})
 for nome, (an, ro, ovo) in CLIENTE.items():
     w(f'{RP}/entity/{nome}.entity.json', cliente(nome, an, ro, ovo, ESCALA.get(nome)))
 
@@ -210,8 +248,14 @@ w(f'{BP}/entities/orca.json', {"format_version": "1.20.80", "minecraft:entity": 
     "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "suffocate_time": 0, "total_supply": 15, "generates_bubbles": False},
     "minecraft:rideable": {"seat_count": 1, "family_types": ["player"], "interact_text": "Entrar na ORCA", "pull_in_entities": False,
                            "seats": {"position": [0, 0.25, -0.5], "lock_rider_rotation": 0}},
-    "minecraft:damage_sensor": {"triggers": [nada("fall"), nada("drowning"), nada("suffocation"), nada("fly_into_wall")]}}}})
+    "minecraft:damage_sensor": {"triggers": [nada("fall"), nada("drowning"), nada("suffocation"), nada("fly_into_wall"), nada("entity_explosion"), nada("block_explosion")]}}}})
 
+w(f'{BP}/entities/torpedo.json', {"format_version": "1.20.80", "minecraft:entity": {
+  "description": {"identifier": "ryan:torpedo", "is_spawnable": False, "is_summonable": True, "is_experimental": False},
+  "components": {"minecraft:type_family": {"family": ["torpedo"]}, "minecraft:collision_box": {"width": 0.4, "height": 0.4}, "minecraft:health": {"value": 1, "max": 1},
+    "minecraft:physics": {"has_gravity": False, "has_collision": True}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+    "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "suffocate_time": 0, "total_supply": 15, "generates_bubbles": False},
+    "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": False}]}}}})
 # o que cada bicho solta
 def loot(itens): return {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": n, "weight": 1, "functions": [{"function": "set_count", "count": {"min": a, "max": b}}]}]} for n, a, b in itens]}
 LOOT = {'peixe_pipoca': [("ryan:peixe_pipoca_assado", 1, 1)], 'peixe_lanterninha': [("minecraft:glowstone_dust", 1, 2)], 'mordisco': [("minecraft:cod", 1, 1), ("minecraft:bone", 0, 1)],
@@ -236,7 +280,7 @@ for nome, a in NASCE.items(): w(f'{BP}/spawn_rules/{nome}.json', nasce(nome, *a)
 # =====================================================================================
 ITENS = {
   'tanque_ar': ("Tanque de Ar (respirar embaixo d'água)", 1), 'nadadeiras': ("Nadadeiras (nadar rápido)", 1), 'faca_mergulho': ("Faca de Mergulho", 1),
-  'lanterna_mar': ("Lanterna do Mar (ver no escuro)", 1), 'sonar': ("Sonar (achar criaturas)", 1), 'manche': ("Manche da ORCA (liga o motor)", 1), 'kit_orca': ("Kit da ORCA (submarino)", 1),
+  'lanterna_mar': ("Lanterna do Mar (ver no escuro)", 1), 'sonar': ("Sonar (achar criaturas)", 1), 'manche': ("Manche da ORCA (liga o motor)", 1), 'lancador': ("Lança-torpedos da ORCA", 1), 'kit_orca': ("Kit da ORCA (submarino)", 1),
   'barra_nutritiva': ("Barra Nutritiva", 16), 'peixe_pipoca_assado': ("Peixe-pipoca Assado", 16), 'kit_socorro': ("Kit de Primeiros Socorros", 8),
   'escama_lanterna': ("Escama da Serpente-lanterna (troféu)", 64)}
 for nome, (titulo, pilha) in ITENS.items():
@@ -259,7 +303,7 @@ RECEITAS = {
   'kit_socorro': forma('kit_socorro', [" P ", "KMK", " P "], {"P": "minecraft:paper", "K": "minecraft:kelp", "M": "minecraft:glistering_melon_slice"}),
 }
 for nome, r in RECEITAS.items(): w(f'{BP}/recipes/{nome}.json', r)
-w(f'{BP}/functions/abismo.mcfunction', "\n".join([f"give @s ryan:{n} 1" for n in ('tanque_ar', 'nadadeiras', 'faca_mergulho', 'lanterna_mar', 'sonar', 'kit_orca', 'manche')]
+w(f'{BP}/functions/abismo.mcfunction', "\n".join([f"give @s ryan:{n} 1" for n in ('tanque_ar', 'nadadeiras', 'faca_mergulho', 'lanterna_mar', 'sonar', 'kit_orca', 'manche', 'lancador')]
   + ["give @s ryan:barra_nutritiva 8", "give @s ryan:kit_socorro 3", "tellraw @s {\"rawtext\":[{\"text\":\"§bKit do ABISMO AZUL entregue! Use o Kit da ORCA dentro da água.\"}]}"]) + "\n")
 
 # =====================================================================================
@@ -283,6 +327,7 @@ icone('lanterna_mar', lambda d: [d.rectangle([5, 6, 10, 15], (184, 115, 51), out
 icone('sonar', lambda d: [d.ellipse([1, 1, 14, 14], (10, 40, 30), outline=(80, 255, 160)), d.ellipse([5, 5, 10, 10], outline=(80, 255, 160)), d.line([8, 8, 13, 3], (80, 255, 160)), d.point((4, 10), (255, 80, 80)), d.point((11, 11), (255, 230, 80))])
 icone('kit_orca', lambda d: [d.rounded_rectangle([1, 4, 14, 13], 4, fill=(235, 240, 245), outline=(120, 120, 130)), d.rectangle([1, 8, 14, 9], (255, 120, 20)), d.ellipse([0, 5, 5, 11], (150, 220, 255)), d.rectangle([13, 3, 15, 14], (130, 138, 150))])
 icone('manche', lambda d: [d.rectangle([3, 11, 12, 15], (60, 64, 74), outline=(25, 25, 30)), d.line([7, 11, 7, 4], (40, 40, 44), 2), d.ellipse([4, 1, 10, 6], (255, 120, 20), outline=(150, 70, 10))])
+icone('lancador', lambda d: [d.rounded_rectangle([1, 6, 12, 10], 2, fill=(120, 128, 140), outline=(60, 64, 74)), d.polygon([(12, 5), (15, 8), (12, 11)], fill=(220, 40, 45)), d.rectangle([0, 7, 1, 9], (255, 170, 60)), d.line([3, 5, 3, 11], (255, 125, 25))])
 icone('barra_nutritiva', lambda d: [d.rectangle([1, 5, 14, 10], (120, 170, 60), outline=(60, 100, 30)), d.line([3, 7, 12, 7], (200, 230, 120))])
 icone('peixe_pipoca_assado', lambda d: [d.ellipse([2, 4, 11, 13], (200, 130, 40), outline=(120, 70, 20)), d.polygon([(11, 8), (15, 5), (15, 12)], fill=(170, 100, 30)), d.point((5, 7), (20, 20, 20))])
 icone('kit_socorro', lambda d: [d.rectangle([1, 3, 14, 13], (240, 240, 240), outline=(150, 150, 150)), d.rectangle([6, 4, 9, 12], (220, 40, 50)), d.rectangle([3, 7, 12, 9], (220, 40, 50))])
@@ -290,7 +335,7 @@ icone('escama_lanterna', lambda d: [d.polygon([(8, 1), (14, 7), (8, 15), (2, 7)]
 w(f'{RP}/textures/item_texture.json', {"resource_pack_name": "abismo_azul", "texture_name": "atlas.items", "texture_data": atlas})
 
 NOMES = {'peixe_pipoca': 'Peixe-pipoca', 'peixe_lanterninha': 'Peixe-lanterninha', 'mordisco': 'Mordisco', 'raia_vela': 'Raia-vela', 'medusa_lume': 'Medusa-lume',
-         'baleia_gentil': 'Baleia-gentil', 'serpente_lanterna': 'Serpente-lanterna', 'orca': 'ORCA (submarino)'}
+         'baleia_gentil': 'Baleia-gentil', 'serpente_lanterna': 'Serpente-lanterna', 'orca': 'ORCA (submarino)', 'torpedo': 'Torpedo'}
 lang = "".join(f"entity.ryan:{k}.name={v}\nitem.spawn_egg.entity.ryan:{k}.name=Gerar {v}\n" for k, v in NOMES.items()) + "pack.name=Abismo Azul\n"
 w(f'{RP}/texts/pt_BR.lang', lang); w(f'{RP}/texts/en_US.lang', lang); w(f'{RP}/texts/languages.json', ["pt_BR", "en_US"])
 
