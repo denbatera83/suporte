@@ -60,6 +60,9 @@ const SFX = {
   sino: () => [988, 1319].forEach((f, i) => tom(f, 0.35, 'triangle', 0.12, null, i * 0.12)),
   pulo: () => tom(260, 0.08, 'triangle', 0.05, 420),
   zap: () => { ruido(0.18, 3200, 0.25, 'bandpass'); tom(900, 0.12, 'square', 0.06, 180); },
+  vento2: () => { ruido(0.7, 700, 0.35, 'bandpass'); tom(160, 0.6, 'sine', 0.06, 520); },
+  buraco: () => { tom(220, 0.8, 'sine', 0.14, 40); tom(110, 0.8, 'triangle', 0.1, 30, 0.1); ruido(0.6, 300, 0.2); },
+  copia: () => { [392, 523, 659, 784, 1047].forEach((f, i) => tom(f, 0.18, 'triangle', 0.08, f * 1.5, i * 0.06)); },
   trovao: () => { ruido(0.6, 380, 0.55); tom(90, 0.4, 'sawtooth', 0.12, 40); ruido(0.08, 5000, 0.2, 'highpass'); },
   laser: () => { tom(1800, 0.18, 'sawtooth', 0.07, 700); tom(2400, 0.12, 'square', 0.04, 1200); },
   tele: () => { tom(1400, 0.16, 'sine', 0.09, 260); ruido(0.12, 5000, 0.12, 'highpass'); },
@@ -173,11 +176,17 @@ const LUTADORES = [
     corrida: ['TELEPORTE', 'toque 2x para a frente ou para trás: some e aparece!'],
     extras: [['★ 10 SOCOS SUPER RÁPIDOS', 'SOCO FORTE 2 vezes bem rápido (U U  ·  controle X X)'], ['VOAR', 'pule e SEGURE para cima: ele voa devagar no ar']],
     bio: 'Herói de uma estrela distante: voa, teleporta, solta laser dos olhos e tem super força!' },
-  { id: 'trovoa', nome: 'TROVOA', origem: 'Nuvem Negra', estilo: 'Vilã Elétrica', esc: 1.0, vel: 1.18, pulo: 1.12, forca: 1.25, voa: true, socos: true,
-    cor: { pele: '#e8c0a0', cabelo: '#c8102e', roupa: '#24182e', roupa2: '#120a18', faixa: '#ffe14a', luva: '#ffe14a', sapato: '#3a2a48', fx: '#ffe14a', fx2: '#ffffff' },
-    cabeca: 'trovoa', acessorio: 'coroa', espA: 'Raio Elétrico', espB: 'Voo Relâmpago', superN: 'Tempestade de Raios',
+  { id: 'trovoa', nome: 'TROVOA', origem: 'Furacão', estilo: 'Vilã dos Ventos', esc: 1.0, vel: 1.18, pulo: 1.12, forca: 1.25, voa: true, socos: true,
+    cor: { pele: '#e8c0a0', cabelo: '#c8102e', roupa: '#24182e', roupa2: '#120a18', faixa: '#7fe0ff', luva: '#7fe0ff', sapato: '#3a2a48', fx: '#bfeeff', fx2: '#ffffff' },
+    cabeca: 'trovoa', acessorio: 'coroa', espA: 'Furacão', espB: 'Voo Ventania', superN: 'Super Furacão',
     extras: [['★ 10 SOCOS SUPER RÁPIDOS', 'SOCO FORTE 2 vezes bem rápido (U U  ·  controle X X)'], ['VOAR', 'pule e SEGURE para cima: ela voa devagar no ar']],
-    bio: 'Vilã que mora numa nuvem de tempestade. Voa, solta raios e quer vencer o Ômega!' },
+    bio: 'Vilã que mora dentro de um furacão. Voa, solta tornados e quer vencer o Ômega!' },
+  { id: 'infinito', nome: 'INFINITO', origem: 'Universo', estilo: 'Poder Infinito', esc: 1.05, vel: 1.1, pulo: 1.1, forca: 1.1, tele: true, voa: true,
+    cor: { pele: '#1c1448', cabelo: '#0c0828', roupa: '#241a5c', roupa2: '#140e36', faixa: '#ffd23f', luva: '#b06bff', sapato: '#140e36', fx: '#b06bff', fx2: '#ffffff' },
+    cabeca: 'infinito', acessorio: 'halo', espA: 'Buraco Negro', espB: 'Cópia Infinita', superN: 'Laser Infinito',
+    corrida: ['TELEPORTE', 'toque 2x para a frente ou para trás: some e aparece!'],
+    extras: [['★ CÓPIA INFINITA', 'vira o oponente: copia o jeito e os poderes dele (12 seg)'], ['VOAR', 'pule e SEGURE para cima: ele voa devagar no ar']],
+    bio: 'Ninguém sabe de onde veio. Abre buracos negros, voa, teleporta e copia qualquer lutador!' },
   { id: 'sombra', nome: 'SOMBRA', origem: '???', estilo: 'Mistério', esc: 1.06, vel: 1.15, pulo: 1.05, forca: 1.15, chefe: true,
     cor: { pele: '#3a2a55', cabelo: '#120a1e', roupa: '#1e1230', roupa2: '#120a1e', faixa: '#b04bff', luva: '#b04bff', sapato: '#120a1e', fx: '#b04bff', fx2: '#ff7af0' },
     cabeca: 'capuz', acessorio: 'aura', espA: 'Orbe Sombrio', espB: 'Passo Fantasma', superN: 'Noite Eterna',
@@ -220,7 +229,7 @@ const _sh = {};
 function tom2(hex, k) { const key = hex + k; if (_sh[key]) return _sh[key]; const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
   return _sh[key] = `rgb(${r | 0},${g | 0},${b | 0})`; }
-const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2, garra: 1, miau: 0, omega: 2, trovoa: 2 };
+const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2, garra: 1, miau: 0, omega: 2, trovoa: 2, infinito: 2 };
 const CONTORNO = '#120c18';
 
 function esqueleto(f) {
@@ -314,8 +323,9 @@ function desenharLutador(f, camX, silhueta, pts) {
     if (f.def.id === 'luna') { const a = meio(0.92), b = meio(0.3); seg([a[0] + nx * 5 * s, a[1] + ny * 5 * s], [b[0] - nx * 4 * s, b[1] - ny * 4 * s], 2.2 * s, C.faixa); }
     if (f.def.id === 'garra') { for (let i = -1; i <= 1; i++) seg([meio(0.85)[0] + nx * (i * 2.2 + 2) * s, meio(0.85)[1] + ny * (i * 2.2 + 2) * s], [meio(0.45)[0] + nx * (i * 2.2 - 2) * s, meio(0.45)[1] + ny * (i * 2.2 - 2) * s], 1.1 * s, C.faixa); }
     if (f.def.id === 'miau') { seg(meio(0.25), meio(0.9), 4.2 * s, '#fff4e0'); }
-    if (f.def.id === 'trovoa') { const P = [[0.88, 2.2], [0.64, -1.8], [0.62, 1.8], [0.36, -2.2]].map(([k, o]) => [meio(k)[0] + nx * o * s, meio(k)[1] + ny * o * s]);
-      for (let i = 0; i < 3; i++) seg(P[i], P[i + 1], 2.6 * s, CONTORNO); for (let i = 0; i < 3; i++) seg(P[i], P[i + 1], 1.5 * s, C.faixa); }
+    if (f.def.id === 'infinito') { const a = meio(0.66); ctx.strokeStyle = C.faixa; ctx.lineWidth = 1.3 * s; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(a[0] + sx * 2.2 * s, a[1], 2.2 * s, 1.5 * s, 0, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = '#ffffff'; for (const [k, o2] of [[0.85, 3], [0.4, -3.5], [0.25, 2.5], [0.95, -2]]) { const b = meio(k); ctx.fillRect(b[0] + nx * o2 * s, b[1] + ny * o2 * s, 1, 1); } }
+    if (f.def.id === 'trovoa') { const a = meio(0.62); ctx.strokeStyle = C.faixa; ctx.lineWidth = 1.2 * s; ctx.beginPath(); for (let i = 0; i < 26; i++) { const ang = i * 0.5 + G.t * 0.15, rr = i * 0.16 * s; ctx.lineTo(a[0] + Math.cos(ang) * rr, a[1] + Math.sin(ang) * rr); } ctx.stroke(); }
     if (f.def.id === 'omega') { const a = meio(0.66); bola(a, 3.4 * s, C.faixa); bola(a, 1.9 * s, '#ff3a3a', false); seg(meio(0.94), meio(0.3), 1, tom2(C.roupa, -0.3)); }
     if (f.def.id === 'sombra') { const a = meio(0.68); ctx.globalAlpha = 0.6 + 0.3 * Math.sin(G.t * 0.15); bola(a, 2.4 * s, C.faixa, false); ctx.globalAlpha = 1; }
     // faixa / cinto
@@ -360,11 +370,16 @@ function desenharLutador(f, camX, silhueta, pts) {
       const dor = f.estado === 'atingido' || f.estado === 'caindo' || f.estado === 'preso', ol = pnt(r * 0.45, r * 0.2);
       if (dor) seg([ol[0] - 1.5, ol[1] - 1], [ol[0] + 1.5, ol[1] + 1], 1, '#1a1020'); else { ctx.fillStyle = '#8df55a'; ctx.beginPath(); ctx.ellipse(ol[0], ol[1], r * 0.24, r * 0.32, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillRect(ol[0] - 0.5, ol[1] - r * 0.26, 1, r * 0.52); }
       ctx.lineWidth = 0.6; ctx.strokeStyle = '#ffffff'; const bg = pnt(r * 0.85, -r * 0.38); for (let i = 0; i < 3; i++) { const pt = pnt(r * 1.75, -r * (0.1 + i * 0.28)); ctx.beginPath(); ctx.moveTo(bg[0], bg[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); } } }
+  else if (id === 'infinito') { bola(hc, r * 1.05, cor(C.pele)); if (!sil) { // cabeça cósmica: estrelas, olhos brancos e o ∞ flutuando
+      ctx.fillStyle = '#ffffff'; for (const [a2, b2] of [[-0.5, 0.5], [0.1, 0.75], [-0.2, -0.3], [0.3, -0.7], [-0.75, -0.1]]) { const q2 = pnt(r * a2, r * b2); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 0.1 + a2 * 9); ctx.fillRect(q2[0], q2[1], 1, 1); } ctx.globalAlpha = 1;
+      const ol = pnt(r * 0.6, r * 0.12), dor = f.estado === 'atingido' || f.estado === 'caindo'; ctx.globalAlpha = 0.4; bola(ol, r * 0.42, '#b06bff', false); ctx.globalAlpha = 1;
+      ctx.fillStyle = dor ? '#b06bff' : '#ffffff'; ctx.fillRect(ol[0] - 1.3, ol[1] - (dor ? 0.5 : 1), 2.6, dor ? 1 : 2);
+      const hl = pnt(0, r * 1.75 + Math.sin(G.t * 0.08) * 1.2); ctx.strokeStyle = C.faixa; ctx.lineWidth = 1.2; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(hl[0] + sx * 2.6, hl[1], 2.6, 1.6, 0, 0, 7); ctx.stroke(); } } }
   else if (id === 'trovoa') { bola(hc, r, cor(C.pele)); if (!sil) { // cabelo, franja, tiara com estrela
       ctx.beginPath(); ctx.arc(hc[0], hc[1], r, 0, Math.PI * 2); ctx.save(); ctx.clip(); ctx.fillStyle = C.cabelo; ctx.beginPath(); ctx.moveTo(...pnt(-r * 1.2, -r * 0.9)); ctx.lineTo(...pnt(-r * 1.2, r * 1.3)); ctx.lineTo(...pnt(r * 1.2, r * 1.3)); ctx.lineTo(...pnt(r * 1.2, r * 0.45)); ctx.lineTo(...pnt(r * 0.75, r * 0.3)); ctx.lineTo(...pnt(r * 0.35, r * 0.55)); ctx.lineTo(...pnt(-r * 0.25, -r * 0.2)); ctx.lineTo(...pnt(-r * 0.45, -r * 0.9)); ctx.fill(); ctx.restore();
       seg(pnt(-r * 0.3, r * 0.92), pnt(r * 0.75, r * 0.72), 1.5 * s, C.faixa); ctx.fillStyle = C.faixa; for (const [a, h] of [[-0.1, 1.5], [0.25, 1.85], [0.6, 1.5]]) { ctx.beginPath(); ctx.moveTo(...pnt(r * (a - 0.13), r * 0.82)); ctx.lineTo(...pnt(r * a, r * h)); ctx.lineTo(...pnt(r * (a + 0.13), r * 0.8)); ctx.fill(); }
       const ol = pnt(r * 0.62, r * 0.12), dor = f.estado === 'atingido' || f.estado === 'caindo';
-      if (dor) { ctx.fillStyle = '#1a1020'; ctx.fillRect(ol[0] - 1, ol[1] - 0.6, 2.2, 1.2); } else { ctx.globalAlpha = 0.35 + 0.15 * Math.sin(G.t * 0.2); bola(ol, r * 0.4, '#ffe14a', false); ctx.globalAlpha = 1; ctx.fillStyle = '#fff6b0'; ctx.fillRect(ol[0] - 1, ol[1] - 1, 2.2, 1.8); }
+      if (dor) { ctx.fillStyle = '#1a1020'; ctx.fillRect(ol[0] - 1, ol[1] - 0.6, 2.2, 1.2); } else { ctx.globalAlpha = 0.35 + 0.15 * Math.sin(G.t * 0.2); bola(ol, r * 0.4, '#7fe0ff', false); ctx.globalAlpha = 1; ctx.fillStyle = '#e8fbff'; ctx.fillRect(ol[0] - 1, ol[1] - 1, 2.2, 1.8); }
       seg(pnt(r * 0.3, r * 0.5), pnt(r * 0.95, r * 0.25), 1.3, '#1a1020'); seg(pnt(r * 0.58, -r * 0.48), pnt(r * 0.9, -r * 0.5), 1, '#5a1a30'); } }
   else if (id === 'omega') { bola(hc, r, cor(C.pele)); if (!sil) { // cabelo branco pra trás + olhos vermelhos brilhando
       ctx.fillStyle = C.cabelo; for (let i = 0; i < 3; i++) { const a0 = 0.5 + i * 0.5; ctx.beginPath(); ctx.moveTo(...pnt(Math.cos(Math.PI / 2 + a0) * r * 0.75, Math.sin(Math.PI / 2 + a0) * r * 0.75)); ctx.lineTo(...pnt(Math.cos(Math.PI / 2 + a0 + 0.7) * r * 1.75, Math.sin(Math.PI / 2 + a0 + 0.7) * r * 1.75)); ctx.lineTo(...pnt(Math.cos(Math.PI / 2 + a0 + 0.5) * r * 0.75, Math.sin(Math.PI / 2 + a0 + 0.5) * r * 0.75)); ctx.fill(); }
@@ -448,14 +463,17 @@ const ESPECIAIS = {
   miau: { A: { tipo: 'proj', ini: 9, at: 2, rec: 22, proj: { forma: 'novelo', vel: 3.8, dano: 60, r: 7 } },
           B: { tipo: 'cabeca', ini: 7, at: 40, rec: 16, dano: 24, hits: 4 },
           S: { tipo: 'cabeca', cor: '#ffcf4a', hits: 9 } },
+  infinito: { A: { tipo: 'buraco', ini: 12, at: 2, rec: 22 },
+              B: { tipo: 'copia', ini: 18, at: 4, rec: 12, pose: { t: -6, cb: -10, fa1: 150, fa2: 170, ba1: 140, ba2: 165, fl1: 20, fl2: 6, bl1: -20, bl2: -8 } },
+              S: { tipo: 'raio', olhos: true, cor: '#b06bff' } },
   omega: { A: { tipo: 'proj', ini: 8, at: 2, rec: 20, poseA: 'laser', proj: { forma: 'laser', vel: 7.5, dano: 65, r: 5, olhos: true } },
            B: { tipo: 'voo', ini: 8, at: 20, rec: 18, dano: 110, m: 'hF', cai: 1, invul: 6, pose: { t: 72, cb: -20, fa1: 92, fa2: 90, ba1: 30, ba2: 10, fl1: -60, fl2: -75, bl1: -72, bl2: -88, ar: 1 } },
            C: { tipo: 'socos', ini: 3, at: 33, rec: 14, hits: 10 },
            S: { tipo: 'raio', olhos: true, cor: '#ff3a3a' } },
-  trovoa: { A: { tipo: 'proj', ini: 9, at: 2, rec: 20, proj: { forma: 'relampago', vel: 6.2, dano: 72, r: 6 } },
+  trovoa: { A: { tipo: 'proj', ini: 10, at: 2, rec: 22, proj: { forma: 'furacao', vel: 2.8, dano: 80, r: 12, chao: 1 } },
           B: { tipo: 'voo', ini: 8, at: 20, rec: 18, dano: 105, m: 'hF', cai: 1, invul: 6, pose: { t: 72, cb: -20, fa1: 92, fa2: 90, ba1: 30, ba2: 10, fl1: -60, fl2: -75, bl1: -72, bl2: -88, ar: 1 } },
           C: { tipo: 'socos', ini: 3, at: 33, rec: 14, hits: 10 },
-          S: { tipo: 'tempestade', cor: '#ffe14a' } },
+          S: { tipo: 'furacaoS', cor: '#bfeeff' } },
   sombra: { A: { tipo: 'proj', ini: 12, at: 2, rec: 22, proj: { forma: 'orbe', vel: 2.6, dano: 95, r: 11 } },
             B: { tipo: 'teleporte', ini: 16, at: 6, rec: 18, dano: 100, m: 'hF', cai: 1, pose: { t: 6, fa1: 165, fa2: 175, fl1: 30, fl2: 6, bl1: -22, bl2: -10 } },
             S: { tipo: 'raio', cor: '#b04bff' } } };
@@ -470,7 +488,7 @@ function novoLutador(def, lado, cpu) {
     pose: Object.assign({}, POSES.guarda), hipY: undefined, hist: [], invul: 0, flash: 0, combo: 0, comboVis: 0, comboT: 0, rastro: 0, rastros: [],
     atkAr: false, ent: null, fase: 0, andarF: 0, dash: 0, toqueF: -99, toqueT: -99, ultDir: 5, iaP: { t: 0 }, vitorias: 0, tonto: 0, preso: null, oculto: 0 };
 }
-function resetarLutador(f) { Object.assign(f, { x: PALCO / 2 + (f.lado ? 70 : -70), y: 0, vx: 0, vy: 0, emp: 0, dir: f.lado ? -1 : 1, hp: 1000, hpVis: 1000, estado: 'livre', t: 0, golpe: null, gf: 0,
+function resetarLutador(f) { desfazerCopia(f); Object.assign(f, { x: PALCO / 2 + (f.lado ? 70 : -70), y: 0, vx: 0, vy: 0, emp: 0, dir: f.lado ? -1 : 1, hp: 1000, hpVis: 1000, estado: 'livre', t: 0, golpe: null, gf: 0,
   agach: false, invul: 0, flash: 0, combo: 0, comboVis: 0, comboT: 0, rastro: 0, rastros: [], atkAr: false, hist: [], dash: 0, preso: null, oculto: 0, pose: Object.assign({}, POSES.guarda), hipY: undefined }); }
 const noChao = f => f.y >= -0.01;
 function irPara(f, estado) { f.estado = estado; f.t = 0; }
@@ -552,8 +570,8 @@ function poseAlvo(f, o, L) {
       let pre = g.pre, atk = g.atk;
       if (g.especial === 'A') { const PA = g.poseA === 'laser' ? POSE_LASER : g.tipo === 'onda' ? POSE_SOCAO_CHAO : POSE_LANCA; pre = PA.pre; atk = PA.atk; }
       if (g.tipo === 'socos') { const k = (f.gf >> 1) % 2; pre = { t: 10, fa1: 40, fa2: 120, ba1: 30, ba2: 110 }; atk = { t: 24, fa1: k ? 90 : 50, fa2: k ? 90 : 120, ba1: k ? 40 : 92, ba2: k ? 110 : 92, fl1: 36, fl2: 14, bl1: -36, bl2: -24 }; }
-      if (g.especial === 'B') { pre = { t: 20, fa1: 20, fa2: 60 }; atk = g.pose; if (g.tipo === 'giro') { atk = Object.assign({}, g.pose); } }
-      if (g.especial === 'S') { pre = { t: -10, fa1: 170, fa2: 176, ba1: -50, ba2: 30 }; atk = g.tipo === 'tempestade' ? { t: -8, cb: -12, fa1: 172, fa2: 178, ba1: 160, ba2: 176, fl1: 22, fl2: 6, bl1: -22, bl2: -8 } : g.olhos ? POSE_LASER.atk : g.tipo === 'raio' ? POSE_LANCA.atk : rajadaPose(f); if (g.olhos) pre = POSE_LASER.pre; }
+      if (g.especial === 'B') { pre = g.tipo === 'copia' ? { t: 4, fa1: 100, fa2: 120, ba1: 90, ba2: 110 } : { t: 20, fa1: 20, fa2: 60 }; atk = g.pose; if (g.tipo === 'giro') { atk = Object.assign({}, g.pose); } }
+      if (g.especial === 'S') { pre = { t: -10, fa1: 170, fa2: 176, ba1: -50, ba2: 30 }; atk = g.tipo === 'furacaoS' || g.tipo === 'copia' ? { t: -8, cb: -12, fa1: 172, fa2: 178, ba1: 160, ba2: 176, fl1: 22, fl2: 6, bl1: -22, bl2: -8 } : g.olhos ? POSE_LASER.atk : g.tipo === 'raio' ? POSE_LANCA.atk : rajadaPose(f); if (g.olhos) pre = POSE_LASER.pre; }
       if (g.chave === 'esp B' || (g.tipo === 'teleporte' && f.gf < g.ini)) pre = { t: 10, fa1: 90, fa2: 170, ba1: 70, ba2: 160 };
       if (f.gf < g.ini) return Object.assign({}, base, pre);
       if (f.gf < g.ini + g.at) return Object.assign({}, base, atk);
@@ -572,6 +590,7 @@ function rajadaPose(f) { const k = f.golpe.preso ? ((f.gf / 5) | 0) % RAJ.length
 function atualizarLutador(f, o, L) {
   f.t++; if (f.invul > 0) f.invul--; if (f.flash > 0) f.flash--; if (f.rastro > 0) f.rastro--;
   if (f.comboT > 0) f.comboT--; else f.comboVis = 0;
+  if (f.copia) { f.copia.t--; if (f.copia.t <= 0 && f.estado === 'livre' && noChao(f)) desfazerCopia(f); }
   // vida vermelha (dano recente) desce devagar
   if (f.hpAtraso > 0) f.hpAtraso--; else if (f.hpVis > f.hp) f.hpVis = Math.max(f.hp, f.hpVis - 6);
   if (f.hpVis < f.hp) f.hpVis = f.hp;
@@ -620,15 +639,18 @@ function atualizarGolpe(f, o, L) {
   // movimentos especiais
   if (g.avanco && f.gf < fimAtk) f.vx = g.avanco * f.dir; else if (!g.ar && !g.especial) f.vx = 0;
   if (g.ar) { f.vy += 0.36; f.y += f.vy; if (f.y >= 0) { f.y = 0; f.vy = 0; f.vx = 0; f.golpe = null; irPara(f, 'livre'); poeira(f.x, 4); return; } }
-  if (g.especial === 'A' && f.gf === g.ini) { // solta a magia
-    const pr = g.proj, mao = pr.olhos ? [f.pts.hc[0] + f.dir * 2, f.pts.hc[1]] : f.pts.hF; const y = g.tipo === 'onda' ? CHAO - 9 : mao[1];
+  if (g.tipo === 'buraco' && f.gf === g.ini) { const x = clamp(o.x + rnd(-6, 6), L.camX + 20, L.camX + W - 20);
+    L.proj.push({ buraco: true, forma: 'buraco', x, y: CHAO - 44, vx: 0, dono: f, dano: Math.round(24 * f.def.forca), r: 0, vida: 84, t: 0, n: 0, cor: '#b06bff' }); SFX.buraco(); }
+  if (g.especial === 'A' && f.gf === g.ini && g.tipo !== 'buraco') { // solta a magia
+    const pr = g.proj, mao = pr.olhos ? [f.pts.hc[0] + f.dir * 2, f.pts.hc[1]] : f.pts.hF; const y = g.tipo === 'onda' ? CHAO - 9 : pr.chao ? CHAO - 26 : mao[1];
     L.proj.push({ x: mao[0] + f.dir * 6, y, vx: pr.vel * f.dir, dono: f, dano: Math.round(pr.dano * f.def.forca), r: pr.r * (f.s / 1.3), forma: pr.forma, cor: f.def.cor.fx, cor2: f.def.cor.fx2, vida: 260, hits: 1, t: 0 });
-    if (pr.olhos) SFX.laser(); else if (pr.forma === 'relampago') SFX.zap(); else SFX.magia(); if (g.tipo === 'onda') { G.trem = 5; poeira(f.x + f.dir * 16, 14); } }
+    if (pr.olhos) SFX.laser(); else if (pr.forma === 'furacao') SFX.vento2(); else SFX.magia(); if (g.tipo === 'onda') { G.trem = 5; poeira(f.x + f.dir * 16, 14); } }
   if (g.especial === 'B') {
     if (g.tipo === 'subida') { if (f.gf === g.ini) { f.vy = g.vy; f.vx = g.vx * f.dir; f.y = -1; } if (f.gf >= g.ini) { f.vy += 0.36; f.y += f.vy; if (f.y >= 0 && f.gf > g.ini + 2) { f.y = 0; f.vy = 0; f.vx = 0; f.golpe = null; irPara(f, 'livre'); return; } if (f.gf >= fimAtk) f.vx *= 0.9; } }
     if (g.tipo === 'giro') { if (f.gf >= g.ini && f.gf < fimAtk) { f.vx = g.vx * f.dir; f.y = Math.max(-14, f.y - 1.2); if (f.gf % 6 === 0) f.dir *= -1; if (f.gf % 10 === 0) { f.acertou = 0; } } else { f.vx *= 0.8; f.y = Math.min(0, f.y + 2); if (f.gf >= fimAtk) f.dir = o.x >= f.x ? 1 : -1; } }
     if (g.tipo === 'trator') { if (f.gf >= g.ini && f.gf < fimAtk && !f.acertou) { f.vx = g.vx * f.dir; if (f.gf % 4 === 0) poeira(f.x - f.dir * 10, 2); } else f.vx *= 0.75; }
     if (g.tipo === 'cabeca') atualizarCabeca(f, o, L);
+    if (g.tipo === 'copia' && f.gf === g.ini) fazerCopia(f, o, L);
     if (g.tipo === 'voo') { if (f.gf < g.ini) { f.y = Math.max(-30, f.y - 4); f.vx = 0; }
       else if (f.gf < fimAtk && !f.acertou) { f.y = -30; f.vx = 6 * f.dir; if (f.gf % 2 === 0) FX.push({ tipo: 'p', x: f.x - f.dir * 20, y: CHAO + f.y - 30 + rnd(-6, 6), vx: -f.dir * 2, vy: 0, v: 12, cor: '#ffffff', tam: 2 }); }
       else { f.vx *= 0.8; f.y = Math.min(0, f.y + 3); } }
@@ -688,12 +710,8 @@ function atualizarCabeca(f, o, L) {
 function atualizarSuper(f, o, L) {
   const g = f.golpe, ativo = f.gf >= g.ini && f.gf < g.ini + g.at;
   if (g.tipo === 'cabeca') return atualizarCabeca(f, o, L);
-  if (g.tipo === 'tempestade') { // raios caem do céu em cima do oponente
-    if (ativo && (f.gf - g.ini) % 6 === 0 && (g.n || 0) < 6) { g.n = (g.n || 0) + 1; const ult = g.n === 6, x = o.x + rnd(-5, 5);
-      FX.push({ tipo: 'relampago', x, y: 0, v: 10, v0: 10, cor: g.cor, seed: Math.random() * 100 }); SFX.trovao(); G.trem = Math.max(G.trem, 6);
-      if (o.invul <= 0 && !o.oculto && !['caido', 'levantar', 'derrota'].includes(o.estado)) { bater(o, Math.round((ult ? 70 : 40) * f.def.forca), L, f); faisca(o.x, CHAO - 50, g.cor, true);
-        if (ult || !noChao(o) || o.hp <= 0) derrubar(o, f, 3.6); else { irPara(o, 'atingido'); o.stun = 16; o.golpe = null; o.hitAlto = true; } L.paraTudo = 3; } }
-    return; }
+  if (g.tipo === 'furacaoS') { if (f.gf === g.ini) { L.proj.push({ furacao: true, grande: true, x: f.x + f.dir * 34, y: CHAO - 40, vx: 3.4 * f.dir, dono: f, r: 26, forma: 'furacaoG', cor: g.cor, vida: 220, t: 0, pf: 0, n: 0, estado: 'golpe' }); SFX.vento2(); G.trem = 6; } return; }
+  if (g.tipo === 'copia') { if (f.gf === g.ini) fazerCopia(f, o, L); return; }
   if (g.tipo === 'raio') { if (f.gf === g.ini) { L.proj.push({ raio: true, olhos: g.olhos, x: f.pts.hF[0], y: f.pts.hF[1], vx: 0, dono: f, dano: Math.round(46 * f.def.forca), r: 14, forma: 'raio', cor: g.cor, cor2: '#fff', vida: g.at, hits: 6, t: 0, dir: f.dir }); SFX.magia(); G.trem = 10; } }
   else { // rajada: corre para a frente e, se pegar, dá vários golpes
     if (g.tele && f.gf === g.ini && !g.preso) { brilho(f.x, CHAO - 40, g.cor, 14); f.x = clamp(o.x - (Math.sign(o.x - f.x) || f.dir) * 24, L.camX + 16, L.camX + W - 16); f.dir = o.x >= f.x ? 1 : -1; brilho(f.x, CHAO - 40, g.cor, 14); SFX.tele(); }
@@ -741,6 +759,8 @@ function derrubar(o, f, forca) { irPara(o, 'caindo'); o.golpe = null; o.vy = -fo
 // =================== MAGIAS (PROJÉTEIS) ===================
 function atualizarProj(L) {
   for (const p of L.proj) { p.t++; p.vida--;
+    if (p.grande) { tickFuracaoGrande(p, L); continue; }
+    if (p.buraco) { tickBuraco(p, L); continue; }
     if (p.raio) { const f = p.dono; const pr0 = p.olhos ? f.pts.hc : f.pts.hF; p.x = pr0[0] + (p.olhos ? f.dir * 3 : 0); p.y = pr0[1]; const alvo = f === L.f[0] ? L.f[1] : L.f[0];
       const x1 = p.dir > 0 ? p.x : L.camX - 20, x2 = p.dir > 0 ? L.camX + W + 20 : p.x;
       if (p.t % 7 === 0 && p.hits > 0 && alvo.corpo && alvo.corpo.x2 > x1 && alvo.corpo.x1 < x2 && alvo.corpo.y1 < p.y + (p.olhos ? 30 : 12) && alvo.corpo.y2 > p.y - 12 && alvo.invul <= 0 && alvo.estado !== 'caido' && alvo.estado !== 'levantar') {
@@ -756,15 +776,48 @@ function atualizarProj(L) {
       p.vida = 0; const f = p.dono;
       if (podeDefender(alvo, 'medio')) { irPara(alvo, 'defesa'); alvo.stun = 14; alvo.emp = 2 * Math.sign(p.vx); bater(alvo, Math.round(p.dano * 0.12), L, f, true); faisca(p.x, p.y, '#8fd6ff', false); SFX.defesa(); L.paraTudo = 5; }
       else { bater(alvo, Math.round(p.dano * escalaCombo(alvo)), L, f); f.barra = Math.min(100, f.barra + 8); alvo.barra = Math.min(100, alvo.barra + 5);
-        if (!noChao(alvo) || alvo.hp <= 0 || p.forma === 'onda') derrubar(alvo, { dir: Math.sign(p.vx) }, 2.6); else { irPara(alvo, 'atingido'); alvo.stun = 20; alvo.hitAlto = true; alvo.emp = 2.4 * Math.sign(p.vx); alvo.golpe = null; }
+        if (p.forma === 'furacao') { derrubar(alvo, { dir: Math.sign(p.vx) }, 3.6); alvo.vy = -7; }
+        else if (!noChao(alvo) || alvo.hp <= 0 || p.forma === 'onda') derrubar(alvo, { dir: Math.sign(p.vx) }, 2.6); else { irPara(alvo, 'atingido'); alvo.stun = 20; alvo.hitAlto = true; alvo.emp = 2.4 * Math.sign(p.vx); alvo.golpe = null; }
         faisca(p.x, p.y, p.cor, true); SFX.forte(); L.paraTudo = 9; G.trem = 4; }
       brilho(p.x, p.y, p.cor, 10); }
   }
   // magias que se encontram se anulam
-  for (const a of L.proj) for (const b of L.proj) if (a !== b && a.dono !== b.dono && !a.raio && !b.raio && a.vida > 0 && b.vida > 0 && Math.abs(a.x - b.x) < a.r + b.r && Math.abs(a.y - b.y) < a.r + b.r + 10) { a.vida = 0; b.vida = 0; brilho((a.x + b.x) / 2, (a.y + b.y) / 2, '#fff', 16); SFX.defesa(); }
+  for (const a of L.proj) for (const b of L.proj) if (a !== b && a.dono !== b.dono && !a.raio && !b.raio && !a.grande && !b.grande && !a.buraco && !b.buraco && a.vida > 0 && b.vida > 0 && Math.abs(a.x - b.x) < a.r + b.r && Math.abs(a.y - b.y) < a.r + b.r + 10) { a.vida = 0; b.vida = 0; brilho((a.x + b.x) / 2, (a.y + b.y) / 2, '#fff', 16); SFX.defesa(); }
   // raio apaga magias comuns
-  for (const a of L.proj) if (a.raio) for (const b of L.proj) if (!b.raio && b.dono !== a.dono) { const x1 = a.dir > 0 ? a.x : -1e9, x2 = a.dir > 0 ? 1e9 : a.x; if (b.x > x1 && b.x < x2 && Math.abs(b.y - a.y) < 20) b.vida = 0; }
+  for (const a of L.proj) if (a.raio) for (const b of L.proj) if (!b.raio && !b.grande && !b.buraco && b.dono !== a.dono) { const x1 = a.dir > 0 ? a.x : -1e9, x2 = a.dir > 0 ? 1e9 : a.x; if (b.x > x1 && b.x < x2 && Math.abs(b.y - a.y) < 20) b.vida = 0; }
   L.proj = L.proj.filter(p => p.vida > 0 && p.x > L.camX - 60 && p.x < L.camX + W + 60);
+}
+
+// CÓPIA INFINITA: o INFINITO vira o oponente (jeito e poderes) por um tempo
+function fazerCopia(f, o, L) {
+  if (f.copia) return; const orig = f.def;
+  f.copia = { orig, t: 720 }; f.def = Object.assign({}, o.def, { cor: Object.assign({}, o.def.cor, CORES_2[o.def.id] || {}), nome: '∞' + o.def.nome.replace('∞', '') });
+  f.s = 1.3 * f.def.esc; f.hipY = undefined; f.rastro = 30;
+  for (const c of ['#ff4a4a', '#ffd23f', '#5fd06a', '#4ab0ff', '#b06bff']) brilho(f.x, CHAO + f.y - 40, c, 8); SFX.copia(); narrar('Cópia infinita!'); G.trem = 4; }
+function desfazerCopia(f) { if (!f.copia) return; f.def = f.copia.orig; f.copia = null; f.s = 1.3 * f.def.esc; f.hipY = undefined; brilho(f.x, CHAO + f.y - 40, '#b06bff', 16); SFX.tele(); }
+// SUPER FURACÃO da TROVOA: anda até o oponente, levanta ele girando e solta lá de cima
+function tickFuracaoGrande(p, L) {
+  const f = p.dono, alvo = f === L.f[0] ? L.f[1] : L.f[0];
+  if (!p.preso) { p.x += p.vx; if (p.t % 3 === 0) poeira(p.x, 2);
+    if (p.vida <= 1) p.estado = 'fim';
+    if (alvo.corpo && Math.abs(alvo.x - p.x) < 22 && alvo.invul <= 0 && !alvo.oculto && !['caido', 'levantar', 'derrota', 'preso'].includes(alvo.estado)) {
+      p.preso = 1; p.vx = 0; alvo.preso = p; irPara(alvo, 'preso'); alvo.golpe = null; p.vida = 200; SFX.vento2(); } return; }
+  p.pf++; if (alvo.estado !== 'preso') { p.estado = 'fim'; p.vida = Math.min(p.vida, 20); p.preso = 0; return; }
+  alvo.x = p.x; alvo.y = Math.max(-60, -p.pf * 1.4); alvo.dir = ((p.pf / 4) | 0) % 2 ? 1 : -1; alvo.vx = 0;
+  if (p.pf % 8 === 0 && p.n < 6) { p.n++; bater(alvo, Math.round(30 * f.def.forca), L, f); faisca(alvo.x + rnd(-8, 8), CHAO + alvo.y - 40, p.cor, false); SFX.vento(); L.paraTudo = 2; }
+  if (p.pf >= 8 * 7) { bater(alvo, Math.round(75 * f.def.forca), L, f); alvo.preso = null; derrubar(alvo, { dir: Math.sign(p.x - f.x) || 1 }, 4.4); faisca(alvo.x, CHAO + alvo.y - 40, p.cor, true); SFX.forte(); G.trem = 10; L.paraTudo = 10; p.estado = 'fim'; p.preso = 0; p.vida = 18; p.vx = 0; }
+}
+// BURACO NEGRO do INFINITO: abre do nada perto do oponente e puxa ele
+function tickBuraco(p, L) {
+  const f = p.dono, alvo = f === L.f[0] ? L.f[1] : L.f[0]; p.r = 15 * Math.min(1, p.t / 18) * Math.min(1, p.vida / 10);
+  if (p.t % 2 === 0) { const a = Math.random() * 7; FX.push({ tipo: 'p', x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 30, vx: -Math.cos(a) * 2.2, vy: -Math.sin(a) * 1.6, v: 16, cor: Math.random() < 0.5 ? '#b06bff' : '#ff7af0', tam: 1.6 }); }
+  for (const q of L.proj) if (q !== p && !q.raio && !q.buraco && !q.grande && q.dono !== f && Math.abs(q.x - p.x) < 70) { q.x += Math.sign(p.x - q.x) * 2.5; if (Math.abs(q.x - p.x) < 10) { q.vida = 0; brilho(p.x, p.y, '#b06bff', 6); } }
+  const pode = alvo.corpo && !alvo.oculto && alvo.invul <= 0 && !['caido', 'levantar', 'derrota', 'preso', 'caindo'].includes(alvo.estado);
+  if (p.t > 14 && pode) { const dx = p.x - alvo.x; if (Math.abs(dx) < 120 && Math.abs(dx) > 2) alvo.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.1);
+    if (Math.abs(dx) < 20 && p.t % 12 === 0 && p.n < 3) { p.n++;
+      if (podeDefender(alvo, 'medio')) { irPara(alvo, 'defesa'); alvo.stun = 12; bater(alvo, 5, L, f, true); SFX.defesa(); }
+      else { bater(alvo, Math.round(p.dano * escalaCombo(alvo)), L, f); irPara(alvo, 'atingido'); alvo.stun = 16; alvo.golpe = null; alvo.hitAlto = true; faisca(alvo.x, p.y, '#b06bff', false); SFX.fraco(); f.barra = Math.min(100, f.barra + 4); } } }
+  if (p.vida === 2 && p.n > 0 && pode && Math.abs(p.x - alvo.x) < 34) { bater(alvo, Math.round(45 * f.def.forca), L, f); derrubar(alvo, { dir: Math.sign(alvo.x - p.x) || 1 }, 3.4); brilho(p.x, p.y, '#ff7af0', 18); SFX.forte(); G.trem = 6; L.paraTudo = 8; }
 }
 
 // =================== EFEITOS ===================
@@ -793,6 +846,14 @@ function desenharProj(p, camX) {
     bola([x, y], h * 1.7, p.cor, false); bola([x, y], h, '#fff', false); return; }
   const d = Math.sign(p.vx) || 1;
   if (p.forma === 'onda') { for (let i = 0; i < 3; i++) { const hh = 10 + i * 6 + Math.sin(t * 0.5 + i) * 3; ctx.globalAlpha = 0.85 - i * 0.25; ctx.fillStyle = i ? p.cor : '#fff3c4'; ctx.beginPath(); ctx.moveTo(x - d * (6 + i * 6), CHAO); ctx.lineTo(x - d * i * 3, CHAO - hh); ctx.lineTo(x + d * (6 - i * 2), CHAO); ctx.fill(); } ctx.globalAlpha = 1; return; }
+  if (p.forma === 'furacao' || p.forma === 'furacaoG') { const G2 = p.forma === 'furacaoG', alt = G2 ? 120 : 52, larg = G2 ? 34 : 15, k = Math.min(1, p.t / 8) * (p.vida < 14 ? p.vida / 14 : 1);
+    for (let i = 0; i < 10; i++) { const yy = CHAO - 2 - i * alt / 10 * k, w = (3 + i * larg / 10) * k, ox = Math.sin(t * 0.35 + i * 0.7) * (2 + i * 0.6);
+      ctx.globalAlpha = 0.55; ctx.fillStyle = i % 2 ? p.cor : '#ffffff'; ctx.beginPath(); ctx.ellipse(x + ox, yy, w, 3 + i * 0.3, 0, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x + ox, yy, w, 3 + i * 0.3, 0, t * 0.4 + i, t * 0.4 + i + 2); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#8a7a68'; for (let i = 0; i < (G2 ? 8 : 4); i++) { const a = t * 0.3 + i * 1.7, hh = (i * 13 + t * 2) % alt; ctx.fillRect(x + Math.cos(a) * (4 + hh * larg / alt), CHAO - hh * k, 2, 2); } return; }
+  if (p.forma === 'buraco') { const R = p.r; if (R < 0.5) return; ctx.globalAlpha = 0.35; bola([x, y], R * 2.1, '#b06bff', false); ctx.globalAlpha = 0.6; bola([x, y], R * 1.5, '#ff7af0', false); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffd0ff'; ctx.lineWidth = 1.5; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, R * (1.2 + i * 0.25), t * 0.25 + i * 2, t * 0.25 + i * 2 + 1.8); ctx.stroke(); }
+    bola([x, y], R, '#000000', false); return; }
   if (p.forma === 'relampago') { const pts = []; for (let i = 0; i <= 8; i++) pts.push([x - d * i * 6, y + (i === 0 ? 0 : Math.sin(i * 2.3 + t * 1.7) * 5)]);
     for (const [w, c, a] of [[6, p.cor, 0.4], [3, p.cor, 1], [1.2, '#ffffff', 1]]) { ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'miter'; ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke(); }
     ctx.globalAlpha = 1; bola([x, y], 4.5 + Math.sin(t), '#fff6b0', false); return; }
@@ -978,7 +1039,7 @@ function escolherPlano(f, o, L, dist) {
     if (r < 0.48) { P.tipo = 'pular'; P.dirP = 1; P.t = 45; return; }
     if (r < 0.6) return golpe([[0, 'cF']], 30);
     if (r < 0.72 && P.esp <= 0) { P.esp = 60; return golpe([[0, 'esA']], 40); }
-    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap' || f.def.id === 'garra' || f.def.id === 'miau' || f.def.id === 'omega' || f.def.id === 'trovoa')) return golpe([[0, 'esB']], 70);
+    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap' || f.def.id === 'garra' || f.def.id === 'miau' || f.def.id === 'omega' || f.def.id === 'trovoa' || (f.def.id === 'infinito' && !f.copia))) return golpe([[0, 'esB']], 70);
     if (r < 0.9) { P.tipo = 'recuar'; P.t = 14; return; }
     P.tipo = 'esperar'; P.t = pausa + 6; return; }
   // perto
@@ -993,7 +1054,7 @@ function escolherPlano(f, o, L, dist) {
 
 // =================== LUTA (rounds) ===================
 let L = null;
-const CORES_2 = { trovoa: { cabelo: '#6a2ad0', roupa: '#0e2a3a', roupa2: '#081a24', fx: '#7ad8ff', luva: '#7ad8ff', faixa: '#7ad8ff' }, omega: { roupa: '#3a3a48', roupa2: '#22222c', faixa: '#ff4a3a', luva: '#ff4a3a', sapato: '#ff4a3a', fx: '#3ab0ff' }, garra: { pele: '#ff6ad0', cabelo: '#8a0f6a', roupa: '#c02a8a', roupa2: '#7a1060', luva: '#c02a8a', fx: '#ff7ad8' }, miau: { pele: '#a4aab4', cabelo: '#565c66', roupa: '#d63a2b', roupa2: '#8a1f18' }, tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
+const CORES_2 = { trovoa: { cabelo: '#6a2ad0', roupa: '#3a2a10', roupa2: '#24180a', fx: '#d0ffb0', luva: '#9aff6a', faixa: '#9aff6a' }, infinito: { pele: '#3a1030', roupa: '#4a1a3a', roupa2: '#2a0e22', luva: '#ffb04a', fx: '#ffb04a' }, omega: { roupa: '#3a3a48', roupa2: '#22222c', faixa: '#ff4a3a', luva: '#ff4a3a', sapato: '#ff4a3a', fx: '#3ab0ff' }, garra: { pele: '#ff6ad0', cabelo: '#8a0f6a', roupa: '#c02a8a', roupa2: '#7a1060', luva: '#c02a8a', fx: '#ff7ad8' }, miau: { pele: '#a4aab4', cabelo: '#565c66', roupa: '#d63a2b', roupa2: '#8a1f18' }, tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
   zap: { roupa: '#c9a640', roupa2: '#6a5a2a', faixa: '#ff5a3a', luva: '#ff5a3a', fx: '#ff8a3a' }, sombra: { faixa: '#ff4040', luva: '#ff4040', fx: '#ff4040' } };
 function comecarLuta(d1, d2, opc) { if (d1.id === d2.id) d2 = Object.assign({}, d2, { cor: Object.assign({}, d2.cor, CORES_2[d2.id] || {}) });
   const modo = opc.modo; const palco = opc.palco ?? (Math.random() * 4) | 0;
@@ -1042,7 +1103,7 @@ function passoLuta() {
     if (L.ft === 300) { const fim = L.vit[0] >= L.precisa || L.vit[1] >= L.precisa;
       if (fim) terminarLuta(); else { L.round++; iniciarRound(); } } }
 }
-function terminarLuta() {
+function terminarLuta() { for (const f of L.f) desfazerCopia(f);
   const v = L.vit[0] >= L.precisa && L.vit[1] >= L.precisa ? -1 : L.vit[0] >= L.precisa ? 0 : 1;
   pararMusica(); G.resultado = { v, L };
   if (L.modo === 'arcade') { if (v === 0) { G.arc.idx++; if (G.arc.idx >= G.arc.fila.length) { try { localStorage.setItem('punho-sombra', '1'); } catch (e) {} irTela('final'); } else irTela('vitoriaArc'); } else { G.cont = 10; irTela('continuar'); } }
@@ -1050,7 +1111,7 @@ function terminarLuta() {
 }
 
 // =================== TELAS E MENUS ===================
-const FRASES = { tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.', garra: 'Pisquei e você nem viu de onde eu vim!', miau: 'Miau! Fica pra próxima, ratinho!', omega: 'Super força, super velocidade... e super amigo!', trovoa: 'Ha! Ha! Nem o Ômega aguenta os meus raios!' };
+const FRASES = { tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.', garra: 'Pisquei e você nem viu de onde eu vim!', miau: 'Miau! Fica pra próxima, ratinho!', omega: 'Super força, super velocidade... e super amigo!', trovoa: 'Ha! Ha! Meu furacão leva qualquer um pelos ares!', infinito: 'Meu poder não tem fim... é infinito!' };
 let cliques = []; // áreas clicáveis (toque / mouse) de cada tela
 function irTela(t) { G.tela = t; G.sel = 0; G.tt = 0; cliques = []; mostrarToque(); }
 function mostrarToque() { document.getElementById('toque').hidden = !(temToque && G.tela === 'luta' && !G.pausa); }
@@ -1241,6 +1302,7 @@ function desenharLuta(semHud) {
   // quem bateu por último fica na frente
   const ordem = [...L.f].sort((p, q) => (p.estado === 'golpe') - (q.estado === 'golpe'));
   for (const f of ordem) { if (f.oculto) continue; if (f.def.id === 'sombra' && G.t % 3 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-12, 12), y: CHAO + f.y - rnd(0, 70), vx: 0, vy: -0.6, v: 20, cor: '#b04bff', tam: 2 });
+    if ((f.def.id === 'infinito' || f.copia) && G.t % 4 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-12, 12), y: CHAO + f.y - rnd(0, 70), vx: 0, vy: -0.4, v: 18, cor: escolha(['#b06bff', '#ff7af0', '#7af0ff', '#ffd23f']), tam: 1.6 });
     if (f.def.id === 'garra' && G.t % 6 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-10, 10), y: CHAO + f.y - rnd(0, 60), vx: 0, vy: -0.5, v: 16, cor: '#d9a6ff', tam: 1.5 });
     if (f.flash > 0 && f.flash % 2) desenharLutador(f, L.camX, '#ffffff'); else desenharLutador(f, L.camX);
     if (f.invul > 0 && f.estado === 'levantar' && G.t % 4 < 2) { ctx.globalAlpha = 0.3; desenharLutador(f, L.camX, '#ffffff'); ctx.globalAlpha = 1; } }
