@@ -98,8 +98,8 @@ window.RS_CONTROLE = { jogo: 'punho-lendario', titulo: 'Punho Lendário', acoes:
   { k: 'A', nome: 'Soco fraco', tipo: 'botao' }, { k: 'X', nome: 'Soco forte', tipo: 'botao' },
   { k: 'B', nome: 'Chute fraco', tipo: 'botao' }, { k: 'Y', nome: 'Chute forte', tipo: 'botao' },
   { k: 'RB', nome: 'Golpe especial', tipo: 'botao' }, { k: 'LB', nome: 'SUPER golpe', tipo: 'gatilho' }, { k: 'ST', nome: 'Pausa / Start', tipo: 'botao' }] };
-const teclas = new Set();
-addEventListener('keydown', e => { audio(); const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault(); if (!e.repeat) teclas.add(k); });
+const teclas = new Set(); let segredoRD = 0; // SEGREDO: R + D juntos = estalo de dedos do INVENCÍVEL
+addEventListener('keydown', e => { audio(); const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault(); if (!e.repeat) { teclas.add(k); if ((k === 'r' && teclas.has('d')) || (k === 'd' && teclas.has('r'))) segredoRD = 20; } });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase()));
 addEventListener('blur', () => teclas.clear());
 const TECLAS = [
@@ -178,16 +178,16 @@ const LUTADORES = [
     corrida: ['TELEPORTE', 'toque 2x para a frente ou para trás: some e aparece!'],
     extras: [['★ 10 SOCOS SUPER RÁPIDOS', 'SOCO FORTE 2 vezes bem rápido (U U  ·  controle X X)'], ['VOAR', 'pule e SEGURE para cima: ele voa devagar no ar']],
     bio: 'Herói de uma estrela distante: voa, teleporta, solta laser dos olhos e tem super força!' },
-  { id: 'trovoa', nome: 'TROVOA', origem: 'Furacão', estilo: 'Vilã dos Ventos', esc: 1.0, vel: 1.18, pulo: 1.12, forca: 1.25, voa: true, socos: true, estalo: true,
+  { id: 'trovoa', nome: 'TROVOA', origem: 'Furacão', estilo: 'Vilã dos Ventos', esc: 1.0, vel: 1.18, pulo: 1.12, forca: 1.25, voa: true, socos: true,
     cor: { pele: '#e8c0a0', cabelo: '#c8102e', roupa: '#24182e', roupa2: '#120a18', faixa: '#7fe0ff', luva: '#7fe0ff', sapato: '#3a2a48', fx: '#bfeeff', fx2: '#ffffff' },
     cabeca: 'trovoa', acessorio: 'coroa', espA: 'Furacão', espB: 'Voo Ventania', superN: 'Super Furacão',
-    extras: [['★ 10 SOCOS SUPER RÁPIDOS', 'SOCO FORTE 2 vezes bem rápido (U U  ·  controle X X)'], ['VOAR', 'pule e SEGURE para cima: ela voa devagar no ar'], ['★★★ ESTALO DE DEDOS', 'barra ESTALO chega a 100: estala os dedos e o inimigo evapora!']],
+    extras: [['★ 10 SOCOS SUPER RÁPIDOS', 'SOCO FORTE 2 vezes bem rápido (U U  ·  controle X X)'], ['VOAR', 'pule e SEGURE para cima: ela voa devagar no ar']],
     bio: 'Vilã que mora dentro de um furacão. Voa, solta tornados e quer vencer o Ômega!' },
   { id: 'infinito', nome: 'INVENCÍVEL', origem: 'Universo', estilo: 'Indestrutível', esc: 1.08, vel: 1.15, pulo: 1.12, forca: 1.4, tele: true, voa: true, socos: true, meteoros: true, invencivel: true, estalo: true,
     cor: { pele: '#1c1448', cabelo: '#0c0828', roupa: '#241a5c', roupa2: '#140e36', faixa: '#ffd23f', luva: '#b06bff', sapato: '#140e36', fx: '#b06bff', fx2: '#ffffff' },
     cabeca: 'infinito', acessorio: 'halo', espA: 'Buraco Negro', espB: 'Cópia Infinita', superN: 'Laser Infinito',
     corrida: ['TELEPORTE', 'toque 2x para a frente ou para trás: some e aparece!'],
-    extras: [['★ INVENCÍVEL E INDESTRUTÍVEL', 'nenhum golpe machuca ele  ·  CÓPIA: vira o oponente (12 seg)'], ['★ 10 SOCOS  ·  ★ CHUVA DE METEOROS', 'SOCO FORTE 2x (U U)  ·  CHUTE FORTE 2x (I I)  ·  controle X X / Y Y'], ['★★★ ESTALO DE DEDOS', 'barra ESTALO chega a 100: estala os dedos e o inimigo evapora!']],
+    extras: [['★ INVENCÍVEL E INDESTRUTÍVEL', 'nenhum golpe machuca ele  ·  CÓPIA: vira o oponente (12 seg)'], ['★ 10 SOCOS  ·  ★ CHUVA DE METEOROS', 'SOCO FORTE 2x (U U)  ·  CHUTE FORTE 2x (I I)  ·  controle X X / Y Y']],
     bio: 'Ninguém consegue machucar ele! Buracos negros, meteoros, cópia, laser, voo e teleporte.' },
   { id: 'sombra', nome: 'SOMBRA', origem: '???', estilo: 'Mistério', esc: 1.06, vel: 1.15, pulo: 1.05, forca: 1.15, chefe: true,
     cor: { pele: '#3a2a55', cabelo: '#120a1e', roupa: '#1e1230', roupa2: '#120a1e', faixa: '#b04bff', luva: '#b04bff', sapato: '#120a1e', fx: '#b04bff', fx2: '#ff7af0' },
@@ -624,8 +624,8 @@ function atualizarLutador(f, o, L) {
   if (f.hpAtraso > 0) f.hpAtraso--; else if (f.hpVis > f.hp) f.hpVis = Math.max(f.hp, f.hpVis - 6);
   if (f.hpVis < f.hp) f.hpVis = f.hp;
   const E = f.ent || {}; f.defendendo = false;
-  if (L.fase === 'luta' && f.temEstalo && f.estalo < 100 && !f.evapora) f.estalo = Math.min(100, f.estalo + 0.03);
-  if (L.fase === 'luta' && f.temEstalo && f.estalo >= 100 && f.estado === 'livre' && noChao(f) && !o.evapora && o.estado !== 'derrota') iniciarEstalo(f, o, L);
+  if (segredoRD > 0 && f === L.f[0]) segredoRD--;
+  if (segredoRD > 0 && L.fase === 'luta' && f.temEstalo && !f.cpu && (f.estado === 'livre' || f.estado === 'defesa') && !o.evapora && o.estado !== 'derrota') { segredoRD = 0; iniciarEstalo(f, o, L); }
   if (f.evapora) { atualizarEvapora(f, o, L); return; }
   if (L.fase === 'luta' && E.novo) comandar(f, o, L);
   // vira para o oponente
@@ -790,7 +790,7 @@ function escalaCombo(o) { return o.estado === 'atingido' || o.estado === 'caindo
 function bater(o, dano, L, f, chip) {
   if (o.evapora) return;
   if (o.invencivel) { escudo(o); return; }
-  if (f && f.temEstalo) f.estalo = Math.min(100, f.estalo + dano * 0.035); if (o.temEstalo) o.estalo = Math.min(100, o.estalo + dano * 0.03);
+
   if (!chip) { if (o.estado === 'atingido' || o.estado === 'caindo' || o.estado === 'preso') o.combo++; else o.combo = 1; if (o.combo >= 2) { f.comboVis = o.combo; f.comboT = 70; } }
   o.hpAtraso = 30; o.hp = Math.max(L.modo === 'treino' && o.lado === 1 ? 1 : 0, o.hp - dano); o.flash = chip ? 0 : 4; L.danoTotal[f.lado] += dano; if (o.hp <= 0 && !chip) derrubar(o, f, 3.2);
 }
@@ -1038,7 +1038,6 @@ function hud(L) {
     ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, w + 4, 7); ctx.fillStyle = '#2a1030'; ctx.fillRect(x, y, w, 3);
     ctx.fillStyle = cheio ? (G.t % 10 < 5 ? '#fff' : '#ffd23f') : '#e04aff'; ctx.fillRect(esq ? x : x + w * (1 - k), y, w * k, 3);
     textoPx(cheio ? 'ESTALO!' : 'ESTALO ' + (f.estalo | 0), esq ? x + w + 6 : x - 6, y + 1, 7, cheio ? '#ffd23f' : '#e9a6ff', esq ? 'left' : 'right'); };
-  est(a, 12, true); est(b, W - 12 - 90, false);
   // combo
   for (const f of L.f) if (f.comboVis >= 2 && f.comboT > 0) { const esq = f.lado === 0, x = esq ? 16 : W - 16, s = 1 + Math.max(0, f.comboT - 60) * 0.05;
     ctx.save(); ctx.translate(x, 62); ctx.scale(s, s); texto(f.comboVis + ' GOLPES', 0, 0, 13, '#ffd23f', esq ? 'left' : 'right'); texto('COMBO!', 0, 14, 10, '#fff', esq ? 'left' : 'right'); ctx.restore(); }
