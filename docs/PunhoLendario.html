@@ -218,8 +218,8 @@ const LUTADORES = [
     bio: 'Nasceu de um ovo dourado dentro de um vulcão. Voa, cospe fogo e chama o DRAGÃO GIGANTE!' },
   { id: 'padre', nome: 'PADRE LUZ', origem: 'Igrejinha da Serra', estilo: 'Poder da Fé', esc: 1.0, vel: 0.95, pulo: 0.95, forca: 1.15, palco: 1,
     cor: { pele: '#f0c8a0', cabelo: '#b8b8c0', roupa: '#1e1e2a', roupa2: '#1e1e2a', faixa: '#ffd23f', luva: '#f0c8a0', sapato: '#2a2a2a', fx: '#ffe98a', fx2: '#ffffff' },
-    cabeca: 'padre', acessorio: 'batina', espA: 'Palavras de Fé', espB: 'Luz do Céu', superN: 'Milagre da Fé',
-    extras: [['★ PALAVRAS DE FÉ (machucam muito!)', 'cada vez sai uma: FÉ, AMOR, PAZ, ESPERANÇA, CORAGEM'], ['★ LUZ DO CÉU · ★ MILAGRE DA FÉ', 'coluna de luz no inimigo  ·  o super também recupera vida']],
+    cabeca: 'padre', acessorio: 'batina', espA: 'Palavras de Fé', espB: 'Luz do Céu', superN: 'Milagre da Fé', superFala: 'Eu te repreendo em nome de Jesus!',
+    extras: [['★ PALAVRAS DE FÉ (machucam muito!)', 'cada vez sai uma: FÉ, AMOR, PAZ, ESPERANÇA, CORAGEM'], ['★ LUZ DO CÉU · ★ MILAGRE DA FÉ', 'no super ele fala: EU TE REPREENDO EM NOME DE JESUS!']],
     bio: 'Um padre muito bondoso de uma igrejinha na serra. O poder dele é a FÉ: suas palavras viram luz!' },
   { id: 'origem', nome: 'ORIGEM', origem: 'Centro', estilo: 'Puro Poder', esc: 1.1, vel: 1.12, pulo: 1.1, forca: 1.3, tele: true, voa: true, socos: true, meteoros: true, todos: true,
     cor: { pele: '#fff3c8', cabelo: '#ffd23f', roupa: '#140f38', roupa2: '#0b0822', faixa: '#ffd23f', luva: '#ffffff', sapato: '#0b0822', fx: '#ffffff', fx2: '#ffd23f' },
@@ -808,7 +808,7 @@ function poderDeTodos(f, tipo) { const lista = tipo === 'A' ? PODERES_A : PODERE
 function iniciarEspecial(f, tipo, L) { const e = f.def.todos && (tipo === 'A' || tipo === 'B') ? poderDeTodos(f, tipo) : ESPECIAIS[f.def.id][tipo]; f.golpe = Object.assign({ chave: 'esp' + tipo, especial: tipo }, e); f.gf = 0; f.acertou = 0; f.multi = 0; irPara(f, 'golpe');
   if (e.invul) f.invul = e.invul; if (tipo === 'B') f.rastro = 30; SFX.carga(); }
 function iniciarSuper(f, L) { f.barra = 0; const e = ESPECIAIS[f.def.id].S; f.golpe = Object.assign({ chave: 'super', especial: 'S', ini: 14, at: e.tipo === 'raio' ? 46 : 34, rec: 26, dano: 0 }, e); f.gf = 0; f.acertou = 0; f.multi = 0; irPara(f, 'golpe');
-  f.invul = 20; f.rastro = 60; L.congela = 44; L.superDe = f; SFX.super(); narrar(f.def.superN); G.trem = 6; }
+  f.invul = 20; f.rastro = 60; L.congela = 44; L.superDe = f; SFX.super(); narrar(f.def.superFala || f.def.superN); G.trem = 6; }
 
 // lê comandos e decide o que fazer
 function comandar(f, o, L) {
@@ -1074,9 +1074,10 @@ function atualizarSuper(f, o, L) {
       for (let i = 0; i < 6; i++) { const x0 = o.x + rnd(-90, 90), alvoX = o.x + rnd(-12, 12); L.proj.push({ meteoro: true, forma: 'meteoro', x: x0, y: -20 - i * 34, vx: (alvoX - x0) / (36 + i * 6), vy: 6, dono: f, r: 9, dano: Math.round(40 * f.def.forca), vida: 140, t: 0, cor: '#ff8a3a', cor2: '#fff1a0', hits: 1 }); } } return; }
   if (g.tipo === 'megaMeleca') { if (f.gf === g.ini) { f.dir = o.x >= f.x ? 1 : -1; L.proj.push({ x: f.pts.hF[0] + f.dir * 10, y: f.pts.hF[1], vx: 3.2 * f.dir, vy: 0, dono: f, dano: Math.round(110 * f.def.forca), r: 15, forma: 'megaMeleca', cor: '#7ae02a', cor2: '#d8ffb0', vida: 260, hits: 1, t: 0 }); SFX.splat(); SFX.fogo(); G.trem = 6; g.at = 6; g.rec = 14; } return; }
   if (g.tipo === 'palavrasS') { const k = f.gf - g.ini; if (k === 0) { g.at = 46; g.rec = 20; f.dir = o.x >= f.x ? 1 : -1; const cura = Math.min(1000 - f.hp, 120); f.hp += cura; FX.push({ tipo: 'flash', x: 0, y: 0, v: 12, v0: 12 }); brilho(f.x, CHAO + f.y - 50, '#ffe98a', 20); G.trem = 6;
-      FX.push({ tipo: 'texto', txt: cura > 0 ? 'A FÉ DÁ FORÇA! +VIDA' : 'A FÉ DÁ FORÇA!', x: f.x, y: CHAO + f.y - 104, vx: 0, vy: -0.4, v: 70, v0: 70 }); }
+      const tx = clamp(f.x, L.camX + 120, L.camX + W - 120); FX.push({ tipo: 'texto', txt: 'EU TE REPREENDO EM NOME DE JESUS!', x: tx, y: CHAO + f.y - 112, vx: 0, vy: -0.25, v: 110, v0: 110 });
+      if (cura > 0) FX.push({ tipo: 'texto', txt: 'A FÉ DÁ FORÇA! +VIDA', x: f.x, y: CHAO + f.y - 98, vx: 0, vy: -0.3, v: 70, v0: 70 }); }
     if (k >= 4 && k <= 40 && (k - 4) % 9 === 0) { const n = (k - 4) / 9, ult = n === 4, mao = f.pts.hF;
-      L.proj.push({ x: mao[0] + f.dir * 8, y: mao[1] - 4 + (n % 2 ? -13 : 6), vx: 4.4 * f.dir, dono: f, dano: Math.round((ult ? 90 : 48) * f.def.forca), r: 17, forma: 'palavra', big: 1, ultima: ult, cor: '#ffe98a', cor2: '#ffffff', vida: 260, hits: 1, t: 0, vy: 0, grav: 0, txt: PALAVRAS_FE[n] + '!' }); SFX.fe(); narrar(PALAVRAS_FE[n]); }
+      L.proj.push({ x: mao[0] + f.dir * 8, y: mao[1] - 4 + (n % 2 ? -13 : 6), vx: 4.4 * f.dir, dono: f, dano: Math.round((ult ? 90 : 48) * f.def.forca), r: 17, forma: 'palavra', big: 1, ultima: ult, cor: '#ffe98a', cor2: '#ffffff', vida: 260, hits: 1, t: 0, vy: 0, grav: 0, txt: PALAVRAS_FE[n] + '!' }); SFX.fe(); }
     return; }
   if (g.tipo === 'dragao') { if (f.gf === g.ini) { chamarDragao(f, o, L); g.at = 6; g.rec = 26; } return; }
   if (g.tipo === 'parar') { if (f.gf === g.ini) { pararTempo(f, o, L); g.at = 6; g.rec = 10; } return; }
