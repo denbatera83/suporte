@@ -68,6 +68,7 @@ const SFX = {
   parar: () => { tom(1760, 0.7, 'triangle', 0.12, undefined, 0); tom(1318, 0.7, 'triangle', 0.08, undefined, 0.05); tom(700, 0.5, 'sine', 0.1, 90); },
   volta: () => { tom(300, 0.35, 'sawtooth', 0.06, 1600); tom(500, 0.3, 'sine', 0.06, 2000, 0.05); },
   portal: () => { tom(220, 0.45, 'sine', 0.12, 900); tom(330, 0.4, 'triangle', 0.06, 1300, 0.05); ruido(0.3, 1800, 0.12, 'bandpass'); },
+  fe: () => { [523, 659, 784].forEach((f, i) => tom(f, 0.5, 'triangle', 0.05, null, i * 0.03)); tom(1046, 0.4, 'sine', 0.03, null, 0.1); },
   rugido: () => { ruido(0.55, 260, 0.4); tom(150, 0.5, 'sawtooth', 0.1, 55); tom(110, 0.55, 'square', 0.05, 45, 0.06); },
   fogo: () => { ruido(0.35, 900, 0.35); tom(160, 0.25, 'sawtooth', 0.06, 60); },
   splat: () => { ruido(0.18, 500, 0.45); tom(140, 0.18, 'sine', 0.14, 50); },
@@ -215,6 +216,11 @@ const LUTADORES = [
     cabeca: 'dragao', acessorio: 'asas', espA: 'Bafo de Fogo', espB: 'Cauda Giratória', superN: 'Dragão Gigante',
     extras: [['★ BAFO DE FOGO sai da BOCA', 'derruba o inimigo e solta faíscas'], ['VOAR', 'pule e SEGURE para cima: ele bate as asas e voa']],
     bio: 'Nasceu de um ovo dourado dentro de um vulcão. Voa, cospe fogo e chama o DRAGÃO GIGANTE!' },
+  { id: 'padre', nome: 'PADRE LUZ', origem: 'Igrejinha da Serra', estilo: 'Poder da Fé', esc: 1.0, vel: 0.95, pulo: 0.95, forca: 1.15, palco: 1,
+    cor: { pele: '#f0c8a0', cabelo: '#b8b8c0', roupa: '#1e1e2a', roupa2: '#1e1e2a', faixa: '#ffd23f', luva: '#f0c8a0', sapato: '#2a2a2a', fx: '#ffe98a', fx2: '#ffffff' },
+    cabeca: 'padre', acessorio: 'batina', espA: 'Palavras de Fé', espB: 'Luz do Céu', superN: 'Milagre da Fé',
+    extras: [['★ PALAVRAS DE FÉ (machucam muito!)', 'cada vez sai uma: FÉ, AMOR, PAZ, ESPERANÇA, CORAGEM'], ['★ LUZ DO CÉU · ★ MILAGRE DA FÉ', 'coluna de luz no inimigo  ·  o super também recupera vida']],
+    bio: 'Um padre muito bondoso de uma igrejinha na serra. O poder dele é a FÉ: suas palavras viram luz!' },
   { id: 'origem', nome: 'ORIGEM', origem: 'Centro', estilo: 'Puro Poder', esc: 1.1, vel: 1.12, pulo: 1.1, forca: 1.3, tele: true, voa: true, socos: true, meteoros: true, todos: true,
     cor: { pele: '#fff3c8', cabelo: '#ffd23f', roupa: '#140f38', roupa2: '#0b0822', faixa: '#ffd23f', luva: '#ffffff', sapato: '#0b0822', fx: '#ffffff', fx2: '#ffd23f' },
     cabeca: 'origem', acessorio: 'relogio', espA: 'Poder de Todos', espB: 'Golpe de Todos', superN: 'Big Bang',
@@ -264,7 +270,7 @@ const _sh = {};
 function tom2(hex, k) { const key = hex + k; if (_sh[key]) return _sh[key]; const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
   return _sh[key] = `rgb(${r | 0},${g | 0},${b | 0})`; }
-const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2, garra: 1, miau: 0, omega: 2, trovoa: 2, infinito: 2, tictac: 1, cientista: 2, origem: 2, drako: 0 };
+const MANGA = { tora: 1, luna: 2, bruto: 0, zap: 2, sombra: 2, garra: 1, miau: 0, omega: 2, trovoa: 2, infinito: 2, tictac: 1, cientista: 2, origem: 2, drako: 0, padre: 2 };
 const CONTORNO = '#120c18';
 
 function esqueleto(f) {
@@ -385,6 +391,10 @@ function desenharLutador(f, camX, silhueta, pts) {
     if (f.def.id === 'tictac') { const a = meio(0.64); engrenagem(a[0], a[1], 3.6 * s, G.t * 0.06 * d, C.faixa, C.roupa); seg(meio(0.25), meio(0.4), 1, tom2(C.roupa, -0.3)); }
     if (f.def.id === 'drako') { const a = meio(0.52); ctx.save(); ctx.translate(a[0] + d * 1.6 * s, a[1]); ctx.rotate(Math.atan2(vy, vx) + Math.PI / 2); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(0, 0, 8 * s, 3.8 * s, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#d8a83a'; ctx.lineWidth = 0.9; for (const xx of [-4.5, -1.5, 1.5, 4.5]) { ctx.beginPath(); ctx.moveTo(xx * s, -3.2 * s); ctx.lineTo(xx * s, 3.2 * s); ctx.stroke(); } ctx.restore(); }
+    if (f.def.id === 'padre') { for (const sx of [-1, 1]) seg([meio(0.96)[0] + nx * sx * 3 * s, meio(0.96)[1] + ny * sx * 3 * s], [meio(0.15)[0] + nx * sx * 3.4 * s, meio(0.15)[1] + ny * sx * 3.4 * s], 1.3 * s, '#7a3aa0');
+      seg([ombro[0] + nx * 2.2 * s, ombro[1] + ny * 2.2 * s], [ombro[0] - nx * 2.2 * s, ombro[1] - ny * 2.2 * s], 2 * s, '#ffffff');
+      const a = meio(0.62), ux = vx / l, uy = vy / l; seg([a[0] - ux * 2.4 * s, a[1] - uy * 2.4 * s], [a[0] + ux * 2.4 * s, a[1] + uy * 2.4 * s], 1.2 * s, '#ffd23f'); seg([a[0] + ux * 1 * s - nx * 1.4 * s, a[1] + uy * 1 * s - ny * 1.4 * s], [a[0] + ux * 1 * s + nx * 1.4 * s, a[1] + uy * 1 * s + ny * 1.4 * s], 1.2 * s, '#ffd23f');
+      if (f.golpe && f.golpe.especial) { ctx.globalAlpha = 0.35 + 0.2 * Math.sin(G.t * 0.4); bola(a, 4 * s, '#ffe98a', false); ctx.globalAlpha = 1; } }
     if (f.def.id === 'sombra') { const a = meio(0.68); ctx.globalAlpha = 0.6 + 0.3 * Math.sin(G.t * 0.15); bola(a, 2.4 * s, C.faixa, false); ctx.globalAlpha = 1; }
     // faixa / cinto
     seg([q.hip[0] + nx * (cin + 0.5), q.hip[1] + ny * (cin + 0.5)], [q.hip[0] - nx * (cin + 0.5), q.hip[1] - ny * (cin + 0.5)], 3.2 * s, CONTORNO);
@@ -392,6 +402,10 @@ function desenharLutador(f, camX, silhueta, pts) {
     if (f.def.id === 'tora') { const bal = Math.sin(G.t * 0.25 + f.x * 0.05) * 2; seg([q.hip[0] - d * 2 * s, q.hip[1]], [q.hip[0] - d * 6 * s, q.hip[1] + 6 * s + bal], 1.6 * s, C.faixa); }
   }
   perna(q.hip, q.kF, q.fF, false);
+  if (f.def.id === 'padre') { // batina comprida até o joelho
+    const c1 = [q.hip[0] + d * 6 * s, q.hip[1] - 1], c2 = [q.hip[0] - d * 6 * s, q.hip[1] - 1], bF = [q.kF[0] + d * 3.5 * s, q.kF[1] + 4 * s], bB = [q.kB[0] - d * 3.5 * s, q.kB[1] + 4 * s];
+    ctx.beginPath(); ctx.moveTo(...c1); ctx.lineTo(...bF); ctx.lineTo(...bB); ctx.lineTo(...c2); ctx.closePath(); ctx.fillStyle = cor(C.roupa); ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = CONTORNO; ctx.stroke();
+    if (!sil) { seg([q.hip[0] + d * 1.5 * s, q.hip[1] + 1], [(bF[0] + bB[0]) / 2 + d * 1.5 * s, (bF[1] + bB[1]) / 2 - 1], 0.8, '#3a3a4a'); for (const k of [0.3, 0.6]) { ctx.fillStyle = '#5a5a6a'; ctx.fillRect(lerp(q.hip[0], (bF[0] + bB[0]) / 2, k) + d * 2.5 * s, lerp(q.hip[1], (bF[1] + bB[1]) / 2, k), 1, 1); } } }
   if (f.def.id === 'cientista') { // rabo do jaleco balançando
     const bal = Math.sin(G.t * 0.2 + f.x * 0.03) * 1.5 - (f.estado === 'pulo' ? 3 : 0), c1 = [q.hip[0] + d * 6 * s, q.hip[1] - 1], c2 = [q.hip[0] - d * 6.5 * s, q.hip[1] - 1];
     ctx.beginPath(); ctx.moveTo(...c1); ctx.lineTo(...c2); ctx.lineTo(c2[0] - d * (3 * s + bal), c2[1] + 15 * s); ctx.lineTo(c1[0] + d * 1 * s, c1[1] + 13 * s); ctx.closePath(); ctx.fillStyle = cor(C.roupa); ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = CONTORNO; ctx.stroke();
@@ -478,6 +492,15 @@ function desenharLutador(f, camX, silhueta, pts) {
       ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(hc[0], hc[1]); ctx.lineTo(hc[0] + Math.cos(ang) * r * 0.62, hc[1] + Math.sin(ang) * r * 0.62); ctx.moveTo(hc[0], hc[1]); ctx.lineTo(hc[0] + Math.cos(ang / 12 - 1) * r * 0.4, hc[1] + Math.sin(ang / 12 - 1) * r * 0.4); ctx.stroke();
       bola(hc, 0.9, '#c0302a', false); const bo = pnt(r * 0.08, -r * 0.5); ctx.strokeStyle = '#2a1a10'; ctx.beginPath(); ctx.arc(bo[0], bo[1] - 1, 1.8, 0.3, Math.PI - 0.3); ctx.stroke(); } }
   else if (id === 'drako') cabecaDragao(f, hc, r, s, d, C, cor, sil, pnt, fw);
+  else if (id === 'padre') { bola(hc, r, cor(C.pele)); if (!sil) { // cabelo grisalho dos lados, careca brilhando, óculos redondos e sorriso
+      ctx.beginPath(); ctx.arc(hc[0], hc[1], r, 0, Math.PI * 2); ctx.save(); ctx.clip(); ctx.fillStyle = C.cabelo; ctx.beginPath(); ctx.moveTo(...pnt(-r * 1.2, r * 0.5)); ctx.lineTo(...pnt(-r * 0.4, r * 0.42)); ctx.lineTo(...pnt(-r * 0.05, r * 0.05)); ctx.lineTo(...pnt(-r * 0.15, -r * 0.55)); ctx.lineTo(...pnt(-r * 1.2, -r * 0.7)); ctx.fill(); ctx.restore();
+      ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(...pnt(-r * 0.05, r * 0.72), r * 0.32, r * 0.12, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      bola(pnt(-r * 0.25, r * 0.0), r * 0.2, tom2(C.pele, -0.12));
+      const ol = pnt(r * 0.58, r * 0.2), dor = f.estado === 'atingido' || f.estado === 'caindo' || f.estado === 'preso';
+      ctx.fillStyle = '#1a1020'; if (dor) ctx.fillRect(ol[0] - 1.2, ol[1] - 0.4, 2.4, 0.9); else ctx.fillRect(ol[0] - 0.6, ol[1] - 0.9, 1.4, 1.8);
+      ctx.strokeStyle = '#c8a040'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(ol[0], ol[1], r * 0.3, 0, 7); ctx.stroke(); seg(pnt(r * 0.28, r * 0.25), pnt(-r * 0.15, r * 0.15), 0.8, '#c8a040');
+      seg(pnt(r * 0.38, r * 0.6), pnt(r * 0.8, r * 0.56), 1.2, '#9a9aa4');
+      const bo = pnt(r * 0.62, -r * 0.45); ctx.strokeStyle = '#7a3a2a'; ctx.lineWidth = 0.9; ctx.beginPath(); if (dor) { ctx.moveTo(bo[0] - 1.4, bo[1]); ctx.lineTo(bo[0] + 1.4, bo[1]); } else ctx.arc(bo[0], bo[1] - 1.2, 1.8, 0.4, Math.PI - 0.4); ctx.stroke(); } }
   else if (id === 'zap') { bola(hc, r, cor(C.pele)); if (!sil) { // visor + antena
       seg(pnt(-r * 0.1, r * 0.15), pnt(r * 0.95, r * 0.15), 2.6 * s, '#0b2230'); seg(pnt(r * 0.05, r * 0.15), pnt(r * 0.85, r * 0.15), 1.4 * s, C.faixa);
       seg(pnt(-r * 0.2, r * 0.9), pnt(-r * 0.4, r * 1.7), 1, '#5b6b7a'); bola(pnt(-r * 0.4, r * 1.8), 1.3, G.t % 30 < 15 ? '#ff4040' : '#601010', false);
@@ -633,6 +656,9 @@ const ESPECIAIS = {
   drako: { A: { tipo: 'proj', ini: 12, at: 2, rec: 22, poseA: 'bafo', proj: { forma: 'fogo', vel: 3.8, dano: 80, r: 10, boca: 1, cor: '#ff6a1a', cor2: '#fff1a0' } },
            B: { tipo: 'giro', ini: 6, at: 30, rec: 14, dano: 40, hits: 3, vx: 3.0, m: 'fF', cai: 1, cauda: 1, pose: { t: 24, cb: 8, fl1: 70, fl2: 80, bl1: -30, bl2: -20, fa1: -40, fa2: -20, ba1: 60, ba2: 80, ar: 1 } },
            S: { tipo: 'dragao', cor: '#ff7a1a' } },
+  padre: { A: { tipo: 'proj', ini: 10, at: 2, rec: 22, proj: { forma: 'palavra', vel: 3.6, dano: 95, r: 11, cor: '#ffe98a', cor2: '#ffffff' } },
+           B: { tipo: 'luzCeu', ini: 14, at: 4, rec: 22, pose: { t: -6, cb: -12, fa1: 165, fa2: 176, ba1: 155, ba2: 172, fl1: 16, fl2: 4, bl1: -16, bl2: -6 } },
+           S: { tipo: 'palavrasS', cor: '#ffe98a' } },
   sombra: { A: { tipo: 'proj', ini: 12, at: 2, rec: 22, proj: { forma: 'orbe', vel: 2.6, dano: 95, r: 11 } },
             B: { tipo: 'teleporte', ini: 16, at: 6, rec: 18, dano: 100, m: 'hF', cai: 1, pose: { t: 6, fa1: 165, fa2: 175, fl1: 30, fl2: 6, bl1: -22, bl2: -10 } },
             S: { tipo: 'raio', cor: '#b04bff' } } };
@@ -772,7 +798,7 @@ function temMovimento(f, seq, janela = 18) { // procura a sequência no históri
 
 function iniciarGolpe(f, chave) { const g = GOLPES[chave]; f.golpe = Object.assign({ chave }, g); f.gf = 0; f.acertou = 0; f.multi = 0; irPara(f, 'golpe'); if (g.ar) f.atkAr = true; SFX.vento(); }
 // ORIGEM, o centro dos poderes: cada especial é o poder de um lutador diferente
-const PODERES_A = ['tora', 'luna', 'bruto', 'zap', 'garra', 'miau', 'omega', 'trovoa', 'tictac', 'infinito', 'cientista', 'drako'], PODERES_B = ['tora', 'luna', 'bruto', 'zap', 'garra', 'omega', 'tictac', 'cientista', 'drako'];
+const PODERES_A = ['tora', 'luna', 'bruto', 'zap', 'garra', 'miau', 'omega', 'trovoa', 'tictac', 'infinito', 'cientista', 'drako', 'padre'], PODERES_B = ['tora', 'luna', 'bruto', 'zap', 'garra', 'omega', 'tictac', 'cientista', 'drako', 'padre'];
 function poderDeTodos(f, tipo) { const lista = tipo === 'A' ? PODERES_A : PODERES_B; let id = escolha(lista); if (id === f.ultPoder) id = escolha(lista); f.ultPoder = id;
   const d = LUTADORES.find(x => x.id === id), base = ESPECIAIS[id][tipo]; let e = Object.assign({}, base);
   if (id === 'cientista' && tipo === 'A') { const m = escolha(MUNICAO); e = Object.assign({}, base, { cicla: 0, proj: Object.assign({}, m) }); }
@@ -886,7 +912,7 @@ function poseAlvo(f, o, L) {
       if (g.tipo === 'meteoros') { pre = { t: -6, cb: -14, fa1: 150, fa2: 170, ba1: 150, ba2: 170 }; atk = { t: -10, cb: -16, fa1: 175, fa2: 178, ba1: 168, ba2: 176, fl1: 22, fl2: 6, bl1: -22, bl2: -8 }; }
       if (g.tipo === 'socos') { const k = (f.gf >> 1) % 2; pre = { t: 10, fa1: 40, fa2: 120, ba1: 30, ba2: 110 }; atk = { t: 24, fa1: k ? 90 : 50, fa2: k ? 90 : 120, ba1: k ? 40 : 92, ba2: k ? 110 : 92, fl1: 36, fl2: 14, bl1: -36, bl2: -24 }; }
       if (g.especial === 'B') { pre = g.tipo === 'copia' || g.tipo === 'lento' ? { t: 4, fa1: 100, fa2: 120, ba1: 90, ba2: 110 } : { t: 20, fa1: 20, fa2: 60 }; atk = g.pose; if (g.tipo === 'giro') { atk = Object.assign({}, g.pose); } }
-      if (g.especial === 'S') { pre = { t: -10, fa1: 170, fa2: 176, ba1: -50, ba2: 30 }; atk = g.tipo === 'furacaoS' || g.tipo === 'copia' || g.tipo === 'parar' || g.tipo === 'centro' || g.tipo === 'dragao' ? { t: -8, cb: -12, fa1: 172, fa2: 178, ba1: 160, ba2: 176, fl1: 22, fl2: 6, bl1: -22, bl2: -8 } : g.olhos ? POSE_LASER.atk : g.tipo === 'raio' || g.tipo === 'megaMeleca' ? POSE_LANCA.atk : rajadaPose(f); if (g.olhos) pre = POSE_LASER.pre; }
+      if (g.especial === 'S') { pre = { t: -10, fa1: 170, fa2: 176, ba1: -50, ba2: 30 }; atk = g.tipo === 'furacaoS' || g.tipo === 'copia' || g.tipo === 'parar' || g.tipo === 'centro' || g.tipo === 'dragao' || g.tipo === 'palavrasS' ? { t: -8, cb: -12, fa1: 172, fa2: 178, ba1: 160, ba2: 176, fl1: 22, fl2: 6, bl1: -22, bl2: -8 } : g.olhos ? POSE_LASER.atk : g.tipo === 'raio' || g.tipo === 'megaMeleca' ? POSE_LANCA.atk : rajadaPose(f); if (g.olhos) pre = POSE_LASER.pre; }
       if (g.chave === 'esp B' || (g.tipo === 'teleporte' && f.gf < g.ini)) pre = { t: 10, fa1: 90, fa2: 170, ba1: 70, ba2: 160 };
       if (f.gf < g.ini) return Object.assign({}, base, pre);
       if (f.gf < g.ini + g.at) return Object.assign({}, base, atk);
@@ -963,8 +989,8 @@ function atualizarGolpe(f, o, L) {
     L.proj.push({ buraco: true, forma: 'buraco', x, y: CHAO - 44, vx: 0, dono: f, dano: Math.round(24 * f.def.forca), r: 0, vida: 84, t: 0, n: 0, cor: '#b06bff' }); SFX.buraco(); }
   if (g.especial === 'A' && f.gf === g.ini && g.tipo !== 'buraco') { // solta a magia
     const pr = g.cicla ? MUNICAO[(f.municao || 0) % 3] : g.proj, mao = pr.olhos ? [f.pts.hc[0] + f.dir * 2, f.pts.hc[1]] : pr.boca ? [f.pts.hc[0] + f.dir * 9 * f.s / 1.3, f.pts.hc[1] + 2] : f.pts.hF; const y = g.tipo === 'onda' ? CHAO - 9 : pr.chao ? CHAO - 26 : mao[1];
-    L.proj.push({ x: mao[0] + f.dir * 6, y, vx: pr.vel * f.dir, dono: f, dano: Math.round(pr.dano * f.def.forca), r: pr.r * (f.s / 1.3), forma: pr.forma, cor: pr.cor || f.def.cor.fx, cor2: pr.cor2 || f.def.cor.fx2, vida: 260, hits: 1, t: 0, volta: pr.volta ? 1 : 0, vy: pr.vy || 0, grav: pr.grav || 0 });
-    if (g.cicla) { f.municao = (f.municao || 0) + 1; if (pr.forma === 'fogo') SFX.fogo(); else if (pr.forma === 'meleca') SFX.splat(); else SFX.laser(); } else if (pr.boca) { SFX.fogo(); SFX.rugido(); brilho(mao[0] + f.dir * 6, y, '#ffb04a', 6); } else if (pr.olhos) SFX.laser(); else if (pr.forma === 'furacao') SFX.vento2(); else SFX.magia(); if (g.tipo === 'onda') { G.trem = 5; poeira(f.x + f.dir * 16, 14); } }
+    L.proj.push({ x: mao[0] + f.dir * 6, y, vx: pr.vel * f.dir, dono: f, dano: Math.round(pr.dano * f.def.forca), r: pr.r * (f.s / 1.3), forma: pr.forma, cor: pr.cor || f.def.cor.fx, cor2: pr.cor2 || f.def.cor.fx2, vida: 260, hits: 1, t: 0, volta: pr.volta ? 1 : 0, vy: pr.vy || 0, grav: pr.grav || 0, txt: pr.forma === 'palavra' ? proximaPalavra(f) : undefined });
+    if (g.cicla) { f.municao = (f.municao || 0) + 1; if (pr.forma === 'fogo') SFX.fogo(); else if (pr.forma === 'meleca') SFX.splat(); else SFX.laser(); } else if (pr.forma === 'palavra') SFX.fe(); else if (pr.boca) { SFX.fogo(); SFX.rugido(); brilho(mao[0] + f.dir * 6, y, '#ffb04a', 6); } else if (pr.olhos) SFX.laser(); else if (pr.forma === 'furacao') SFX.vento2(); else SFX.magia(); if (g.tipo === 'onda') { G.trem = 5; poeira(f.x + f.dir * 16, 14); } }
   if (g.especial === 'B') {
     if (g.tipo === 'subida') { if (f.gf === g.ini) { f.vy = g.vy; f.vx = g.vx * f.dir; f.y = -1; } if (f.gf >= g.ini) { f.vy += 0.36; f.y += f.vy; if (f.y >= 0 && f.gf > g.ini + 2) { f.y = 0; f.vy = 0; f.vx = 0; f.golpe = null; irPara(f, 'livre'); return; } if (f.gf >= fimAtk) f.vx *= 0.9; } }
     if (g.tipo === 'giro') { if (f.gf >= g.ini && f.gf < fimAtk) { f.vx = g.vx * f.dir; f.y = Math.max(-14, f.y - 1.2); if (f.gf % 6 === 0) f.dir *= -1; if (f.gf % 10 === 0) { f.acertou = 0; } } else { f.vx *= 0.8; f.y = Math.min(0, f.y + 2); if (f.gf >= fimAtk) f.dir = o.x >= f.x ? 1 : -1; } }
@@ -972,6 +998,7 @@ function atualizarGolpe(f, o, L) {
     if (g.tipo === 'cabeca') atualizarCabeca(f, o, L);
     if (g.tipo === 'copia' && f.gf === g.ini) fazerCopia(f, o, L);
     if (g.tipo === 'lento' && f.gf === g.ini) aplicarLento(f, o, L);
+    if (g.tipo === 'luzCeu' && f.gf === g.ini) { L.proj.push({ luzCeu: true, forma: 'luzCeu', x: clamp(o.x, L.camX + 20, L.camX + W - 20), y: CHAO - 40, vx: 0, dono: f, dano: Math.round(100 * f.def.forca), vida: 48, t: 0, r: 0 }); SFX.fe(); narrar('Luz do céu!'); }
     if (g.tipo === 'portal') { if (f.gf === 2) { abrirPortal(f.x + f.dir * 10); SFX.portal(); } if (f.gf === 12) f.oculto = 1; if (f.gf > 6 && f.gf < g.ini - 1) f.invul = 2;
       if (f.gf === g.ini - 12) { const lado = Math.sign(o.x - f.x) || 1; g.destX = clamp(o.x + lado * 34, L.camX + 16, L.camX + W - 16); abrirPortal(g.destX); SFX.portal(); }
       if (f.gf === g.ini - 2) { f.x = g.destX; f.dir = o.x >= f.x ? 1 : -1; f.oculto = 0; brilho(f.x, CHAO - 34, '#3aff9a', 10); } }
@@ -1046,6 +1073,11 @@ function atualizarSuper(f, o, L) {
       L.proj.push({ buraco: true, forma: 'buraco', x: clamp(o.x, L.camX + 20, L.camX + W - 20), y: CHAO - 44, vx: 0, dono: f, dano: Math.round(24 * f.def.forca), r: 0, vida: 84, t: 0, n: 0, cor: '#b06bff' });
       for (let i = 0; i < 6; i++) { const x0 = o.x + rnd(-90, 90), alvoX = o.x + rnd(-12, 12); L.proj.push({ meteoro: true, forma: 'meteoro', x: x0, y: -20 - i * 34, vx: (alvoX - x0) / (36 + i * 6), vy: 6, dono: f, r: 9, dano: Math.round(40 * f.def.forca), vida: 140, t: 0, cor: '#ff8a3a', cor2: '#fff1a0', hits: 1 }); } } return; }
   if (g.tipo === 'megaMeleca') { if (f.gf === g.ini) { f.dir = o.x >= f.x ? 1 : -1; L.proj.push({ x: f.pts.hF[0] + f.dir * 10, y: f.pts.hF[1], vx: 3.2 * f.dir, vy: 0, dono: f, dano: Math.round(110 * f.def.forca), r: 15, forma: 'megaMeleca', cor: '#7ae02a', cor2: '#d8ffb0', vida: 260, hits: 1, t: 0 }); SFX.splat(); SFX.fogo(); G.trem = 6; g.at = 6; g.rec = 14; } return; }
+  if (g.tipo === 'palavrasS') { const k = f.gf - g.ini; if (k === 0) { g.at = 46; g.rec = 20; f.dir = o.x >= f.x ? 1 : -1; const cura = Math.min(1000 - f.hp, 120); f.hp += cura; FX.push({ tipo: 'flash', x: 0, y: 0, v: 12, v0: 12 }); brilho(f.x, CHAO + f.y - 50, '#ffe98a', 20); G.trem = 6;
+      FX.push({ tipo: 'texto', txt: cura > 0 ? 'A FÉ DÁ FORÇA! +VIDA' : 'A FÉ DÁ FORÇA!', x: f.x, y: CHAO + f.y - 104, vx: 0, vy: -0.4, v: 70, v0: 70 }); }
+    if (k >= 4 && k <= 40 && (k - 4) % 9 === 0) { const n = (k - 4) / 9, ult = n === 4, mao = f.pts.hF;
+      L.proj.push({ x: mao[0] + f.dir * 8, y: mao[1] - 4 + (n % 2 ? -13 : 6), vx: 4.4 * f.dir, dono: f, dano: Math.round((ult ? 90 : 48) * f.def.forca), r: 17, forma: 'palavra', big: 1, ultima: ult, cor: '#ffe98a', cor2: '#ffffff', vida: 260, hits: 1, t: 0, vy: 0, grav: 0, txt: PALAVRAS_FE[n] + '!' }); SFX.fe(); narrar(PALAVRAS_FE[n]); }
+    return; }
   if (g.tipo === 'dragao') { if (f.gf === g.ini) { chamarDragao(f, o, L); g.at = 6; g.rec = 26; } return; }
   if (g.tipo === 'parar') { if (f.gf === g.ini) { pararTempo(f, o, L); g.at = 6; g.rec = 10; } return; }
   if (g.tipo === 'raio') { if (f.gf === g.ini) { L.proj.push({ raio: true, olhos: g.olhos, x: f.pts.hF[0], y: f.pts.hF[1], vx: 0, dono: f, dano: Math.round(46 * f.def.forca), r: 14, forma: 'raio', cor: g.cor, cor2: '#fff', vida: g.at, hits: 6, t: 0, dir: f.dir }); SFX.magia(); G.trem = 10; } }
@@ -1059,6 +1091,15 @@ function atualizarSuper(f, o, L) {
       if (g.pf === 54) { const dano = Math.round(60 * f.def.forca); bater(o, dano, L, f); derrubar(o, f, 4.2); faisca(o.x, CHAO - 50, f.def.cor.fx, true); SFX.forte(); L.paraTudo = 14; G.trem = 10; g.preso = 0; o.preso = null; f.gf = g.ini + g.at; } }
   }
 }
+// PADRE LUZ: as palavras de fé viram luz
+const PALAVRAS_FE = ['FÉ', 'AMOR', 'PAZ', 'ESPERANÇA', 'CORAGEM'];
+function proximaPalavra(f) { const w = PALAVRAS_FE[(f.palavra || 0) % PALAVRAS_FE.length]; f.palavra = (f.palavra || 0) + 1; narrar(w); return w + '!'; }
+function tickLuz(p, L) { const f = p.dono, alvo = f === L.f[0] ? L.f[1] : L.f[0];
+  if (p.t % 2 === 0) FX.push({ tipo: 'p', x: p.x + rnd(-14, 14), y: CHAO - 2, vx: 0, vy: -rnd(0.5, 1.6), v: 16, cor: escolha(['#ffe98a', '#ffffff']), tam: 1.8, leve: 1 });
+  if (p.t !== 22) return; G.trem = Math.max(G.trem, 6); SFX.forte(); brilho(p.x, CHAO - 30, '#ffe98a', 14);
+  if (Math.abs(alvo.x - p.x) < 26 && alvo.invul <= 0 && !alvo.oculto && !alvo.evapora && !['caido', 'levantar', 'derrota'].includes(alvo.estado)) {
+    if (podeDefender(alvo, 'medio')) { irPara(alvo, 'defesa'); alvo.stun = 14; bater(alvo, Math.round(p.dano * 0.15), L, f, true); SFX.defesa(); }
+    else { bater(alvo, Math.round(p.dano * escalaCombo(alvo)), L, f); derrubar(alvo, { dir: Math.sign(alvo.x - f.x) || 1 }, 3.4); f.barra = Math.min(100, f.barra + 10); faisca(alvo.x, CHAO + alvo.y - 50, '#ffe98a', true); L.paraTudo = 8; } } }
 // DRAKO: o DRAGÃO GIGANTE voa pela tela, para em cima do inimigo e solta fogo lá de cima
 function chamarDragao(f, o, L) { const d = f.dir; SFX.rugido(); G.trem = 8; FX.push({ tipo: 'texto', txt: 'ROOOAAAR!', x: f.x, y: CHAO + f.y - 104, vx: 0, vy: -0.4, v: 60, v0: 60 });
   L.proj.push({ dragaoG: true, forma: 'dragaoG', x: d > 0 ? L.camX - 30 : L.camX + W + 30, y: CHAO - 96, vx: 5.2 * d, dir: d, dono: f, fase: 0, ft: 0, hits: 6, dano: Math.round(34 * f.def.forca), vida: 900, t: 0, r: 0, cor: f.def.cor.fx }); }
@@ -1151,6 +1192,8 @@ function atualizarProj(L) {
     if (p.grande) { tickFuracaoGrande(p, L); continue; }
     if (p.buraco) { tickBuraco(p, L); continue; }
     if (p.dragaoG) { tickDragao(p, L); continue; }
+    if (p.luzCeu) { tickLuz(p, L); continue; }
+    if (p.forma === 'palavra' && p.t % 3 === 0) FX.push({ tipo: 'p', x: p.x - p.vx * 3 + rnd(-6, 6), y: p.y + rnd(-5, 5), vx: 0, vy: -0.3, v: 14, cor: escolha(['#ffe98a', '#ffffff', '#fff3b0']), tam: rnd(1.2, 2.4), leve: 1 });
     if (p.raio) { const f = p.dono; const pr0 = p.olhos ? f.pts.hc : f.pts.hF; p.x = pr0[0] + (p.olhos ? f.dir * 3 : 0); p.y = pr0[1]; const alvo = f === L.f[0] ? L.f[1] : L.f[0];
       const x1 = p.dir > 0 ? p.x : L.camX - 20, x2 = p.dir > 0 ? L.camX + W + 20 : p.x;
       if (p.t % 7 === 0 && p.hits > 0 && alvo.corpo && alvo.corpo.x2 > x1 && alvo.corpo.x1 < x2 && alvo.corpo.y1 < p.y + (p.olhos ? 30 : 12) && alvo.corpo.y2 > p.y - 12 && alvo.invul <= 0 && alvo.estado !== 'caido' && alvo.estado !== 'levantar') {
@@ -1173,15 +1216,16 @@ function atualizarProj(L) {
       else { bater(alvo, Math.round(p.dano * escalaCombo(alvo)), L, f); f.barra = Math.min(100, f.barra + 8); alvo.barra = Math.min(100, alvo.barra + 5);
         if (p.forma === 'meleca' || p.forma === 'megaMeleca') { if (noChao(alvo) && alvo.hp > 0) grudar(alvo, p.forma === 'megaMeleca' ? 180 : 75); else derrubar(alvo, { dir: Math.sign(p.vx) }, 2.6); }
         else if (p.forma === 'fogo') { derrubar(alvo, { dir: Math.sign(p.vx) }, 3.0); for (let i = 0; i < 10; i++) FX.push({ tipo: 'p', x: alvo.x + rnd(-10, 10), y: CHAO + alvo.y - rnd(20, 70), vx: rnd(-1, 1), vy: rnd(-2, -0.5), v: 20, cor: escolha(['#ff6a1a', '#ffd23f']), tam: 2.5, leve: 1 }); }
+        else if (p.forma === 'palavra' && (p.ultima || !p.big)) { derrubar(alvo, { dir: Math.sign(p.vx) }, p.ultima ? 3.8 : 2.8); brilho(alvo.x, CHAO + alvo.y - 50, '#ffe98a', 10); }
         else if (p.forma === 'furacao') { derrubar(alvo, { dir: Math.sign(p.vx) }, 3.6); alvo.vy = -7; }
         else if (!noChao(alvo) || alvo.hp <= 0 || p.forma === 'onda') derrubar(alvo, { dir: Math.sign(p.vx) }, 2.6); else { irPara(alvo, 'atingido'); alvo.stun = 20; alvo.hitAlto = true; alvo.emp = 2.4 * Math.sign(p.vx); alvo.golpe = null; }
         faisca(p.x, p.y, p.cor, true); SFX.forte(); L.paraTudo = 9; G.trem = 4; }
       brilho(p.x, p.y, p.cor, 10); }
   }
   // magias que se encontram se anulam
-  for (const a of L.proj) for (const b of L.proj) if (a !== b && a.dono !== b.dono && !a.raio && !b.raio && !a.grande && !b.grande && !a.buraco && !b.buraco && !a.poca && !b.poca && !a.dragaoG && !b.dragaoG && a.vida > 0 && b.vida > 0 && Math.abs(a.x - b.x) < a.r + b.r && Math.abs(a.y - b.y) < a.r + b.r + 10) { a.vida = 0; b.vida = 0; brilho((a.x + b.x) / 2, (a.y + b.y) / 2, '#fff', 16); SFX.defesa(); }
+  for (const a of L.proj) for (const b of L.proj) if (a !== b && a.dono !== b.dono && !a.raio && !b.raio && !a.grande && !b.grande && !a.buraco && !b.buraco && !a.poca && !b.poca && !a.dragaoG && !b.dragaoG && !a.luzCeu && !b.luzCeu && !a.big && !b.big && a.vida > 0 && b.vida > 0 && Math.abs(a.x - b.x) < a.r + b.r && Math.abs(a.y - b.y) < a.r + b.r + 10) { a.vida = 0; b.vida = 0; brilho((a.x + b.x) / 2, (a.y + b.y) / 2, '#fff', 16); SFX.defesa(); }
   // raio apaga magias comuns
-  for (const a of L.proj) if (a.raio) for (const b of L.proj) if (!b.raio && !b.grande && !b.buraco && !b.poca && !b.dragaoG && b.dono !== a.dono) { const x1 = a.dir > 0 ? a.x : -1e9, x2 = a.dir > 0 ? 1e9 : a.x; if (b.x > x1 && b.x < x2 && Math.abs(b.y - a.y) < 20) b.vida = 0; }
+  for (const a of L.proj) if (a.raio) for (const b of L.proj) if (!b.raio && !b.grande && !b.buraco && !b.poca && !b.dragaoG && !b.luzCeu && b.dono !== a.dono) { const x1 = a.dir > 0 ? a.x : -1e9, x2 = a.dir > 0 ? 1e9 : a.x; if (b.x > x1 && b.x < x2 && Math.abs(b.y - a.y) < 20) b.vida = 0; }
   L.proj = L.proj.filter(p => p.vida > 0 && (p.dragaoG || p.x > L.camX - 60 && p.x < L.camX + W + 60));
 }
 
@@ -1208,7 +1252,7 @@ function tickFuracaoGrande(p, L) {
 function tickBuraco(p, L) {
   const f = p.dono, alvo = f === L.f[0] ? L.f[1] : L.f[0]; p.r = 15 * Math.min(1, p.t / 18) * Math.min(1, p.vida / 10);
   if (p.t % 2 === 0) { const a = Math.random() * 7; FX.push({ tipo: 'p', x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 30, vx: -Math.cos(a) * 2.2, vy: -Math.sin(a) * 1.6, v: 16, cor: Math.random() < 0.5 ? '#b06bff' : '#ff7af0', tam: 1.6 }); }
-  for (const q of L.proj) if (q !== p && !q.raio && !q.buraco && !q.grande && !q.dragaoG && q.dono !== f && Math.abs(q.x - p.x) < 70) { q.x += Math.sign(p.x - q.x) * 2.5; if (Math.abs(q.x - p.x) < 10) { q.vida = 0; brilho(p.x, p.y, '#b06bff', 6); } }
+  for (const q of L.proj) if (q !== p && !q.raio && !q.buraco && !q.grande && !q.dragaoG && !q.luzCeu && q.dono !== f && Math.abs(q.x - p.x) < 70) { q.x += Math.sign(p.x - q.x) * 2.5; if (Math.abs(q.x - p.x) < 10) { q.vida = 0; brilho(p.x, p.y, '#b06bff', 6); } }
   const pode = alvo.corpo && !alvo.oculto && alvo.invul <= 0 && !['caido', 'levantar', 'derrota', 'preso', 'caindo'].includes(alvo.estado);
   if (p.t > 14 && pode) { const dx = p.x - alvo.x; if (Math.abs(dx) < 120 && Math.abs(dx) > 2) alvo.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.1);
     if (Math.abs(dx) < 20 && p.t % 12 === 0 && p.n < 3) { p.n++;
@@ -1246,6 +1290,15 @@ function desenharFX(camX) {
 function desenharProj(p, camX) {
   const x = p.x - camX, y = p.y, t = p.t;
   if (p.dragaoG) return desenharDragao(p, camX);
+  if (p.forma === 'palavra') { const tam = p.big ? 15 : 11; ctx.font = `900 ${tam}px ${FONTE}`; const lw = ctx.measureText(p.txt).width;
+    ctx.globalAlpha = 0.3 + 0.1 * Math.sin(t * 0.5); ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.ellipse(x, y, lw / 2 + 8, tam * 0.95, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y, lw / 2 + 2, tam * 0.55, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = t * 0.15 + i * 1.05, r1 = lw / 2 + 6, r2 = lw / 2 + 12; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * tam * 0.9); ctx.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * tam * 1.3); ctx.stroke(); } ctx.globalAlpha = 1;
+    texto(p.txt, x, y + 1, tam, '#fffbe0', 'center', '#b8860b', 3); return; }
+  if (p.luzCeu) { if (p.t < 22) { const k = p.t / 22; ctx.globalAlpha = 0.25 + 0.5 * k; ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, CHAO - 2, 26 * (1.4 - k * 0.4), 5, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 0.12 + 0.2 * k; ctx.fillStyle = '#fff8d0'; ctx.fillRect(x - 3 - k * 6, 0, 6 + k * 12, CHAO); ctx.globalAlpha = 1; return; }
+    const k = Math.min(1, (48 - p.t) / 14), w = 30 * k + Math.sin(t) * 2;
+    for (const [ww, c, a] of [[w * 1.5, '#ffe98a', 0.35], [w, '#fff3b0', 0.7], [w * 0.45, '#ffffff', 1]]) { ctx.globalAlpha = a * k; ctx.fillStyle = c; ctx.fillRect(x - ww / 2, 0, ww, CHAO); }
+    ctx.globalAlpha = 0.6 * k; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, CHAO - 2, w * 1.2, 6, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; return; }
   if (p.raio) { const fimX = p.dir > 0 ? W + 10 : -10, k = Math.min(1, p.t / 6) * (p.vida < 8 ? p.vida / 8 : 1), h = (10 + Math.sin(t * 0.8) * 2) * k;
     ctx.globalAlpha = 0.45; ctx.fillStyle = p.cor; ctx.fillRect(Math.min(x, fimX), y - h * 1.6, Math.abs(fimX - x), h * 3.2); ctx.globalAlpha = 1;
     ctx.fillStyle = p.cor; ctx.fillRect(Math.min(x, fimX), y - h, Math.abs(fimX - x), h * 2); ctx.fillStyle = '#fff'; ctx.fillRect(Math.min(x, fimX), y - h * 0.45, Math.abs(fimX - x), h * 0.9);
@@ -1483,7 +1536,7 @@ function escolherPlano(f, o, L, dist) {
     if (r < 0.48) { P.tipo = 'pular'; P.dirP = 1; P.t = 45; return; }
     if (r < 0.6) return golpe([[0, 'cF']], 30);
     if (r < 0.72 && P.esp <= 0) { P.esp = 60; return golpe([[0, 'esA']], 40); }
-    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap' || f.def.id === 'garra' || f.def.id === 'miau' || f.def.id === 'omega' || f.def.id === 'trovoa' || f.def.id === 'tictac' || f.def.id === 'cientista' || f.def.id === 'drako' || f.def.id === 'origem' || (f.def.id === 'infinito' && !f.copia))) return golpe([[0, 'esB']], 70);
+    if (r < 0.8 && (f.def.id === 'bruto' || f.def.id === 'luna' || f.def.id === 'zap' || f.def.id === 'garra' || f.def.id === 'miau' || f.def.id === 'omega' || f.def.id === 'trovoa' || f.def.id === 'tictac' || f.def.id === 'cientista' || f.def.id === 'drako' || f.def.id === 'padre' || f.def.id === 'origem' || (f.def.id === 'infinito' && !f.copia))) return golpe([[0, 'esB']], 70);
     if (r < 0.9) { P.tipo = 'recuar'; P.t = 14; return; }
     P.tipo = 'esperar'; P.t = pausa + 6; return; }
   // perto
@@ -1499,7 +1552,7 @@ function escolherPlano(f, o, L, dist) {
 
 // =================== LUTA (rounds) ===================
 let L = null;
-const CORES_2 = { drako: { pele: '#5aa8e8', roupa: '#5aa8e8', cabelo: '#2a5aa0', luva: '#4a90d0', sapato: '#2a5aa0', roupa2: '#d04a3a', asa: '#7ae0ff' }, origem: { roupa: '#3a0c20', roupa2: '#22060f', pele: '#c8f0ff', faixa: '#7af0ff', fx2: '#7af0ff' }, cientista: { roupa: '#ffe0f0', cabelo: '#ff6ad0', fx: '#ff6ad0', luva: '#6ad0ff' }, tictac: { roupa: '#8a2a5a', roupa2: '#3a2a4a', cabelo: '#b8c0d0', fx: '#ff8ad0', luva: '#ff8ad0' }, trovoa: { cabelo: '#6a2ad0', roupa: '#3a2a10', roupa2: '#24180a', fx: '#d0ffb0', luva: '#9aff6a', faixa: '#9aff6a' }, infinito: { pele: '#3a1030', roupa: '#4a1a3a', roupa2: '#2a0e22', luva: '#ffb04a', fx: '#ffb04a' }, omega: { roupa: '#3a3a48', roupa2: '#22222c', faixa: '#ff4a3a', luva: '#ff4a3a', sapato: '#ff4a3a', fx: '#3ab0ff' }, garra: { pele: '#ff6ad0', cabelo: '#8a0f6a', roupa: '#c02a8a', roupa2: '#7a1060', luva: '#c02a8a', fx: '#ff7ad8' }, miau: { pele: '#a4aab4', cabelo: '#565c66', roupa: '#d63a2b', roupa2: '#8a1f18' }, tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
+const CORES_2 = { padre: { roupa: '#f4f4ee', roupa2: '#f4f4ee', cabelo: '#4a3a2a' }, drako: { pele: '#5aa8e8', roupa: '#5aa8e8', cabelo: '#2a5aa0', luva: '#4a90d0', sapato: '#2a5aa0', roupa2: '#d04a3a', asa: '#7ae0ff' }, origem: { roupa: '#3a0c20', roupa2: '#22060f', pele: '#c8f0ff', faixa: '#7af0ff', fx2: '#7af0ff' }, cientista: { roupa: '#ffe0f0', cabelo: '#ff6ad0', fx: '#ff6ad0', luva: '#6ad0ff' }, tictac: { roupa: '#8a2a5a', roupa2: '#3a2a4a', cabelo: '#b8c0d0', fx: '#ff8ad0', luva: '#ff8ad0' }, trovoa: { cabelo: '#6a2ad0', roupa: '#3a2a10', roupa2: '#24180a', fx: '#d0ffb0', luva: '#9aff6a', faixa: '#9aff6a' }, infinito: { pele: '#3a1030', roupa: '#4a1a3a', roupa2: '#2a0e22', luva: '#ffb04a', fx: '#ffb04a' }, omega: { roupa: '#3a3a48', roupa2: '#22222c', faixa: '#ff4a3a', luva: '#ff4a3a', sapato: '#ff4a3a', fx: '#3ab0ff' }, garra: { pele: '#ff6ad0', cabelo: '#8a0f6a', roupa: '#c02a8a', roupa2: '#7a1060', luva: '#c02a8a', fx: '#ff7ad8' }, miau: { pele: '#a4aab4', cabelo: '#565c66', roupa: '#d63a2b', roupa2: '#8a1f18' }, tora: { roupa: '#d63a2b', luva: '#2f6fd6' }, luna: { roupa: '#2a9a6a', roupa2: '#14503a', faixa: '#ffd23f' }, bruto: { cabelo: '#c62828', roupa2: '#c62828', luva: '#c62828' },
   zap: { roupa: '#c9a640', roupa2: '#6a5a2a', faixa: '#ff5a3a', luva: '#ff5a3a', fx: '#ff8a3a' }, sombra: { faixa: '#ff4040', luva: '#ff4040', fx: '#ff4040' } };
 function comecarLuta(d1, d2, opc) { if (d1.id === d2.id) d2 = Object.assign({}, d2, { cor: Object.assign({}, d2.cor, CORES_2[d2.id] || {}) });
   const modo = opc.modo; const palco = opc.palco ?? (Math.random() * 4) | 0;
@@ -1558,7 +1611,7 @@ function terminarLuta() { for (const f of L.f) desfazerCopia(f);
 }
 
 // =================== TELAS E MENUS ===================
-const FRASES = { drako: 'Rooar! Até o vulcão ficou com inveja do meu fogo!', origem: 'Todos os poderes vêm de mim!', cientista: 'Ha-ha! Mais um experimento que deu certo!', tictac: 'Tic-tac! O seu tempo acabou!', tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.', garra: 'Pisquei e você nem viu de onde eu vim!', miau: 'Miau! Fica pra próxima, ratinho!', omega: 'Super força, super velocidade... e super amigo!', trovoa: 'Ha! Ha! Meu furacão leva qualquer um pelos ares!', infinito: 'Eu sou INVENCÍVEL! Ninguém consegue me vencer!' };
+const FRASES = { padre: 'Tenha fé e nunca desista! Agora vamos fazer as pazes?', drako: 'Rooar! Até o vulcão ficou com inveja do meu fogo!', origem: 'Todos os poderes vêm de mim!', cientista: 'Ha-ha! Mais um experimento que deu certo!', tictac: 'Tic-tac! O seu tempo acabou!', tora: 'Treino todo dia! Volte quando estiver pronto!', luna: 'Rápida demais pra você!', bruto: 'Boa luta, amigo! Vamos tomar um suco?', zap: 'Análise completa: amizade +1.', sombra: 'A noite sempre vence... por enquanto.', garra: 'Pisquei e você nem viu de onde eu vim!', miau: 'Miau! Fica pra próxima, ratinho!', omega: 'Super força, super velocidade... e super amigo!', trovoa: 'Ha! Ha! Meu furacão leva qualquer um pelos ares!', infinito: 'Eu sou INVENCÍVEL! Ninguém consegue me vencer!' };
 let cliques = []; // áreas clicáveis (toque / mouse) de cada tela
 function irTela(t) { G.tela = t; G.sel = 0; G.tt = 0; cliques = []; mostrarToque(); }
 function mostrarToque() { document.getElementById('toque').hidden = !(temToque && G.tela === 'luta' && !G.pausa); }
