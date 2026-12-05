@@ -59,6 +59,8 @@ input[type=file]{display:none}
     <button class="bot sec" id="bMono">📱 Assistir sem óculos</button>
     <button class="bot sec" id="bExemplo">✨ Filme de exemplo: O Foguetinho</button>
     <label class="aj"><input type="checkbox" id="cLente" checked> Correção da lente do Cardboard</label>
+    <label class="aj"><input type="checkbox" id="cReacao" checked> 🌈 Reação de luzes e som</label>
+    <label class="aj"><input type="checkbox" id="cTreme" checked> 📳 Poltrona que treme com o som (4D)</label>
     <div class="dica">
       👇 <b>Olhe para baixo</b> no seu colo: lá ficam os botões (play, próximo, luzes, sair).<br>
       👀 Olhe para um botão até o anel encher, ou aperte o <b>botão do óculos</b>.<br>
@@ -70,7 +72,7 @@ input[type=file]{display:none}
   </div>
 </div>
 <div id="barra">
-  <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="sair">🚪</button>
+  <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="reacao">🌈</button><button data-a="sair">🚪</button>
 </div>
 <div id="yt"><div id="yt0"></div><div id="yt1"></div></div>
 <div id="aviso"></div>
@@ -200,13 +202,14 @@ const telao = new THREE.Mesh(telaGeo, telaMat); telao.position.set(0, TELA_Y + T
 }
 
 // ---------- cortinas ----------
-function cortina(w, h, dobras, amp) {
+const matCortina = [-1, 0, 1].map(() => new THREE.MeshLambertMaterial({ map: texVeludo, side: THREE.DoubleSide, emissive: 0x000000 }));
+function cortina(w, h, dobras, amp, lado) {
   const g = new THREE.PlaneGeometry(w, h, dobras * 8, 6), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin((x / w) * dobras * Math.PI * 2) * amp * (0.85 + 0.15 * Math.sin(y * 0.7))); }
-  g.computeVertexNormals(); return new THREE.Mesh(g, M.cortina);
+  g.computeVertexNormals(); return new THREE.Mesh(g, matCortina[(lado || 0) + 1]);
 }
 for (const s of [-1, 1]) {
-  const c = cortina(2.3, TETO - 1.0, 7, 0.09); c.position.set(s * (SX - 1.15), 1.0 + (TETO - 1.0) / 2, -11.85); cena.add(c);
+  const c = cortina(2.3, TETO - 1.0, 7, 0.09, s); c.position.set(s * (SX - 1.15), 1.0 + (TETO - 1.0) / 2, -11.85); cena.add(c);
   const amarra = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 20), M.ouro); amarra.position.set(s * (SX - 1.15), 3.6, -11.7); amarra.rotation.x = Math.PI / 2; amarra.scale.set(1.6, 1, 1); cena.add(amarra);
   const borla = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 10), M.ouro); borla.position.set(s * (SX - 2.05), 3.35, -11.65); cena.add(borla);
 }
@@ -234,14 +237,15 @@ const texLeque = tex(64, 128, (g, w, h) => { const d = g.createImageData(w, h); 
     d.data[i] = 255; d.data[i + 1] = 180; d.data[i + 2] = 100; d.data[i + 3] = Math.round(a * 230); }
   g.putImageData(d, 0, 0); });
 const matBrilho = new THREE.SpriteMaterial({ map: texBrilho, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-const matLeque = new THREE.MeshBasicMaterial({ map: texLeque, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const matLequeLado = [0, 1].map(() => new THREE.MeshBasicMaterial({ map: texLeque, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+const matLeque = matLequeLado[0];
 const matLampada = new THREE.MeshBasicMaterial({ color: 0xffc070 });
 for (const s of [-1, 1]) for (const z of [-8.5, -4.5, -0.5, 3.5, 7.5]) {
   const x = s * (SX - 0.08);
   const f = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.18, 12, 1, true, 0, Math.PI), M.ouro); f.position.set(x, 5.2, z); f.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; cena.add(f);
   const l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), matLampada); l.position.set(x - s * 0.05, 5.25, z); cena.add(l);
   const b = new THREE.Sprite(matBrilho); b.scale.set(1.1, 1.1, 1); b.position.set(x - s * 0.12, 5.3, z); cena.add(b);
-  const lq = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.6), matLeque); lq.position.set(s * (SX - 0.02), 5.2 + 1.8, z); lq.rotation.y = -s * Math.PI / 2; cena.add(lq);
+  const lq = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.6), matLequeLado[s > 0 ? 1 : 0]); lq.position.set(s * (SX - 0.02), 5.2 + 1.8, z); lq.rotation.y = -s * Math.PI / 2; cena.add(lq);
 }
 // estrelinhas no teto
 const estrelas = (() => { const n = 420, pos = new Float32Array(n * 3);
@@ -335,9 +339,9 @@ painel.renderOrder = 20;
 painel.position.set(0, OLHO_L.y - 0.5, OLHO_L.z - 0.6); painel.rotation.x = -Math.atan2(0.5, 0.6); lugar.add(painel);
 const BOTOES = [
   { id: 'videos', e: '🎬', t: 'Vídeos' }, { id: 'fotos', e: '🖼️', t: 'Fotos' }, { id: 'exemplo', e: '✨', t: 'Exemplo' }, { id: 'lugar', e: '📏', t: 'Fileira' }, { id: 'luzes', e: '💡', t: 'Luzes' }, { id: 'centro', e: '🎯', t: 'Centro' },
-  { id: 'ant', e: '⏮', t: 'Voltar' }, { id: 'play', e: '▶', t: 'Play' }, { id: 'prox', e: '⏭', t: 'Próximo' }, { id: 'som', e: '🔊', t: 'Som' }, { id: 'sair', e: '🚪', t: 'Sair' },
+  { id: 'ant', e: '⏮', t: 'Voltar' }, { id: 'play', e: '▶', t: 'Play' }, { id: 'prox', e: '⏭', t: 'Próximo' }, { id: 'som', e: '🔊', t: 'Som' }, { id: 'reacao', e: '🌈', t: 'Reação' }, { id: 'sair', e: '🚪', t: 'Sair' },
 ];
-BOTOES.forEach((b, i) => { const lin = i < 6 ? 0 : 1, col = lin ? i - 6 : i, x0 = lin ? (PW - (5 * 164 - 10)) / 2 : 22; b.x = x0 + col * 164; b.y = 112 + lin * 158; b.w = 154; b.h = 146; });
+BOTOES.forEach((b, i) => { const lin = i < 6 ? 0 : 1, col = lin ? i - 6 : i, x0 = 22; b.x = x0 + col * 164; b.y = 112 + lin * 158; b.w = 154; b.h = 146; });
 const BARRA = { x: 30, y: 70, w: PW - 60, h: 24 };
 
 // ---------- mira (olhar) e aviso 3D ----------
@@ -382,10 +386,10 @@ function renderVR() {
 }
 
 // ---------- sons ----------
-let AC = null, mestre = null, musGanho = null;
+let AC = null, mestre = null, musGanho = null, ouvido = null, espectro = null, fonteVid = null;
 function audio() {
   try {
-    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); mestre = AC.createGain(); mestre.connect(AC.destination); musGanho = AC.createGain(); musGanho.gain.value = 0; musGanho.connect(mestre); }
+    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); mestre = AC.createGain(); mestre.connect(AC.destination); ouvido = AC.createAnalyser(); ouvido.fftSize = 1024; ouvido.smoothingTimeConstant = 0.55; mestre.connect(ouvido); espectro = new Uint8Array(ouvido.frequencyBinCount); musGanho = AC.createGain(); musGanho.gain.value = 0; musGanho.connect(mestre); }
     if (AC.state === 'suspended') AC.resume();
   } catch (e) { }
 }
@@ -467,6 +471,7 @@ function abrirItem(i) {
     vid.pause(); tocarMusica(false); if (ytId !== it.id) abreYT(it.id); else ytCmd(p => { p.seekTo(0, true); p.playVideo(); });
   } else if (it.tipo === 'video') {
     tocarMusica(false); vid.muted = mudo; vid.src = it.url; vid.currentTime = 0;
+    audio(); if (AC && !fonteVid) { try { fonteVid = AC.createMediaElementSource(vid); fonteVid.connect(mestre); } catch (e) { } } // o som do vídeo passa pelo "ouvido" do cinema
     const p = vid.play(); if (p && p.catch) p.catch(() => aviso('Toque na tela para o vídeo começar'));
   } else {
     vid.pause(); vid.removeAttribute('src'); vid.load(); tocarMusica(true);
@@ -708,7 +713,94 @@ function amostraCor() {
   if (ytId) { brilhoTela = 0.3 + 0.08 * Math.sin(relogio * 3.1) * Math.sin(relogio * 1.7); corTela.setRGB(0.85, 0.9, 1); return; }
   try { amostraG.drawImage(telaC, 0, 0, 8, 6); const d = amostraG.getImageData(0, 0, 8, 6).data; let r = 0, g = 0, b = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255;
-    r /= n; g /= n; b /= n; brilhoTela = (r + g + b) / 3; const mx = Math.max(r, g, b, 0.05); corTela.setRGB(r / mx, g / mx, b / mx); } catch (e) { }
+    r /= n; g /= n; b /= n; brilhoTela = (r + g + b) / 3; const mx = Math.max(r, g, b, 0.05); corTela.setRGB(r / mx, g / mx, b / mx);
+    ladoCor(d, 0, corEsq); ladoCor(d, 6, corDir); } catch (e) { }
+}
+
+// ---------- 🌈 REAÇÃO DE LUZES E SOM ----------
+// luzes: as cortinas, as paredes e as fitas de LED pegam a cor de cada lado do filme
+// som: as fitas de LED fazem uma onda com o volume, as caixas de som pulsam no grave, as estrelas piscam e a poltrona treme
+const corEsq = new THREE.Color(1, 0.7, 0.4), corDir = new THREE.Color(1, 0.7, 0.4); let brilhoE = 0.3, brilhoD = 0.3;
+function ladoCor(d, x0, cor) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = 0; y < 6; y++) for (let x = x0; x < x0 + 2; x++) { const i = (y * 8 + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  r /= n * 255; g /= n * 255; b /= n * 255; const mx = Math.max(r, g, b, 0.04);
+  cor.lerp(new THREE.Color(r / mx, g / mx, b / mx), 0.6); if (x0 === 0) brilhoE = (r + g + b) / 3; else brilhoD = (r + g + b) / 3;
+}
+let reacao = true, treme = true;
+try { reacao = localStorage.getItem('cinemavr-reacao') !== '0'; treme = localStorage.getItem('cinemavr-treme') !== '0'; } catch (e) { }
+$('cReacao').checked = reacao; $('cTreme').checked = treme;
+$('cReacao').onchange = () => { reacao = $('cReacao').checked; try { localStorage.setItem('cinemavr-reacao', reacao ? '1' : '0'); } catch (e) { } painelSujo = true; };
+$('cTreme').onchange = () => { treme = $('cTreme').checked; try { localStorage.setItem('cinemavr-treme', treme ? '1' : '0'); } catch (e) { } };
+// fitas de LED nas paredes (cada pedacinho acende sozinho)
+const NLED = 40, LED_Z0 = -11.2, LED_Z1 = 9.4;
+const iLed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.09, (LED_Z1 - LED_Z0) / NLED * 0.8), new THREE.MeshBasicMaterial({ color: 0xffffff }), NLED * 4);
+{ const o = new THREE.Object3D(); let k = 0;
+  for (const s of [-1, 1]) for (const y of [3.2, 10.2]) for (let i = 0; i < NLED; i++) { o.position.set(s * (SX - 0.04), y, LED_Z0 + (i + 0.5) * (LED_Z1 - LED_Z0) / NLED); o.updateMatrix(); iLed.setMatrixAt(k, o.matrix); iLed.setColorAt(k, new THREE.Color(0.3, 0.2, 0.1)); k++; }
+  cena.add(iLed); }
+// caixas de som nas paredes
+const matAnel = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xff8844 }));
+const cones = [];
+{ const matCaixa = new THREE.MeshLambertMaterial({ color: 0x15151b }), matCone = new THREE.MeshLambertMaterial({ color: 0x2a2a33 }), matTampa = new THREE.MeshLambertMaterial({ color: 0x0c0c10 });
+  for (const s of [-1, 1]) for (const z of [-6.5, -0.5, 5.5]) {
+    const g = new THREE.Group(); g.position.set(s * (SX - 0.25), 7.6, z); g.rotation.y = -s * Math.PI / 2; cena.add(g);
+    const cx = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.42), matCaixa); g.add(cx);
+    const anel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 32), matAnel[s > 0 ? 1 : 0]); anel.position.set(0, -0.3, 0.22); g.add(anel);
+    const cone = new THREE.Group(); cone.position.set(0, -0.3, 0.2); g.add(cone);
+    const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.12, 0.12, 24, 1, true), matCone); c1.rotation.x = Math.PI / 2; c1.position.z = -0.02; cone.add(c1);
+    const tampa = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), matTampa); tampa.rotation.x = Math.PI / 2; tampa.position.z = -0.06; cone.add(tampa);
+    const tw = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), matCone); tw.position.set(0, 0.45, 0.215); g.add(tw);
+    cones.push(cone);
+  } }
+let nivel = 0, grave = 0, picoNivel = 0.2, picoGrave = 0.2, graveAntes = 0, tTreme = 0, flash = 0, brilhoMedio = 0.3, tOnda = 0;
+const onda = new Float32Array(NLED);
+const cTmp = new THREE.Color(), quente = new THREE.Color(1, 0.62, 0.32), azulBase = new THREE.Color(0.23, 0.55, 1);
+function ouvir() {
+  if (!ouvido || !espectro) { nivel *= 0.9; grave *= 0.9; return; }
+  ouvido.getByteFrequencyData(espectro);
+  let g = 0, t = 0; for (let i = 1; i <= 5; i++) g += espectro[i]; for (let i = 1; i < 160; i++) t += espectro[i];
+  g /= 5 * 255; t /= 159 * 255;
+  picoGrave = Math.max(g, picoGrave * 0.997, 0.12); picoNivel = Math.max(t, picoNivel * 0.997, 0.06);
+  grave = Math.min(1, g / picoGrave) ** 2; nivel = Math.min(1, t / picoNivel);
+}
+function reagir(dt) {
+  const filme = modo === 'tocando';
+  const it = lista[idx], ehYT = filme && it && it.tipo === 'youtube';
+  const ativo = reacao && dentro && (filme || modo === 'contagem' || modo === 'pausado');
+  if (ativo && !ehYT) ouvir(); else { nivel *= 0.92; grave *= 0.92; }
+  if (ehYT && reacao) { // o YouTube não deixa o app ouvir nem ver o vídeo: as luzes fazem um show de cores calminho
+    const h = (relogio * 0.05) % 1; corEsq.setHSL(h, 0.8, 0.55); corDir.setHSL((h + 0.33) % 1, 0.8, 0.55);
+    nivel = 0.35 + 0.25 * Math.sin(relogio * 2.2) * Math.sin(relogio * 0.9); grave = 0;
+  }
+  if (modo === 'pausado') { nivel *= 0.5; grave = 0; }
+  // clarão: quando o filme fica claro de repente (explosão, raio), a sala pisca junto
+  brilhoMedio += (brilhoTela - brilhoMedio) * Math.min(1, dt * 1.5);
+  flash = Math.max(flash * Math.pow(0.02, dt), ativo && filme ? Math.max(0, brilhoTela - brilhoMedio - 0.08) * 3 : 0);
+  // onda de luz que sai do telão e corre pelas paredes
+  tOnda += dt; while (tOnda > 0.035) { tOnda -= 0.035; onda.copyWithin(1, 0); onda[0] = ativo ? nivel * 0.8 + grave * 0.6 : 0; }
+  let k = 0;
+  for (const s of [-1, 1]) { const cor = s < 0 ? corEsq : corDir;
+    for (let f = 0; f < 2; f++) for (let i = 0; i < NLED; i++) {
+      if (ativo) cTmp.copy(cor).multiplyScalar(0.12 + 1.1 * onda[i] + flash * 0.6); else cTmp.copy(quente).multiplyScalar(0.18 + 0.5 * luz);
+      iLed.setColorAt(k++, cTmp);
+    } }
+  iLed.instanceColor.needsUpdate = true;
+  // cortinas e paredes pegam a cor do filme
+  for (let i = 0; i < 3; i++) { const cor = i === 0 ? corEsq : i === 2 ? corDir : corTela, b = i === 0 ? brilhoE : i === 2 ? brilhoD : brilhoTela;
+    if (ativo) matCortina[i].emissive.copy(cor).multiplyScalar(Math.min(0.45, 0.08 + b * 0.35 + grave * 0.12 + flash * 0.3)); else matCortina[i].emissive.setRGB(0, 0, 0); }
+  for (let i = 0; i < 2; i++) { const m = matLequeLado[i];
+    if (ativo) { m.color.copy(quente).lerp(i ? corDir : corEsq, 0.85); m.opacity = Math.min(1, 0.12 + 0.6 * luz + 0.5 * nivel + flash); }
+    else { m.color.setRGB(1, 1, 1); m.opacity = 0.12 + 0.6 * luz; }
+    matAnel[i].color.copy(ativo ? (i ? corDir : corEsq) : quente).multiplyScalar(ativo ? 0.25 + grave * 1.2 : 0.25 + 0.4 * luz); }
+  // caixas de som pulsam no grave
+  for (const c of cones) { c.position.z = 0.2 + (ativo ? grave * 0.07 : 0); const e = 1 + (ativo ? grave * 0.08 : 0); c.scale.set(e, e, 1); }
+  // palco e estrelas
+  M.azulLed.color.copy(azulBase).lerp(corTela, ativo ? 0.7 : 0).multiplyScalar(ativo ? 0.4 + nivel * 1.2 : 1);
+  estrelas.material.size = 0.07 * (1 + (ativo ? grave * 0.9 : 0));
+  // poltrona que treme (4D): vibra o celular nas batidas do grave
+  tTreme -= dt;
+  if (ativo && filme && treme && grave > 0.72 && grave - graveAntes > 0.12 && tTreme <= 0 && navigator.vibrate) { try { navigator.vibrate(Math.round(30 + grave * 50)); } catch (e) { } tTreme = 0.35; }
+  graveAntes = grave;
 }
 
 // ---------- painel ----------
@@ -731,7 +823,7 @@ function desenhaPainel() {
   for (const b of BOTOES) {
     const foco = focoBotao === b.id;
     rr(g, b.x, b.y, b.w, b.h, 26); g.fillStyle = foco ? '#b3121b' : 'rgba(255,255,255,.1)'; g.fill();
-    if (b.id === 'luzes' && luz > 0.6) { g.lineWidth = 4; g.strokeStyle = '#ffd34d'; g.stroke(); }
+    if ((b.id === 'luzes' && luz > 0.6) || (b.id === 'reacao' && reacao)) { g.lineWidth = 4; g.strokeStyle = b.id === 'reacao' ? `hsl(${(relogio * 120) % 360},90%,60%)` : '#ffd34d'; g.stroke(); }
     let e = b.e, t = b.t;
     if (b.id === 'play') { const tocando = modo === 'tocando' || modo === 'contagem'; e = tocando ? '⏸' : '▶'; t = tocando ? 'Pausar' : 'Play'; }
     if (b.id === 'som') { e = mudo ? '🔇' : '🔊'; t = mudo ? 'Sem som' : 'Som'; }
@@ -759,6 +851,7 @@ function acao(id, porGesto) {
     case 'play': playPausa(); break;
     case 'prox': proximo(1); break;
     case 'som': mudo = !mudo; vid.muted = mudo; tocarMusica(musicaLigada); ytMudoAuto = true; ytCmd((p, k) => { if (k === 0) { if (mudo) p.mute(); else { p.unMute(); p.setVolume(100); } } }); aviso(mudo ? '🔇 Sem som' : '🔊 Som ligado'); break;
+    case 'reacao': reacao = !reacao; $('cReacao').checked = reacao; try { localStorage.setItem('cinemavr-reacao', reacao ? '1' : '0'); } catch (e) { } aviso(reacao ? '🌈 Reação de luzes e som LIGADA!' : 'Reação de luzes e som desligada'); break;
     case 'sair': sair(); break;
   }
   painelSujo = true; atualizaBarra();
@@ -914,16 +1007,17 @@ function quadro(agora) {
   if (modo === 'parado') desenhaParado(relogio);
   if (modo === 'fim') { tItem += dt; desenhaFim(tItem); }
   telaT.needsUpdate = true;
-  tAmostra -= dt; if (tAmostra <= 0) { tAmostra = 0.2; amostraCor(); }
+  tAmostra -= dt; if (tAmostra <= 0) { tAmostra = 0.1; amostraCor(); }
 
   // luzes: apagam durante o filme
   const filme = modo === 'tocando' || modo === 'contagem';
   const luzAlvo = luzManual ? 1 : filme ? 0.1 : modo === 'pausado' ? 0.55 : 1;
   luz += (luzAlvo - luz) * Math.min(1, dt * 0.9);
-  luzAmb.intensity = 0.05 + 0.42 * luz; luzHemi.intensity = 0.04 + 0.45 * luz;
-  const corL = 0.25 + 0.75 * luz; matLampada.color.setRGB(corL, corL * 0.75, corL * 0.44); matBrilho.opacity = 0.2 + 0.8 * luz; matLeque.opacity = 0.12 + 0.6 * luz;
-  estrelas.material.opacity = 0.55 + 0.4 * Math.sin(relogio * 0.7) * 0.3 + 0.2 * (1 - luz);
-  luzTela.color.lerp(corTela, Math.min(1, dt * 4)); luzTela.intensity = 0.15 + brilhoTela * (0.6 + 1.4 * (1 - luz));
+  reagir(dt);
+  luzAmb.intensity = 0.05 + 0.42 * luz + flash * 0.25; luzHemi.intensity = 0.04 + 0.45 * luz;
+  const corL = 0.25 + 0.75 * luz; matLampada.color.setRGB(corL, corL * 0.75, corL * 0.44); matBrilho.opacity = 0.2 + 0.8 * luz;
+  estrelas.material.opacity = Math.min(1, 0.55 + 0.4 * Math.sin(relogio * 0.7) * 0.3 + 0.2 * (1 - luz) + nivel * 0.35);
+  luzTela.color.lerp(corTela, Math.min(1, dt * 4)); luzTela.intensity = 0.15 + brilhoTela * (0.6 + 1.4 * (1 - luz)) + flash * 1.5;
   const feixe = filme || modo === 'pausado' ? (1 - luz) : 0;
   feixeMat.uniforms.alfa.value += (feixe * 0.11 - feixeMat.uniforms.alfa.value) * Math.min(1, dt * 2); feixeMat.uniforms.cor.value.copy(luzTela.color);
   poeira.material.opacity = feixeMat.uniforms.alfa.value * 3; poeira.rotation.z = Math.sin(relogio * 0.2) * 0.01; poeira.position.y = Math.sin(relogio * 0.3) * 0.08;
@@ -960,7 +1054,7 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel, get ytEstado() { try { return ytP[0] && ytPronto[0] ? ytP[0].getPlayerState() : null; } catch (e) { return 'erro'; } }, ytT, usarLinksYT };
+window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel, get som() { return [nivel, grave, flash]; }, get ytEstado() { try { return ytP[0] && ytPronto[0] ? ytP[0].getPlayerState() : null; } catch (e) { return 'erro'; } }, ytT, usarLinksYT };
 })();
 </script>
 </body>
