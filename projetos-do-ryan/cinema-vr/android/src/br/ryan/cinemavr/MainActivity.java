@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
 
     private static String tipo(String c) {
         if (c.endsWith(".html")) return "text/html"; if (c.endsWith(".js")) return "application/javascript";
-        if (c.endsWith(".png")) return "image/png"; return "application/octet-stream";
+        if (c.endsWith(".png")) return "image/png"; if (c.endsWith(".json")) return "application/json"; return "application/octet-stream";
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
