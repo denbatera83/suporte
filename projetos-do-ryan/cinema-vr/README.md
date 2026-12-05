@@ -1,0 +1,12 @@
+# 🍿 Cinema VR
+
+Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, cortinas vermelhas, telão curvo, letreiro **CINE RYAN**, teto de estrelinhas, luz do projetor e pipoca com refrigerante na sua poltrona.
+
+- **🎬 Vídeos** e **🖼️ Fotos**: escolha da galeria do celular (pode ser vários) e eles passam no telão. As fotos viram uma sessão de slides com música. Nada sai do celular.
+- **✨ Exemplo**: o curta *O Foguetinho* (desenhado ao vivo).
+- Antes do filme tem a contagem 3, 2, 1 e as luzes da sala se apagam; a sala fica com a cor do filme.
+- **Olhe para baixo**: os botões ficam no seu colo (Play/Pausar, Voltar, Próximo, Luzes, Som, Centro, Sair). Olhe para um botão até o anel encher ou aperte o botão do óculos.
+- **🍿 Pipoca**: olhe para o balde e aperte para comer.
+- Toque comprido = olhar para o telão de novo. Botão VOLTAR do celular = volta ao menu (no menu, fecha).
+
+Montar o APK: `android/build.sh chave.keystore senha` (gera `android/build/CinemaVR.apk`).

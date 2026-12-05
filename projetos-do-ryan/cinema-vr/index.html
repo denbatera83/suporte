@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Cinema VR</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(25,0,4,.45),rgba(0,0,0,.88));overflow:auto;touch-action:pan-y}
+.caixa{max-width:560px;width:calc(100% - 32px);text-align:center;padding:14px 0}
+h1{font-size:clamp(32px,7vw,54px);margin:0;letter-spacing:3px;color:#ffd34d;text-shadow:0 0 18px #ff8a00,0 3px 0 #8a1010}
+.sub{opacity:.9;margin:4px 0 12px;font-size:16px}
+.bot{display:block;width:100%;margin:8px 0;padding:13px;border:0;border-radius:14px;font-size:19px;font-weight:800;color:#fff;background:#b3121b;box-shadow:0 4px 0 #5e070c;cursor:pointer;font-family:inherit}
+.bot:active{transform:translateY(3px);box-shadow:0 1px 0 #5e070c}
+.bot.sec{background:#2b2b40;box-shadow:0 4px 0 #111}
+.bot.ouro{background:#f0b400;color:#2a1600;box-shadow:0 4px 0 #7a5500}
+.linha{display:flex;gap:8px}.linha .bot{flex:1;font-size:16px;padding:12px 6px}
+#estado{min-height:22px;color:#ffd34d;margin:6px 0;font-weight:700}
+.dica{font-size:14px;opacity:.78;line-height:1.55;margin-top:8px}
+label.aj{display:flex;align-items:center;gap:8px;justify-content:center;font-size:15px;margin-top:6px}
+#barra{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:center;flex-wrap:wrap;gap:6px;padding:8px 8px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+#barra button{font-size:22px;border:0;border-radius:12px;background:rgba(40,40,60,.88);color:#fff;padding:8px 12px;min-width:48px}
+#aviso{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:9px 16px;border-radius:12px;display:none;font-size:16px;max-width:86%;text-align:center;border:1px solid #ffd34d55}
+#fechaVR{position:fixed;top:6px;left:50%;transform:translateX(-50%);display:none;border:0;border-radius:50%;width:34px;height:34px;background:rgba(60,60,60,.6);color:#fff;font-size:18px}
+#divisor{position:fixed;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#333;display:none;pointer-events:none}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="divisor"></div>
+<button id="fechaVR" aria-label="Sair do óculos">✕</button>
+<div id="menu">
+  <div class="caixa">
+    <h1>🍿 CINEMA VR</h1>
+    <div class="sub">Você dentro de um cinema de verdade, com as suas fotos e vídeos no telão!</div>
+    <div class="linha">
+      <button class="bot ouro" id="bVideos">🎬 Escolher vídeos</button>
+      <button class="bot ouro" id="bFotos">🖼️ Escolher fotos</button>
+    </div>
+    <div id="estado">Escolha da galeria ou veja o ✨ filme de exemplo.</div>
+    <button class="bot" id="bVR">👓 Entrar no Cardboard</button>
+    <button class="bot sec" id="bMono">📱 Assistir sem óculos</button>
+    <button class="bot sec" id="bExemplo">✨ Filme de exemplo: O Foguetinho</button>
+    <label class="aj"><input type="checkbox" id="cLente" checked> Correção da lente do Cardboard</label>
+    <div class="dica">
+      👇 <b>Olhe para baixo</b> no seu colo: lá ficam os botões (play, próximo, luzes, sair).<br>
+      👀 Olhe para um botão até o anel encher, ou aperte o <b>botão do óculos</b>.<br>
+      🍿 Olhe para a pipoca e aperte para comer!<br>
+      ✋ Toque comprido na tela = olhar para o telão de novo.<br>
+      🔒 Suas fotos e vídeos não saem do celular.
+    </div>
+  </div>
+</div>
+<div id="barra">
+  <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="sair">🚪</button>
+</div>
+<div id="aviso"></div>
+<input type="file" id="inVideos" accept="video/*" multiple>
+<input type="file" id="inFotos" accept="image/*" multiple>
+<video id="vid" playsinline webkit-playsinline preload="auto" style="display:none"></video>
+
+<script src="three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script>
+'use strict';
+(function () {
+const $ = id => document.getElementById(id);
+const V3 = THREE.Vector3;
+const cv = $('c'), vid = $('vid');
+const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+ren.setSize(innerWidth, innerHeight, false);
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x030102);
+const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 90);
+cena.add(cam);
+
+// ---------- medidas da sala (metros) ----------
+const SX = 8.5, ZF = -14, ZB = 9, TETO = 11;
+const TW = 1280, TH = 720;                 // resolução do telão
+const TELA_W = 12.8, TELA_H = 7.2, TELA_Y = 1.55, TELA_Z = -13.3, TELA_R = 24;
+const FILAS = 9, POR_FILA = 15, ESP = 0.64, FILA_D = 1.2, SUB = 0.34, Z0 = -3.2;
+const filaZ = r => Z0 + r * FILA_D, filaY = r => r * SUB;
+const MINHA = 4;
+const OLHO = new V3(0, filaY(MINHA) + 1.15, filaZ(MINHA) + 0.1);
+cam.position.copy(OLHO);
+
+// ---------- texturas desenhadas ----------
+function tela2d(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function tex(w, h, fn, rep) {
+  const c = tela2d(w, h); fn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  t.anisotropy = Math.min(4, ren.capabilities.getMaxAnisotropy()); return t;
+}
+function pontinhos(g, w, h, n, cores, tam) { for (let i = 0; i < n; i++) { g.fillStyle = cores[(Math.random() * cores.length) | 0]; const s = tam * (0.5 + Math.random()); g.fillRect(Math.random() * w, Math.random() * h, s, s); } }
+const texVeludo = tex(128, 128, (g, w, h) => {
+  g.fillStyle = '#9a1420'; g.fillRect(0, 0, w, h);
+  pontinhos(g, w, h, 2600, ['#7d0e18', '#b01a27', '#8a111c', '#a8202c'], 1.4);
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.06)'); gr.addColorStop(1, 'rgba(0,0,0,.12)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, [1, 1]);
+const texCarpete = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#3c0b14'; g.fillRect(0, 0, w, h);
+  pontinhos(g, w, h, 5000, ['#320910', '#46101a', '#2c070d'], 1.5);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const cx = x * 64 + 32 + (y % 2) * 32, cy = y * 64 + 32;
+    g.strokeStyle = '#b48a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 9, cy); g.lineTo(cx, cy + 9); g.lineTo(cx - 9, cy); g.closePath(); g.stroke();
+    g.fillStyle = '#1f6a74'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill();
+  }
+}, [6, 6]);
+const texParede = tex(256, 128, (g, w, h) => {
+  g.fillStyle = '#2a1418'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4; i++) {
+    const x = i * 64, gr = g.createLinearGradient(x, 0, x + 64, 0);
+    gr.addColorStop(0, '#1a0b0e'); gr.addColorStop(0.12, '#3a1b20'); gr.addColorStop(0.5, '#4a242a'); gr.addColorStop(0.88, '#3a1b20'); gr.addColorStop(1, '#14080a');
+    g.fillStyle = gr; g.fillRect(x, 0, 64, h);
+  }
+  pontinhos(g, w, h, 1500, ['rgba(0,0,0,.25)', 'rgba(255,255,255,.04)'], 1.2);
+}, [10, 3]);
+const texMadeira = tex(256, 64, (g, w, h) => {
+  g.fillStyle = '#5a3418'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(${30 + Math.random() * 40},${15 + Math.random() * 15},5,.5)`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w * .3, y + Math.random() * 8 - 4, w * .6, y + Math.random() * 8 - 4, w, y); g.stroke(); }
+}, [8, 1]);
+const texTeto = tex(128, 128, (g, w, h) => { g.fillStyle = '#0c0a18'; g.fillRect(0, 0, w, h); pontinhos(g, w, h, 900, ['#131027', '#08060f'], 2); }, [8, 8]);
+
+// ---------- materiais ----------
+const M = {
+  veludo: new THREE.MeshLambertMaterial({ map: texVeludo }),
+  cortina: new THREE.MeshLambertMaterial({ map: texVeludo, side: THREE.DoubleSide }),
+  carpete: new THREE.MeshLambertMaterial({ map: texCarpete }),
+  parede: new THREE.MeshLambertMaterial({ map: texParede }),
+  teto: new THREE.MeshLambertMaterial({ map: texTeto }),
+  madeira: new THREE.MeshLambertMaterial({ map: texMadeira }),
+  escuro: new THREE.MeshLambertMaterial({ color: 0x1a1416 }),
+  plastico: new THREE.MeshLambertMaterial({ color: 0x241c1e }),
+  preto: new THREE.MeshBasicMaterial({ color: 0x000000 }),
+  ouro: new THREE.MeshLambertMaterial({ color: 0xc9971f, emissive: 0x3a2400 }),
+  ambar: new THREE.MeshBasicMaterial({ color: 0xffa630 }),
+  azulLed: new THREE.MeshBasicMaterial({ color: 0x3a8bff }),
+};
+
+// ---------- luzes ----------
+const luzAmb = new THREE.AmbientLight(0xffe0c8, 0.5); cena.add(luzAmb);
+const luzHemi = new THREE.HemisphereLight(0xffd6a8, 0x2a0508, 0.45); cena.add(luzHemi);
+const luzTela = new THREE.PointLight(0xaabbff, 0.2, 48, 1.1); luzTela.position.set(0, 5, -11.6); cena.add(luzTela);
+
+// ---------- sala ----------
+function caixa(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); cena.add(m); return m; }
+function plano(w, h, mat, x, y, z, ry, sx, sy) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, sx || 1, sy || 1), mat); m.position.set(x, y, z); m.rotation.y = ry || 0; cena.add(m); return m; }
+// paredes, teto e fundo
+plano(ZB - ZF, TETO, M.parede, -SX, TETO / 2, (ZB + ZF) / 2, Math.PI / 2, 30, 12);
+plano(ZB - ZF, TETO, M.parede, SX, TETO / 2, (ZB + ZF) / 2, -Math.PI / 2, 30, 12);
+plano(2 * SX, TETO, M.parede, 0, TETO / 2, ZB, Math.PI, 12, 8);
+plano(2 * SX, TETO, M.escuro, 0, TETO / 2, ZF, 0, 4, 4);
+{ const t = plano(2 * SX, ZB - ZF, M.teto, 0, TETO, (ZB + ZF) / 2, 0, 12, 20); t.rotation.x = Math.PI / 2; }
+// chão da frente e degraus das fileiras
+{ const z1 = -12.3, z2 = filaZ(0) + FILA_D / 2; const c = plano(2 * SX, z2 - z1, M.carpete, 0, 0, (z1 + z2) / 2, 0, 12, 12); c.rotation.x = -Math.PI / 2; }
+for (let r = 1; r < FILAS; r++) caixa(2 * SX, filaY(r), FILA_D, M.carpete, 0, filaY(r) / 2, filaZ(r));
+{ const z1 = filaZ(FILAS - 1) + FILA_D / 2, h = filaY(FILAS - 1); caixa(2 * SX, h, ZB - z1, M.carpete, 0, h / 2, (z1 + ZB) / 2); }
+// luzinhas dos degraus (corredores)
+for (let r = 1; r < FILAS; r++) for (const s of [-1, 1]) caixa(3.0, 0.035, 0.03, M.ambar, s * 6.75, filaY(r) - 0.05, filaZ(r) - FILA_D / 2 - 0.016);
+// palco
+caixa(2 * SX, 1.0, 1.7, M.madeira, 0, 0.5, -13.15);
+for (let i = -12; i <= 12; i++) caixa(0.05, 0.05, 0.02, M.azulLed, i * 0.62, 0.9, -12.29);
+
+// ---------- telão curvo ----------
+const telaC = tela2d(TW, TH), telaG = telaC.getContext('2d');
+const telaT = new THREE.CanvasTexture(telaC); telaT.minFilter = THREE.LinearFilter; telaT.generateMipmaps = false;
+const telaMat = new THREE.MeshBasicMaterial({ map: telaT });
+const telaGeo = new THREE.PlaneGeometry(TELA_W, TELA_H, 48, 1);
+{ const p = telaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, x * x / (2 * TELA_R)); } }
+const telao = new THREE.Mesh(telaGeo, telaMat); telao.position.set(0, TELA_Y + TELA_H / 2, TELA_Z); cena.add(telao);
+{ // moldura preta atrás
+  const g = new THREE.PlaneGeometry(TELA_W + 0.8, TELA_H + 0.6, 48, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, x * x / (2 * TELA_R) - 0.05); }
+  const m = new THREE.Mesh(g, M.preto); m.position.copy(telao.position); cena.add(m);
+}
+
+// ---------- cortinas ----------
+function cortina(w, h, dobras, amp) {
+  const g = new THREE.PlaneGeometry(w, h, dobras * 8, 6), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin((x / w) * dobras * Math.PI * 2) * amp * (0.85 + 0.15 * Math.sin(y * 0.7))); }
+  g.computeVertexNormals(); return new THREE.Mesh(g, M.cortina);
+}
+for (const s of [-1, 1]) {
+  const c = cortina(2.3, TETO - 1.0, 7, 0.09); c.position.set(s * 7.45, 1.0 + (TETO - 1.0) / 2, -12.35); cena.add(c);
+  const amarra = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 20), M.ouro); amarra.position.set(s * 7.45, 3.6, -12.2); amarra.rotation.x = Math.PI / 2; amarra.scale.set(1.6, 1, 1); cena.add(amarra);
+  const borla = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 10), M.ouro); borla.position.set(s * 6.55, 3.35, -12.15); cena.add(borla);
+}
+{ const v = cortina(2 * SX, 1.7, 22, 0.07); v.position.set(0, TETO - 0.85, -12.25); cena.add(v);
+  caixa(2 * SX, 0.06, 0.06, M.ouro, 0, TETO - 1.72, -12.15); }
+// letreiro CINE RYAN
+{ const t = tex(1024, 192, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 124px Georgia,serif';
+    g.shadowColor = '#ffb000'; g.shadowBlur = 24; g.fillStyle = '#ffd86a'; g.fillText('✦ CINE RYAN ✦', w / 2, h / 2 + 6);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(0, TETO - 0.95, -12.05); cena.add(m); }
+
+// ---------- portas e placas de SAÍDA ----------
+const texSaida = tex(256, 96, (g, w, h) => { g.fillStyle = '#0a8a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚪 SAÍDA', w / 2, h / 2 + 3); });
+for (const s of [-1, 1]) {
+  const porta = plano(1.4, 2.4, M.escuro, s * (SX - 0.01), 1.2, -10.6, -s * Math.PI / 2); porta.material = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
+  caixa(0.04, 0.04, 0.3, M.ouro, s * (SX - 0.04), 1.1, -10.2);
+  const p = plano(0.75, 0.28, new THREE.MeshBasicMaterial({ map: texSaida }), s * (SX - 0.02), 2.75, -10.6, -s * Math.PI / 2);
+}
+
+// ---------- arandelas (luzes da parede) ----------
+const texBrilho = tex(64, 64, (g, w, h) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,220,160,1)'); r.addColorStop(0.3, 'rgba(255,170,80,.5)'); r.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+const texLeque = tex(64, 128, (g, w, h) => { const d = g.createImageData(w, h); // leque de luz oval (sem bordas retas)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (x + 0.5 - w / 2) / (w / 2) / (0.35 + 0.65 * (1 - y / h)), dy = (h - y) / h, a = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy)) ** 1.6, i = (y * w + x) * 4;
+    d.data[i] = 255; d.data[i + 1] = 180; d.data[i + 2] = 100; d.data[i + 3] = Math.round(a * 230); }
+  g.putImageData(d, 0, 0); });
+const matBrilho = new THREE.SpriteMaterial({ map: texBrilho, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const matLeque = new THREE.MeshBasicMaterial({ map: texLeque, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const matLampada = new THREE.MeshBasicMaterial({ color: 0xffc070 });
+for (const s of [-1, 1]) for (const z of [-8.5, -4.5, -0.5, 3.5, 7.2]) {
+  const x = s * (SX - 0.08);
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.18, 12, 1, true, 0, Math.PI), M.ouro); f.position.set(x, 5.2, z); f.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; cena.add(f);
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), matLampada); l.position.set(x - s * 0.05, 5.25, z); cena.add(l);
+  const b = new THREE.Sprite(matBrilho); b.scale.set(1.1, 1.1, 1); b.position.set(x - s * 0.12, 5.3, z); cena.add(b);
+  const lq = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.6), matLeque); lq.position.set(s * (SX - 0.02), 5.2 + 1.8, z); lq.rotation.y = -s * Math.PI / 2; cena.add(lq);
+}
+// estrelinhas no teto
+const estrelas = (() => { const n = 420, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() * 2 - 1) * (SX - 0.3); pos[i * 3 + 1] = TETO - 0.03; pos[i * 3 + 2] = ZF + 2 + Math.random() * (ZB - ZF - 2.5); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff0c8, size: 0.07, transparent: true, depthWrite: false })); cena.add(p); return p; })();
+
+// ---------- poltronas (todas iguais, desenhadas de uma vez) ----------
+const formaEncosto = (() => { const s = new THREE.Shape(), w = 0.28, h = 0.74, r = 0.11;
+  s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.closePath(); return s; })();
+const geoEncosto = new THREE.ExtrudeGeometry(formaEncosto, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2, curveSegments: 6 });
+geoEncosto.translate(0, 0, -0.04);
+const geoAssento = new THREE.BoxGeometry(0.54, 0.13, 0.5);
+const geoBraco = new THREE.BoxGeometry(0.085, 0.05, 0.52);
+const geoPe = new THREE.BoxGeometry(0.06, 0.62, 0.44);
+const geoCasco = new THREE.BoxGeometry(0.6, 0.78, 0.04);
+const NP = FILAS * POR_FILA, NB = FILAS * (POR_FILA + 1);
+const iEncosto = new THREE.InstancedMesh(geoEncosto, M.veludo, NP), iAssento = new THREE.InstancedMesh(geoAssento, M.veludo, NP), iCasco = new THREE.InstancedMesh(geoCasco, M.plastico, NP);
+const iBraco = new THREE.InstancedMesh(geoBraco, M.plastico, NB), iPe = new THREE.InstancedMesh(geoPe, M.escuro, NB);
+{ const o = new THREE.Object3D(); let a = 0, b = 0;
+  for (let r = 0; r < FILAS; r++) {
+    const y = filaY(r), z = filaZ(r);
+    for (let i = 0; i < POR_FILA; i++) {
+      const x = (i - (POR_FILA - 1) / 2) * ESP;
+      o.rotation.set(0, 0, 0); o.position.set(x, y + 0.42, z - 0.02); o.updateMatrix(); iAssento.setMatrixAt(a, o.matrix);
+      o.rotation.set(0.17, 0, 0); o.position.set(x, y + 0.47, z + 0.3); o.updateMatrix(); iEncosto.setMatrixAt(a, o.matrix);
+      o.position.set(x, y + 0.47 + 0.39 * Math.cos(0.17), z + 0.36 + 0.39 * Math.sin(0.17)); o.updateMatrix(); iCasco.setMatrixAt(a, o.matrix);
+      a++;
+    }
+    for (let i = 0; i <= POR_FILA; i++) {
+      const x = (i - POR_FILA / 2) * ESP;
+      o.rotation.set(0, 0, 0); o.position.set(x, y + 0.31, z + 0.02); o.updateMatrix(); iPe.setMatrixAt(b, o.matrix);
+      o.position.set(x, y + 0.645, z + 0.0); o.updateMatrix(); iBraco.setMatrixAt(b, o.matrix);
+      b++;
+    }
+  }
+  for (const m of [iEncosto, iAssento, iCasco, iBraco, iPe]) { m.instanceMatrix.needsUpdate = true; cena.add(m); }
+}
+
+// ---------- pipoca e refrigerante na minha poltrona ----------
+const texListras = tex(128, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#d7141e'; g.fillRect(i * 16, 0, 16, h); } g.fillStyle = '#ffd34d'; g.font = 'bold 14px Arial'; g.textAlign = 'center'; g.fillText('POP', 64, 22); }, [1, 1]);
+const pipoca = new THREE.Group();
+{ const yb = filaY(MINHA) + 0.67, xb = ESP / 2, zb = filaZ(MINHA) - 0.08;
+  const balde = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.068, 0.2, 24, 1, true), new THREE.MeshLambertMaterial({ map: texListras, side: THREE.DoubleSide }));
+  balde.position.y = 0.1; pipoca.add(balde);
+  const fundo = new THREE.Mesh(new THREE.CircleGeometry(0.068, 16), M.plastico); fundo.rotation.x = -Math.PI / 2; fundo.position.y = 0.002; pipoca.add(fundo);
+  pipoca.position.set(xb, yb, zb); cena.add(pipoca);
+}
+const NPIP = 46;
+const iPip = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.016, 1), new THREE.MeshLambertMaterial({ color: 0xfff3cf, emissive: 0x5a4a22 }), NPIP);
+const pipPos = [];
+{ const o = new THREE.Object3D();
+  for (let i = 0; i < NPIP; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * 0.085, h = 0.19 + (0.085 - r) * 0.7 + Math.random() * 0.03;
+    pipPos.push([Math.cos(a) * r, h, Math.sin(a) * r]); o.position.set(...pipPos[i]); o.rotation.set(Math.random() * 3, Math.random() * 3, 0); o.scale.setScalar(0.8 + Math.random() * 0.5); o.updateMatrix(); iPip.setMatrixAt(i, o.matrix); }
+  pipoca.add(iPip); }
+let pipRestantes = NPIP;
+const alvoPipoca = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.32, 10), new THREE.MeshBasicMaterial({ visible: false })); alvoPipoca.position.y = 0.14; pipoca.add(alvoPipoca);
+{ // refrigerante
+  const g = new THREE.Group(), yb = filaY(MINHA) + 0.67;
+  const copo = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.19, 18), new THREE.MeshLambertMaterial({ color: 0x1a5fd0 })); copo.position.y = 0.095; g.add(copo);
+  const tampa = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 18), new THREE.MeshLambertMaterial({ color: 0xffffff })); tampa.position.y = 0.195; g.add(tampa);
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), new THREE.MeshLambertMaterial({ color: 0xff3a8a })); can.position.set(0.01, 0.25, 0); can.rotation.z = 0.15; g.add(can);
+  g.position.set(-ESP / 2, yb, filaZ(MINHA) - 0.08); cena.add(g);
+}
+
+// ---------- feixe do projetor e poeirinha ----------
+const PROJ = new V3(0, 8.7, ZB - 0.02), ALVO_T = new V3(0, TELA_Y + TELA_H / 2, TELA_Z);
+caixa(0.9, 0.5, 0.02, new THREE.MeshBasicMaterial({ color: 0x222233 }), 0, 8.7, ZB - 0.01);
+const lampProj = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), new THREE.MeshBasicMaterial({ color: 0xffffff })); lampProj.position.set(0, 8.7, ZB - 0.03); lampProj.rotation.y = Math.PI; cena.add(lampProj);
+const feixeMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { alfa: { value: 0 }, cor: { value: new THREE.Color(1, 1, 1) } },
+  vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
+  fragmentShader: 'uniform float alfa; uniform vec3 cor; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f=abs(dot(vN,vV)); float a=alfa*pow(f,2.0)*(0.25+0.75*vUv.y)*smoothstep(0.0,0.08,vUv.y); gl_FragColor=vec4(cor*a,1.0); }',
+});
+{ const dir = PROJ.clone().sub(ALVO_T), L = dir.length();
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 4.6, L, 40, 1, true), feixeMat);
+  f.position.copy(PROJ).add(ALVO_T).multiplyScalar(0.5); f.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir.normalize()); f.renderOrder = 5; cena.add(f); }
+const poeira = (() => { const n = 260, pos = new Float32Array(n * 3), A = new V3(), d = ALVO_T.clone().sub(PROJ);
+  for (let i = 0; i < n; i++) { const t = Math.random() * 0.8; A.copy(PROJ).addScaledVector(d, t); const r = (0.12 + 4.2 * t) * Math.sqrt(Math.random()) * 0.8, a = Math.random() * 7;
+    pos[i * 3] = A.x + Math.cos(a) * r; pos[i * 3 + 1] = A.y + Math.sin(a) * r * 0.6; pos[i * 3 + 2] = A.z; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff6dd, size: 0.018, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); cena.add(p); return p; })();
+
+// ---------- painel de botões no colo ----------
+const PW = 1024, PH = 430;
+const painelC = tela2d(PW, PH), painelG = painelC.getContext('2d');
+const painelT = new THREE.CanvasTexture(painelC); painelT.minFilter = THREE.LinearFilter; painelT.generateMipmaps = false;
+const painel = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84 * PH / PW), new THREE.MeshBasicMaterial({ map: painelT, transparent: true, depthTest: false }));
+painel.renderOrder = 20;
+painel.position.copy(OLHO).add(new V3(0, -0.5, -0.6)); painel.lookAt(OLHO); cena.add(painel);
+const BOTOES = [
+  { id: 'videos', e: '🎬', t: 'Vídeos' }, { id: 'fotos', e: '🖼️', t: 'Fotos' }, { id: 'exemplo', e: '✨', t: 'Exemplo' }, { id: 'luzes', e: '💡', t: 'Luzes' }, { id: 'centro', e: '🎯', t: 'Centro' },
+  { id: 'ant', e: '⏮', t: 'Voltar' }, { id: 'play', e: '▶', t: 'Play' }, { id: 'prox', e: '⏭', t: 'Próximo' }, { id: 'som', e: '🔊', t: 'Som' }, { id: 'sair', e: '🚪', t: 'Sair' },
+];
+BOTOES.forEach((b, i) => { const col = i % 5, lin = (i / 5) | 0; b.x = 22 + col * 198; b.y = 112 + lin * 158; b.w = 184; b.h = 146; });
+const BARRA = { x: 30, y: 70, w: PW - 60, h: 24 };
+
+// ---------- mira (olhar) e aviso 3D ----------
+const mira = new THREE.Group(); cam.add(mira);
+const miraAnel = new THREE.Mesh(new THREE.RingGeometry(0.011, 0.018, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+const geoProg = new THREE.RingGeometry(0.022, 0.03, 32, 1, Math.PI / 2, Math.PI * 2);
+const miraProg = new THREE.Mesh(geoProg, new THREE.MeshBasicMaterial({ color: 0xffd34d, depthTest: false, transparent: true }));
+miraAnel.renderOrder = miraProg.renderOrder = 30; mira.add(miraAnel); mira.add(miraProg); mira.visible = false;
+const avisoC = tela2d(1024, 140), avisoG = avisoC.getContext('2d'), avisoT = new THREE.CanvasTexture(avisoC);
+const aviso3d = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.19), new THREE.MeshBasicMaterial({ map: avisoT, transparent: true, depthTest: false }));
+aviso3d.position.set(0, 0.32, -2); aviso3d.renderOrder = 31; aviso3d.visible = false; cam.add(aviso3d);
+
+// ---------- óculos (duas telas + lente) ----------
+const est = new THREE.StereoCamera(); est.eyeSep = 0.064;
+const lente = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
+  uniforms: { tDiffuse: { value: null }, k1: { value: 0.18 }, k2: { value: 0.06 }, escala: { value: 0.84 }, aspecto: { value: 1 }, ligada: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float k1, k2, escala, aspecto, ligada;
+    void main(){ float olho = step(0.5, vUv.x); vec2 local = vec2((vUv.x - olho * 0.5) * 2.0, vUv.y); vec2 p = (local - 0.5) * 2.0; p.x *= aspecto;
+      float r2 = dot(p, p); vec2 d = mix(p, p * (1.0 + k1 * r2 + k2 * r2 * r2) * escala, ligada); d.x /= aspecto; vec2 uv = d * 0.5 + 0.5;
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      float borda = smoothstep(0.0, 0.03, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+      gl_FragColor = vec4(texture2D(tDiffuse, vec2(uv.x * 0.5 + olho * 0.5, uv.y)).rgb * borda, 1.0); }` });
+const quadCena = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+{ const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lente); q.frustumCulled = false; quadCena.add(q); }
+let rt = null;
+function renderVR() {
+  const W = ren.domElement.width, H = ren.domElement.height, m = W >> 1;
+  if (!rt || rt.width !== W || rt.height !== H) {
+    if (rt) rt.dispose();
+    rt = (ren.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) ? new THREE.WebGLMultisampleRenderTarget(W, H) : new THREE.WebGLRenderTarget(W, H);
+    if (rt.samples !== undefined) rt.samples = 4;
+    rt.scissorTest = true;
+  }
+  cam.aspect = m / H; cam.fov = 82; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  est.update(cam);
+  rt.viewport.set(0, 0, m, H); rt.scissor.set(0, 0, m, H); ren.setRenderTarget(rt); ren.render(cena, est.cameraL);
+  rt.viewport.set(m, 0, W - m, H); rt.scissor.set(m, 0, W - m, H); ren.setRenderTarget(rt); ren.render(cena, est.cameraR);
+  ren.setRenderTarget(null);
+  lente.uniforms.tDiffuse.value = rt.texture; lente.uniforms.aspecto.value = m / H; lente.uniforms.ligada.value = $('cLente').checked ? 1 : 0;
+  ren.render(quadCena, quadCam);
+}
+
+// ---------- sons ----------
+let AC = null, mestre = null, musGanho = null;
+function audio() {
+  try {
+    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); mestre = AC.createGain(); mestre.connect(AC.destination); musGanho = AC.createGain(); musGanho.gain.value = 0; musGanho.connect(mestre); }
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { }
+}
+function bip(f, d, tipo, vol, quando) {
+  if (!AC) return; const t = AC.currentTime + (quando || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = tipo || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+  o.connect(g); g.connect(mestre); o.start(t); o.stop(t + d + 0.05);
+}
+function crocante() {
+  if (!AC) return; const n = AC.sampleRate * 0.18, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2) * (Math.random() < 0.3 ? 1 : 0.3);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8; g.gain.value = 0.9;
+  s.buffer = b; s.connect(f); f.connect(g); g.connect(mestre); s.start();
+}
+const clique = () => bip(880, 0.08, 'triangle', 0.12);
+function gongo() { [262, 330, 392, 523].forEach((f, i) => bip(f, 1.6, 'sine', 0.12, i * 0.12)); }
+// musiquinha calma (fotos e filme de exemplo)
+let musicaLigada = false, musProx = 0, musPasso = 0;
+const ACORDES = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]];
+function tocarMusica(liga) { musicaLigada = liga; if (AC) musGanho.gain.setTargetAtTime(liga && !mudo ? 0.5 : 0, AC.currentTime, 0.4); }
+function agendaMusica() {
+  if (!AC || !musicaLigada) return;
+  while (musProx < AC.currentTime + 0.4) {
+    if (musProx < AC.currentTime) musProx = AC.currentTime + 0.05;
+    const ac = ACORDES[((musPasso / 8) | 0) % 4], n = ac[musPasso % 3] * (musPasso % 8 >= 4 ? 2 : 1);
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = n;
+    g.gain.setValueAtTime(0, musProx); g.gain.linearRampToValueAtTime(0.09, musProx + 0.02); g.gain.exponentialRampToValueAtTime(0.001, musProx + 0.9);
+    o.connect(g); g.connect(musGanho); o.start(musProx); o.stop(musProx + 1);
+    if (musPasso % 8 === 0) ac.forEach(f => { const p = AC.createOscillator(), h = AC.createGain(); p.type = 'sine'; p.frequency.value = f / 2; h.gain.setValueAtTime(0, musProx); h.gain.linearRampToValueAtTime(0.05, musProx + 0.4); h.gain.linearRampToValueAtTime(0, musProx + 3.0); p.connect(h); h.connect(musGanho); p.start(musProx); p.stop(musProx + 3.1); });
+    musProx += 0.38; musPasso++;
+  }
+}
+
+// ---------- lista de filmes ----------
+let lista = [], idx = 0, modo = 'parado', tCont = 0, tItem = 0, mudo = false, luz = 1, luzManual = false;
+let fotoAtual = null, fotoAnt = null, tTroca = 1, carregando = false;
+const DUR_FOTO = 7, DUR_EXEMPLO = 40;
+function nomeCurto(n) { n = (n || '').replace(/\.[^.]+$/, ''); return n.length > 34 ? n.slice(0, 32) + '…' : n; }
+function escolheu(arquivos, tipo) {
+  const fs = Array.from(arquivos || []).filter(f => tipo === 'video' ? /^video\//.test(f.type) || /\.(mp4|webm|mkv|mov|3gp)$/i.test(f.name) : /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name));
+  if (!fs.length) return;
+  lista.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+  lista = fs.slice(0, 200).map(f => tipo === 'video' ? { tipo: 'video', url: URL.createObjectURL(f), nome: nomeCurto(f.name) } : { tipo: 'foto', arq: f, nome: nomeCurto(f.name), cv: null });
+  const txt = tipo === 'video' ? (fs.length === 1 ? '🎬 1 vídeo escolhido!' : `🎬 ${fs.length} vídeos escolhidos!`) : (fs.length === 1 ? '🖼️ 1 foto escolhida!' : `🖼️ ${fs.length} fotos escolhidas!`);
+  $('estado').textContent = txt + ' Agora entre no cinema.';
+  if (dentro) { aviso(txt); iniciarSessao(); }
+}
+$('inVideos').addEventListener('change', e => { escolheu(e.target.files, 'video'); e.target.value = ''; });
+$('inFotos').addEventListener('change', e => { escolheu(e.target.files, 'foto'); e.target.value = ''; });
+function exemplo() { lista = [{ tipo: 'exemplo', nome: 'O Foguetinho' }]; }
+
+async function montaFoto(it) {
+  if (it.cv) return it.cv;
+  const url = URL.createObjectURL(it.arq);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = tela2d(TW, TH), g = c.getContext('2d'), iw = img.naturalWidth, ih = img.naturalHeight;
+    const sc = Math.max(TW / iw, TH / ih);
+    if ('filter' in g) g.filter = 'blur(26px) brightness(0.45)';
+    g.drawImage(img, (TW - iw * sc) / 2, (TH - ih * sc) / 2, iw * sc, ih * sc);
+    g.filter = 'none'; if (!('filter' in g)) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, TW, TH); }
+    const s2 = Math.min(TW / iw, TH / ih); g.drawImage(img, (TW - iw * s2) / 2, (TH - ih * s2) / 2, iw * s2, ih * s2);
+    it.cv = c;
+  } catch (e) { const c = tela2d(TW, TH), g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, TW, TH); g.fillStyle = '#fff'; g.font = '40px Arial'; g.textAlign = 'center'; g.fillText('Não deu para abrir esta foto 😕', TW / 2, TH / 2); it.cv = c; }
+  URL.revokeObjectURL(url);
+  lista.forEach((o, i) => { if (o.tipo === 'foto' && o.cv && Math.abs(i - idx) > 1 && !(idx === 0 && i === lista.length - 1)) o.cv = null; }); // guarda só as vizinhas
+  return it.cv;
+}
+
+function iniciarSessao() {
+  if (!lista.length) { aviso('Escolha 🎬 vídeos ou 🖼️ fotos primeiro (ou ✨ Exemplo)'); return; }
+  audio(); vid.pause(); tocarMusica(false);
+  idx = 0; modo = 'contagem'; tCont = 0; fotoAtual = fotoAnt = null; luzManual = false;
+}
+function abrirItem(i) {
+  idx = (i + lista.length) % lista.length; tItem = 0; const it = lista[idx];
+  if (it.tipo === 'video') {
+    tocarMusica(false); vid.muted = mudo; vid.src = it.url; vid.currentTime = 0;
+    const p = vid.play(); if (p && p.catch) p.catch(() => aviso('Toque na tela para o vídeo começar'));
+  } else {
+    vid.pause(); vid.removeAttribute('src'); vid.load(); tocarMusica(true);
+    if (it.tipo === 'foto') { carregando = true; montaFoto(it).then(c => { if (lista[idx] !== it) return; fotoAnt = fotoAtual; fotoAtual = c; tTroca = 0; tItem = 0; carregando = false;
+      const nx = lista[(idx + 1) % lista.length]; if (nx && nx.tipo === 'foto' && nx !== it) montaFoto(nx); }); }
+  }
+  modo = 'tocando'; painelSujo = true;
+}
+function proximo(passo) {
+  if (!lista.length) return;
+  if (modo === 'parado' || modo === 'fim') { iniciarSessao(); return; }
+  const n = idx + passo;
+  if (n >= lista.length && lista[0].tipo !== 'foto') { acabou(); return; }
+  if (n < 0 && lista[0].tipo !== 'foto') { abrirItem(0); return; }
+  abrirItem(n);
+}
+function acabou() { modo = 'fim'; tItem = 0; vid.pause(); tocarMusica(false); gongo(); painelSujo = true; }
+vid.addEventListener('ended', () => { if (modo === 'tocando') proximo(1); });
+vid.addEventListener('error', () => { if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video') { aviso('Esse vídeo não abriu 😕 Indo para o próximo'); setTimeout(() => proximo(1), 1200); } });
+function playPausa() {
+  audio();
+  if (modo === 'tocando') { modo = 'pausado'; vid.pause(); tocarMusica(false); }
+  else if (modo === 'pausado') { modo = 'tocando'; if (lista[idx].tipo === 'video') vid.play().catch(() => { }); else tocarMusica(true); }
+  else iniciarSessao();
+  painelSujo = true;
+}
+
+// ---------- desenhos do telão ----------
+function textoC(g, txt, x, y, tam, cor, peso) { g.font = `${peso || 800} ${tam}px system-ui,Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = cor; g.fillText(txt, x, y); }
+function desenhaParado(t) {
+  const g = telaG, gr = g.createLinearGradient(0, 0, 0, TH); gr.addColorStop(0, '#20203a'); gr.addColorStop(1, '#0b0b16'); g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+  g.shadowColor = '#ff9a00'; g.shadowBlur = 30; textoC(g, '🍿 CINE RYAN', TW / 2, 220, 120, '#ffd34d', 900); g.shadowBlur = 0;
+  textoC(g, lista.length ? 'Olhe para baixo e aperte ▶ Play' : 'Olhe para baixo e escolha 🎬 Vídeos ou 🖼️ Fotos', TW / 2, 400, 46, '#ffffff', 700);
+  textoC(g, '👇', TW / 2, 530 + Math.sin(t * 4) * 18, 90, '#fff');
+}
+function desenhaContagem(t) {
+  const g = telaG, n = 3 - Math.floor(t), f = t % 1;
+  g.fillStyle = '#c4bda9'; g.fillRect(0, 0, TW, TH);
+  g.save(); g.translate(TW / 2, TH / 2);
+  g.fillStyle = '#958e7d'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 900, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.closePath(); g.fill();
+  g.strokeStyle = '#222'; g.lineWidth = 6; g.beginPath(); g.moveTo(-TW / 2, 0); g.lineTo(TW / 2, 0); g.moveTo(0, -TH / 2); g.lineTo(0, TH / 2); g.stroke();
+  g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 270, 0, 7); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 225, 0, 7); g.stroke();
+  if (n > 0) textoC(g, String(n), 0, 14, 320, '#111', 900);
+  g.restore();
+  for (let i = 0; i < 70; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.3)' : 'rgba(255,255,255,.25)'; g.fillRect(Math.random() * TW, Math.random() * TH, 3, 3); }
+  if (Math.random() < 0.35) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(Math.random() * TW, 0, 2, TH); }
+  const v = g.createRadialGradient(TW / 2, TH / 2, 200, TW / 2, TH / 2, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = v; g.fillRect(0, 0, TW, TH);
+}
+function desenhaVideo() {
+  const g = telaG; g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
+  if (vid.readyState >= 2 && vid.videoWidth) { const s = Math.min(TW / vid.videoWidth, TH / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; g.drawImage(vid, (TW - w) / 2, (TH - h) / 2, w, h); }
+  else textoC(g, 'Carregando… 🍿', TW / 2, TH / 2, 54, '#888');
+}
+function fotoKen(c, t, alfa, sentido) {
+  const z = 1 + 0.07 * Math.min(1, t / (DUR_FOTO + 1)), w = TW * z, h = TH * z, dx = (w - TW) * (sentido ? 0.3 : 0.7), dy = (h - TH) * 0.5;
+  telaG.globalAlpha = alfa; telaG.drawImage(c, -dx, -dy, w, h); telaG.globalAlpha = 1;
+}
+function desenhaFotos() {
+  const g = telaG; g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
+  const k = Math.min(1, tTroca / 1.0);
+  if (fotoAnt && k < 1) fotoKen(fotoAnt, tItem + DUR_FOTO, 1, (idx + 1) % 2);
+  if (fotoAtual) fotoKen(fotoAtual, tItem, fotoAnt ? k : 1, idx % 2);
+  else textoC(g, 'Abrindo a foto… 🖼️', TW / 2, TH / 2, 54, '#888');
+}
+// filme de exemplo: O Foguetinho (desenhado ao vivo)
+const EST_EX = Array.from({ length: 160 }, () => [Math.random() * TW, Math.random() * TH, Math.random() * 2 + 0.6]);
+function foguete(g, x, y, ang, s, t) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.scale(s, s);
+  for (let i = 0; i < 3; i++) { g.fillStyle = ['#ffef6a', '#ff9a1f', '#ff4a1f'][i]; g.beginPath(); g.moveTo(-14 + i * 4, 58); g.quadraticCurveTo(0, 100 + Math.sin(t * 40 + i) * 14 - i * 10, 14 - i * 4, 58); g.fill(); }
+  g.fillStyle = '#d7141e'; g.beginPath(); g.moveTo(-22, 40); g.lineTo(-40, 66); g.lineTo(-18, 58); g.fill(); g.beginPath(); g.moveTo(22, 40); g.lineTo(40, 66); g.lineTo(18, 58); g.fill();
+  g.fillStyle = '#f2f2f6'; g.beginPath(); g.moveTo(0, -70); g.quadraticCurveTo(30, -30, 22, 58); g.lineTo(-22, 58); g.quadraticCurveTo(-30, -30, 0, -70); g.fill();
+  g.fillStyle = '#d7141e'; g.beginPath(); g.moveTo(0, -70); g.quadraticCurveTo(16, -52, 19, -36); g.lineTo(-19, -36); g.quadraticCurveTo(-16, -52, 0, -70); g.fill();
+  g.fillStyle = '#3aa0ff'; g.strokeStyle = '#555'; g.lineWidth = 4; g.beginPath(); g.arc(0, -4, 13, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#ffd9a8'; g.beginPath(); g.arc(0, -2, 6, 0, 7); g.fill();
+  g.restore();
+}
+function ceuEstrelado(g, t, vel) { for (const e of EST_EX) { const x = (e[0] - t * vel * e[2] * 40) % TW; g.fillStyle = `rgba(255,255,255,${0.4 + 0.3 * Math.sin(t * 3 + e[0])})`; g.fillRect(x < 0 ? x + TW : x, e[1], e[2], e[2]); } }
+function desenhaExemplo(t) {
+  const g = telaG;
+  if (t < 5) { // título
+    g.fillStyle = '#05051a'; g.fillRect(0, 0, TW, TH); ceuEstrelado(g, t, 0.2);
+    const s = Math.min(1, t / 1.5); g.globalAlpha = Math.min(1, t) * (t > 4.3 ? (5 - t) / 0.7 : 1);
+    textoC(g, 'CINE RYAN apresenta', TW / 2, 200, 40, '#ffd34d', 700);
+    g.save(); g.translate(TW / 2, 360); g.scale(s, s); textoC(g, '🚀 O FOGUETINHO', 0, 0, 110, '#ffffff', 900); g.restore();
+    g.globalAlpha = 1; return;
+  }
+  if (t < 17) { // decolagem
+    const k = (t - 5) / 12, ceu = g.createLinearGradient(0, 0, 0, TH);
+    ceu.addColorStop(0, `rgb(${Math.round(90 * (1 - k))},${Math.round(160 * (1 - k)) + 5},${Math.round(240 * (1 - k)) + 20})`); ceu.addColorStop(1, `rgb(${Math.round(180 * (1 - k))},${Math.round(220 * (1 - k)) + 10},255)`);
+    g.fillStyle = ceu; g.fillRect(0, 0, TW, TH); if (k > 0.5) { g.globalAlpha = (k - 0.5) * 2; ceuEstrelado(g, t, 0); g.globalAlpha = 1; }
+    const sobe = Math.max(0, t - 7.5) ** 2 * 18, chao = TH - 90 + sobe * 0.6;
+    g.fillStyle = '#3aa84a'; g.fillRect(0, chao, TW, TH); g.fillStyle = '#2b8a3a'; for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(i * 120 + 40, chao + 10, 50, Math.PI, 0); g.fill(); }
+    g.fillStyle = '#888'; g.fillRect(TW / 2 - 70, chao - 20, 140, 20);
+    if (t > 6.5) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + t, r = 30 + ((t * 60 + i * 13) % 120); g.fillStyle = `rgba(230,230,230,${0.6 - r / 260})`; g.beginPath(); g.arc(TW / 2 + Math.cos(a) * r * 1.6, chao - 10 + Math.abs(Math.sin(a)) * 12 - sobe * 0.2, 26 + r * 0.25, 0, 7); g.fill(); }
+    const tremor = t > 6 && t < 8 ? Math.sin(t * 90) * 3 : 0;
+    foguete(g, TW / 2 + tremor, chao - 120 - Math.min(sobe, 250), 0, 1.3, t);
+    if (t < 7.5) textoC(g, ['3', '2', '1', '🚀 JÁ!'][Math.min(3, Math.floor((t - 5) / 0.65))], TW / 2, 150, 110, '#fff', 900);
+    return;
+  }
+  if (t < 30) { // espaço
+    const k = t - 17; g.fillStyle = '#04040f'; g.fillRect(0, 0, TW, TH); ceuEstrelado(g, t, 6);
+    const px = TW + 300 - k * 140; const pg = g.createRadialGradient(px - 60, 260, 20, px, 300, 220); pg.addColorStop(0, '#ffcf7a'); pg.addColorStop(1, '#b8562a');
+    g.fillStyle = pg; g.beginPath(); g.arc(px, 300, 200, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,230,180,.8)'; g.lineWidth = 12; g.beginPath(); g.ellipse(px, 300, 330, 70, -0.3, 0, 7); g.stroke();
+    const tx = 2400 - k * 90; g.fillStyle = '#2d6be0'; g.beginPath(); g.arc(tx, 560, 90, 0, 7); g.fill(); g.fillStyle = '#4ac05a'; g.beginPath(); g.arc(tx - 20, 540, 40, 0, 7); g.fill(); g.beginPath(); g.arc(tx + 35, 590, 28, 0, 7); g.fill();
+    foguete(g, 420 + Math.sin(k * 0.8) * 60, 360 + Math.sin(k * 1.3) * 80, Math.PI / 2 + Math.sin(k * 1.3) * 0.2, 1.2, t);
+    if (k < 4) { g.globalAlpha = Math.min(1, (4 - k)); textoC(g, 'Rumo à Lua! 🌙', TW / 2, 110, 64, '#ffd34d', 900); g.globalAlpha = 1; }
+    return;
+  }
+  if (t < 37) { // pouso na lua
+    const k = t - 30; g.fillStyle = '#04040f'; g.fillRect(0, 0, TW, TH); ceuEstrelado(g, t, 0);
+    g.fillStyle = '#2d6be0'; g.beginPath(); g.arc(1080, 140, 60, 0, 7); g.fill(); g.fillStyle = '#4ac05a'; g.beginPath(); g.arc(1066, 128, 24, 0, 7); g.fill();
+    g.fillStyle = '#c9c9d2'; g.beginPath(); g.ellipse(TW / 2, TH + 380, 1100, 560, 0, 0, 7); g.fill();
+    g.fillStyle = '#a9a9b6'; [[300, 610, 60], [900, 640, 80], [620, 690, 40], [1100, 600, 35]].forEach(c => { g.beginPath(); g.ellipse(c[0], c[1], c[2], c[2] * 0.35, 0, 0, 7); g.fill(); });
+    const y = Math.min(430, 50 + k * 160); foguete(g, 640, y, 0, 1.1, k < 2.4 ? t : 0);
+    if (k > 3) { // astronauta acenando e bandeira
+      g.strokeStyle = '#777'; g.lineWidth = 5; g.beginPath(); g.moveTo(860, 560); g.lineTo(860, 420); g.stroke(); g.fillStyle = '#d7141e'; g.fillRect(862, 420, 110, 60); textoC(g, 'RYAN', 917, 451, 30, '#fff', 900);
+      const ax = 760, ay = 520; g.fillStyle = '#fff'; g.beginPath(); g.arc(ax, ay - 60, 26, 0, 7); g.fill(); g.fillStyle = '#ffb000'; g.beginPath(); g.arc(ax + 4, ay - 60, 15, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.fillRect(ax - 22, ay - 36, 44, 56); g.fillRect(ax - 20, ay + 20, 16, 30); g.fillRect(ax + 4, ay + 20, 16, 30);
+      g.save(); g.translate(ax + 20, ay - 30); g.rotate(-1.2 + Math.sin(t * 8) * 0.5); g.fillRect(0, -6, 40, 12); g.restore();
+      textoC(g, 'Chegamos! 🎉', TW / 2, 110, 70, '#ffd34d', 900);
+    }
+    return;
+  }
+  g.fillStyle = '#05051a'; g.fillRect(0, 0, TW, TH); ceuEstrelado(g, t, 0.2); g.globalAlpha = Math.min(1, (t - 37) * 1.5);
+  textoC(g, 'FIM ⭐', TW / 2, 300, 150, '#fff', 900); textoC(g, 'Obrigado por assistir no CINE RYAN!', TW / 2, 450, 44, '#ffd34d', 700); g.globalAlpha = 1;
+}
+function desenhaFim(t) {
+  const g = telaG; g.fillStyle = '#05051a'; g.fillRect(0, 0, TW, TH); ceuEstrelado(g, t, 0.2);
+  textoC(g, 'FIM ⭐', TW / 2, 280, 150, '#fff', 900); textoC(g, 'Aperte ▶ Play para ver de novo', TW / 2, 450, 46, '#ffd34d', 700);
+}
+function seloPausa() { const g = telaG; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, TW, TH); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(TW / 2 - 70, TH / 2 - 90, 45, 180); g.fillRect(TW / 2 + 25, TH / 2 - 90, 45, 180); textoC(g, 'Pausado', TW / 2, TH / 2 + 150, 46, '#fff', 800); }
+
+// cor média do telão: ilumina a sala com a cor do filme
+const amostraC = tela2d(8, 6), amostraG = amostraC.getContext('2d', { willReadFrequently: true });
+const corTela = new THREE.Color(0.4, 0.45, 0.6); let brilhoTela = 0.4, tAmostra = 0;
+function amostraCor() {
+  try { amostraG.drawImage(telaC, 0, 0, 8, 6); const d = amostraG.getImageData(0, 0, 8, 6).data; let r = 0, g = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255;
+    r /= n; g /= n; b /= n; brilhoTela = (r + g + b) / 3; const mx = Math.max(r, g, b, 0.05); corTela.setRGB(r / mx, g / mx, b / mx); } catch (e) { }
+}
+
+// ---------- painel ----------
+let painelSujo = true, focoBotao = null, focoProg = 0;
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function desenhaPainel() {
+  const g = painelG; g.clearRect(0, 0, PW, PH);
+  rr(g, 4, 4, PW - 8, PH - 8, 34); g.fillStyle = 'rgba(14,10,22,.88)'; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,211,77,.7)'; g.stroke();
+  const it = lista[idx];
+  let titulo = '🍿 CINE RYAN';
+  if (modo === 'contagem') titulo = '🎞️ Vai começar…';
+  else if (modo === 'fim') titulo = '⭐ Fim da sessão';
+  else if (it && (modo === 'tocando' || modo === 'pausado')) titulo = (it.tipo === 'video' ? '🎬 ' : it.tipo === 'foto' ? '🖼️ ' : '✨ ') + it.nome + (lista.length > 1 ? `  (${idx + 1}/${lista.length})` : '');
+  else if (lista.length) titulo = `Pronto: ${lista.length} ${lista[0].tipo === 'video' ? 'vídeo(s)' : lista[0].tipo === 'foto' ? 'foto(s)' : 'filme'} — aperte ▶`;
+  g.font = '700 38px system-ui,Arial'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(titulo, 34, 40, PW - 70);
+  let p = 0;
+  if (it && (modo === 'tocando' || modo === 'pausado')) p = it.tipo === 'video' ? (vid.duration ? vid.currentTime / vid.duration : 0) : it.tipo === 'exemplo' ? tItem / DUR_EXEMPLO : (idx + Math.min(1, tItem / DUR_FOTO)) / lista.length;
+  rr(g, BARRA.x, BARRA.y, BARRA.w, BARRA.h, 12); g.fillStyle = 'rgba(255,255,255,.18)'; g.fill();
+  if (p > 0) { rr(g, BARRA.x, BARRA.y, Math.max(24, BARRA.w * Math.min(1, p)), BARRA.h, 12); g.fillStyle = '#e0242e'; g.fill(); }
+  for (const b of BOTOES) {
+    const foco = focoBotao === b.id;
+    rr(g, b.x, b.y, b.w, b.h, 26); g.fillStyle = foco ? '#b3121b' : 'rgba(255,255,255,.1)'; g.fill();
+    if (b.id === 'luzes' && luz > 0.6) { g.lineWidth = 4; g.strokeStyle = '#ffd34d'; g.stroke(); }
+    let e = b.e, t = b.t;
+    if (b.id === 'play') { const tocando = modo === 'tocando' || modo === 'contagem'; e = tocando ? '⏸' : '▶'; t = tocando ? 'Pausar' : 'Play'; }
+    if (b.id === 'som') { e = mudo ? '🔇' : '🔊'; t = mudo ? 'Sem som' : 'Som'; }
+    g.textAlign = 'center'; g.font = '62px system-ui,"Noto Color Emoji",Arial'; g.fillStyle = '#fff'; g.fillText(e, b.x + b.w / 2, b.y + 60);
+    g.font = '700 28px system-ui,Arial'; g.fillText(t, b.x + b.w / 2, b.y + 118);
+    if (foco && focoProg > 0) { rr(g, b.x + 14, b.y + b.h - 12, (b.w - 28) * Math.min(1, focoProg), 7, 4); g.fillStyle = '#ffd34d'; g.fill(); }
+  }
+  painelT.needsUpdate = true; painelSujo = false;
+}
+
+// ---------- ações ----------
+let dentro = false, emVR = false;
+function acao(id, porGesto) {
+  audio(); clique();
+  switch (id) {
+    case 'videos': case 'fotos':
+      if (porGesto) $(id === 'videos' ? 'inVideos' : 'inFotos').click();
+      else aviso('Aperte o botão do óculos (ou toque na tela) para abrir a galeria');
+      break;
+    case 'exemplo': exemplo(); iniciarSessao(); break;
+    case 'luzes': luzManual = !luzManual; aviso(luzManual ? '💡 Luzes acesas' : '🌙 Luzes apagadas para o filme'); break;
+    case 'centro': centrar = true; pitchM = 0; aviso('🎯 Olhando para o telão'); break;
+    case 'ant': if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video' && vid.currentTime > 4) vid.currentTime = 0; else proximo(-1); break;
+    case 'play': playPausa(); break;
+    case 'prox': proximo(1); break;
+    case 'som': mudo = !mudo; vid.muted = mudo; tocarMusica(musicaLigada); aviso(mudo ? '🔇 Sem som' : '🔊 Som ligado'); break;
+    case 'sair': sair(); break;
+  }
+  painelSujo = true; atualizaBarra();
+}
+function comerPipoca() {
+  audio(); crocante();
+  if (pipRestantes <= 0) { // enche o balde de novo
+    const o = new THREE.Object3D(); for (let i = 0; i < NPIP; i++) { o.position.set(...pipPos[i]); o.rotation.set(Math.random() * 3, Math.random() * 3, 0); o.scale.setScalar(0.8 + Math.random() * 0.5); o.updateMatrix(); iPip.setMatrixAt(i, o.matrix); }
+    pipRestantes = NPIP; iPip.instanceMatrix.needsUpdate = true; aviso('🍿 Balde cheio de novo!'); return;
+  }
+  for (let k = 0; k < 3 && pipRestantes > 0; k++) { pipRestantes--; const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix(); iPip.setMatrixAt(pipRestantes, o.matrix); }
+  iPip.instanceMatrix.needsUpdate = true;
+  aviso(pipRestantes > 0 ? '🍿 Nhac! Que pipoca gostosa!' : '🍿 Acabou a pipoca! Aperte de novo para encher');
+}
+function seek(u) { if (lista[idx] && lista[idx].tipo === 'video' && vid.duration) { vid.currentTime = Math.max(0, Math.min(0.999, u)) * vid.duration; aviso('⏩ ' + fmt(vid.currentTime) + ' / ' + fmt(vid.duration)); } }
+const fmt = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ---------- olhar e toque ----------
+const ray = new THREE.Raycaster(), centro2 = new THREE.Vector2(0, 0);
+function alvoEm(ndc) {
+  ray.setFromCamera(ndc, cam);
+  const hits = ray.intersectObjects(painelOpac > 0.5 ? [painel, alvoPipoca] : [alvoPipoca], false);
+  if (!hits.length) return null;
+  const h = hits[0];
+  if (h.object === alvoPipoca) return { tipo: 'pipoca', d: h.distance };
+  const x = h.uv.x * PW, y = (1 - h.uv.y) * PH;
+  if (x >= BARRA.x - 10 && x <= BARRA.x + BARRA.w + 10 && y >= BARRA.y - 16 && y <= BARRA.y + BARRA.h + 16) return { tipo: 'barra', u: (x - BARRA.x) / BARRA.w, d: h.distance };
+  for (const b of BOTOES) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return { tipo: 'botao', id: b.id, d: h.distance };
+  return { tipo: 'painel', d: h.distance };
+}
+function ativar(a, porGesto) {
+  if (!a) return false;
+  if (a.tipo === 'botao') { acao(a.id, porGesto); return true; }
+  if (a.tipo === 'barra') { seek(a.u); return true; }
+  if (a.tipo === 'pipoca') { comerPipoca(); return true; }
+  return a.tipo === 'painel';
+}
+let olhar = null, tOlhar = 0, jaDisparou = false;
+const TEMPO_OLHAR = 1.4;
+
+let toque = null, tLongo = 0;
+cv.addEventListener('pointerdown', e => {
+  if (!dentro) return; audio();
+  toque = { x: e.clientX, y: e.clientY, t: performance.now(), arrasta: false, longo: false, px: e.clientX, py: e.clientY };
+  clearTimeout(tLongo); tLongo = setTimeout(() => { if (toque && !toque.arrasta) { toque.longo = true; centrar = true; pitchM = 0; aviso('🎯 Olhando para o telão'); } }, 700);
+});
+cv.addEventListener('pointermove', e => {
+  if (!toque || emVR) return;
+  const dx = e.clientX - toque.px, dy = e.clientY - toque.py; toque.px = e.clientX; toque.py = e.clientY;
+  if (Math.abs(e.clientX - toque.x) + Math.abs(e.clientY - toque.y) > 10) { toque.arrasta = true; clearTimeout(tLongo); }
+  if (toque.arrasta) { yawM -= dx * 0.005; if (!temGiro) pitchM = Math.max(-1.45, Math.min(1.45, pitchM - dy * 0.005)); } // a vista segue o dedo
+});
+cv.addEventListener('pointerup', e => {
+  clearTimeout(tLongo); if (!toque) return; const t = toque; toque = null;
+  if (t.arrasta || t.longo) return;
+  if (emVR) { if (!ativar(olhar, true) && (modo === 'pausado' || (modo === 'tocando' && vid.paused && lista[idx] && lista[idx].tipo === 'video'))) playPausa(); return; }
+  const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ativar(alvoEm(ndc), true);
+});
+cv.addEventListener('pointercancel', () => { clearTimeout(tLongo); toque = null; });
+addEventListener('wheel', e => { if (dentro && !emVR) { cam.fov = Math.max(35, Math.min(90, cam.fov + e.deltaY * 0.03)); } });
+
+// ---------- giroscópio ----------
+let ori = null, temGiro = false, yawM = 0, pitchM = 0, yawOff = 0, centrar = true;
+addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; ori = e; temGiro = true; });
+const qGiro = new THREE.Quaternion(), qAux = new THREE.Quaternion(), qQ1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), eul = new THREE.Euler(), Z = new V3(0, 0, 1), Y = new V3(0, 1, 0), vF = new V3();
+function orientarCamera(t) {
+  if (!dentro) { eul.set(-0.08, Math.sin(t * 0.15) * 0.45, 0, 'YXZ'); cam.quaternion.setFromEuler(eul); return; }
+  if (temGiro && ori) {
+    const so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180, r = Math.PI / 180;
+    eul.set((ori.beta || 0) * r, (ori.alpha || 0) * r, -(ori.gamma || 0) * r, 'YXZ');
+    qGiro.setFromEuler(eul).multiply(qQ1).multiply(qAux.setFromAxisAngle(Z, -so));
+    if (centrar) { vF.set(0, 0, -1).applyQuaternion(qGiro); yawOff = -Math.atan2(-vF.x, -vF.z); yawM = 0; centrar = false; }
+    qAux.setFromAxisAngle(Y, yawOff + yawM); cam.quaternion.copy(qAux).multiply(qGiro);
+  } else {
+    if (centrar) { yawM = 0; centrar = false; }
+    eul.set(pitchM, yawM, 0, 'YXZ'); cam.quaternion.setFromEuler(eul);
+  }
+}
+
+// ---------- entrar e sair ----------
+function entrar(vr) {
+  audio(); dentro = true; emVR = vr; centrar = true; yawM = pitchM = 0;
+  $('menu').style.display = 'none'; $('barra').style.display = vr ? 'none' : 'flex'; $('fechaVR').style.display = vr ? 'block' : 'none'; $('divisor').style.display = vr && !$('cLente').checked ? 'block' : 'none';
+  mira.visible = vr; cam.fov = vr ? 82 : 70;
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }); } catch (e) { }
+  if (vr) { try { const el = document.documentElement; const p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
+  aviso(vr ? '👇 Olhe para baixo para ver os botões' : '👆 Arraste para olhar em volta');
+  if (lista.length && modo !== 'tocando' && modo !== 'pausado') setTimeout(() => { if (dentro && modo === 'parado') iniciarSessao(); }, 1800);
+  painelSujo = true; atualizaBarra();
+}
+function sair() {
+  dentro = false; emVR = false; vid.pause(); tocarMusica(false); if (modo !== 'parado') modo = 'parado'; luzManual = false;
+  $('menu').style.display = 'flex'; $('barra').style.display = 'none'; $('fechaVR').style.display = 'none'; $('divisor').style.display = 'none'; mira.visible = false; aviso3d.visible = false;
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { }
+  painelSujo = true;
+}
+$('bVR').onclick = () => entrar(true);
+$('bMono').onclick = () => entrar(false);
+$('bExemplo').onclick = () => { exemplo(); $('estado').textContent = '✨ Filme de exemplo escolhido!'; entrar(false); };
+$('bVideos').onclick = () => { audio(); $('inVideos').click(); };
+$('bFotos').onclick = () => { audio(); $('inFotos').click(); };
+$('fechaVR').onclick = sair;
+$('cLente').onchange = () => { try { localStorage.setItem('cinemavr-lente', $('cLente').checked ? '1' : '0'); } catch (e) { } };
+try { if (localStorage.getItem('cinemavr-lente') === '0') $('cLente').checked = false; } catch (e) { }
+document.querySelectorAll('#barra button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); acao(b.dataset.a, true); }));
+function atualizaBarra() { const tocando = modo === 'tocando' || modo === 'contagem'; $('bbPlay').textContent = tocando ? '⏸' : '▶'; $('bbSom').textContent = mudo ? '🔇' : '🔊'; }
+// botão voltar do celular (app): no cinema volta ao menu; no menu fecha o app
+window.__voltar = () => { if (dentro) { sair(); return true; } return false; };
+document.addEventListener('visibilitychange', () => { if (document.hidden && modo === 'tocando') playPausa(); });
+
+let tAviso = 0, avisoTimer = 0;
+function aviso(txt) {
+  const a = $('aviso'); clearTimeout(avisoTimer);
+  if (emVR) { a.style.display = 'none'; const g = avisoG; g.clearRect(0, 0, 1024, 140); rr(g, 6, 6, 1012, 128, 40); g.fillStyle = 'rgba(0,0,0,.78)'; g.fill(); g.strokeStyle = 'rgba(255,211,77,.6)'; g.lineWidth = 3; g.stroke();
+    g.font = '700 50px system-ui,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(txt, 512, 72, 980); avisoT.needsUpdate = true; aviso3d.visible = true; tAviso = 2.8; }
+  else { a.textContent = txt; a.style.display = 'block'; avisoTimer = setTimeout(() => a.style.display = 'none', 2600); }
+}
+
+// ---------- tamanho da tela ----------
+function redimensiona() { ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', redimensiona);
+
+// ---------- laço principal ----------
+let ultimo = performance.now(), relogio = 0, painelOpac = 0, tPainel = 0;
+const vel = () => (window.__vel || 1);
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dt = Math.min(0.1, (agora - ultimo) / 1000) * vel(); ultimo = agora; relogio += dt;
+  orientarCamera(relogio);
+  agendaMusica();
+
+  // telão
+  if (modo === 'contagem') {
+    const antes = Math.floor(tCont); tCont += dt; const depois = Math.floor(tCont);
+    if (tCont < dt * 1.5 || (depois !== antes && depois < 3)) bip(1000, 0.12, 'sine', 0.18);
+    if (tCont >= 3) { gongo(); abrirItem(0); } else desenhaContagem(tCont);
+  }
+  if (modo === 'tocando' || modo === 'pausado') {
+    const it = lista[idx]; if (modo === 'tocando') tItem += dt;
+    if (it.tipo === 'video') desenhaVideo();
+    else if (it.tipo === 'foto') {
+      if (modo === 'tocando') tTroca += dt; desenhaFotos();
+      if (modo === 'tocando' && !carregando && fotoAtual && tItem > DUR_FOTO) { if (lista.length > 1) abrirItem(idx + 1); else tItem = 0; }
+    } else { desenhaExemplo(Math.min(tItem, DUR_EXEMPLO)); if (modo === 'tocando' && tItem > DUR_EXEMPLO + 1.5) acabou(); }
+    if (modo === 'pausado') seloPausa();
+  }
+  if (modo === 'parado') desenhaParado(relogio);
+  if (modo === 'fim') { tItem += dt; desenhaFim(tItem); }
+  telaT.needsUpdate = true;
+  tAmostra -= dt; if (tAmostra <= 0) { tAmostra = 0.2; amostraCor(); }
+
+  // luzes: apagam durante o filme
+  const filme = modo === 'tocando' || modo === 'contagem';
+  const luzAlvo = luzManual ? 1 : filme ? 0.1 : modo === 'pausado' ? 0.55 : 1;
+  luz += (luzAlvo - luz) * Math.min(1, dt * 0.9);
+  luzAmb.intensity = 0.05 + 0.42 * luz; luzHemi.intensity = 0.04 + 0.45 * luz;
+  const corL = 0.25 + 0.75 * luz; matLampada.color.setRGB(corL, corL * 0.75, corL * 0.44); matBrilho.opacity = 0.2 + 0.8 * luz; matLeque.opacity = 0.12 + 0.6 * luz;
+  estrelas.material.opacity = 0.55 + 0.4 * Math.sin(relogio * 0.7) * 0.3 + 0.2 * (1 - luz);
+  luzTela.color.lerp(corTela, Math.min(1, dt * 4)); luzTela.intensity = 0.15 + brilhoTela * (0.6 + 1.4 * (1 - luz));
+  const feixe = filme || modo === 'pausado' ? (1 - luz) : 0;
+  feixeMat.uniforms.alfa.value += (feixe * 0.11 - feixeMat.uniforms.alfa.value) * Math.min(1, dt * 2); feixeMat.uniforms.cor.value.copy(luzTela.color);
+  poeira.material.opacity = feixeMat.uniforms.alfa.value * 3; poeira.rotation.z = Math.sin(relogio * 0.2) * 0.01; poeira.position.y = Math.sin(relogio * 0.3) * 0.08;
+  telaMat.color.setScalar(modo === 'parado' ? 0.75 + 0.25 * luz : 1);
+
+  // painel aparece quando olha para baixo
+  vF.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  const pitch = Math.asin(Math.max(-1, Math.min(1, vF.y)));
+  const querPainel = dentro && pitch < -0.3;
+  painelOpac += ((querPainel ? 1 : 0) - painelOpac) * Math.min(1, dt * 6);
+  painel.material.opacity = painelOpac; painel.visible = painelOpac > 0.02;
+  tPainel -= dt; if (tPainel <= 0) { tPainel = 0.25; if (painel.visible) painelSujo = true; if (dentro && !emVR) atualizaBarra(); }
+
+  // olhar (óculos)
+  if (dentro && emVR) {
+    const a = alvoEm(centro2), chave = a ? (a.tipo === 'botao' ? a.id : a.tipo) : null, antes = olhar ? (olhar.tipo === 'botao' ? olhar.id : olhar.tipo) : null;
+    if (chave !== antes) { tOlhar = 0; jaDisparou = false; painelSujo = true; }
+    olhar = a;
+    const disparavel = a && (a.tipo === 'botao' || a.tipo === 'pipoca');
+    if (disparavel && !jaDisparou) { tOlhar += dt; if (tOlhar >= TEMPO_OLHAR) { jaDisparou = true; ativar(a, false); } }
+    const novoFoco = a && a.tipo === 'botao' ? a.id : null; if (novoFoco !== focoBotao) { focoBotao = novoFoco; painelSujo = true; }
+    focoProg = disparavel && !jaDisparou ? tOlhar / TEMPO_OLHAR : 0; if (focoBotao) painelSujo = true;
+    const d = a ? Math.max(0.35, a.d * 0.97) : 3; mira.position.set(0, 0, -d); mira.scale.setScalar(d / 1.5);
+    miraProg.geometry.setDrawRange(0, Math.floor(32 * Math.min(1, focoProg)) * 6);
+    miraAnel.material.color.set(disparavel ? 0xffd34d : 0xffffff);
+    if (tAviso > 0) { tAviso -= dt; if (tAviso <= 0) aviso3d.visible = false; }
+  } else if (focoBotao) { focoBotao = null; painelSujo = true; }
+  if (painelSujo && painel.visible) desenhaPainel();
+
+  if (emVR) renderVR();
+  else { ren.setViewport(0, 0, innerWidth, innerHeight); if (!dentro) cam.fov = 70; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.render(cena, cam); }
+}
+requestAnimationFrame(quadro);
+
+// para testes automáticos
+window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel };
+})();
+</script>
+</body>
+</html>
