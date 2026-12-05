@@ -39,6 +39,7 @@ input[type=file]{display:none}
 #menu{z-index:5}#barra{z-index:4}#aviso,#fechaVR{z-index:6}
 .ytlinha{display:flex;gap:8px;margin:8px 0}
 .ytlinha input{flex:1;min-width:0;border:2px solid #ff3b3b;border-radius:14px;padding:10px 12px;font-size:16px;background:#1a1a26;color:#fff;font-family:inherit;user-select:text;-webkit-user-select:text}
+.bot.yt{background:#e01f1f;box-shadow:0 4px 0 #7a0c0c}
 .ytlinha .bot{width:auto;margin:0;background:#e01f1f;box-shadow:0 4px 0 #7a0c0c;font-size:17px;padding:10px 14px}
 </style>
 </head>
@@ -54,17 +55,19 @@ input[type=file]{display:none}
       <button class="bot ouro" id="bVideos">🎬 Escolher vídeos</button>
       <button class="bot ouro" id="bFotos">🖼️ Escolher fotos</button>
     </div>
-    <div class="ytlinha"><input id="ytLink" type="url" inputmode="url" placeholder="▶️ Cole aqui o link do YouTube" autocomplete="off"><button class="bot" id="bYT">▶️ Ver</button></div>
+    <button class="bot yt" id="bProcYT">🔎 Procurar vídeo no YouTube</button>
+    <div class="ytlinha"><input id="ytLink" type="url" inputmode="url" placeholder="▶️ Cole aqui o link do YouTube" autocomplete="off"><button class="bot" id="bColar">📋 Colar</button><button class="bot" id="bYT">▶️ Ver</button></div>
     <div id="estado">Escolha da galeria ou veja o ✨ filme de exemplo.</div>
     <button class="bot" id="bVR">👓 Entrar no Cardboard</button>
     <button class="bot sec" id="bMono">📱 Assistir sem óculos</button>
     <button class="bot sec" id="bExemplo">✨ Filme de exemplo: O Foguetinho</button>
     <div class="junto">
       <div class="tit">👥 Assistir junto (cada um no seu celular)</div>
-      <div class="linha"><button class="bot sec" id="bCriar">🏠 Criar sala</button><input id="codSala" inputmode="numeric" maxlength="4" placeholder="Nº da sala" autocomplete="off"><button class="bot sec" id="bEntrarSala">🚪 Entrar</button></div>
+      <div class="linha"><button class="bot sec" id="bCriar">🏠 Criar sala</button><input id="codSala" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="bot sec" id="bEntrarSala">🚪 Entrar</button></div>
       <div id="estadoJunto">Um cria a sala, o outro digita o número. Precisa de internet.</div>
       <label class="aj"><input type="checkbox" id="cMaos"> ✋ Usar as mãos (a câmera de trás vê suas mãos)</label>
     </div>
+    <label class="aj"><input type="checkbox" id="cAndar"> 🚶 Andar de verdade (cada passo seu = um passo no cinema)</label>
     <label class="aj"><input type="checkbox" id="cLente" checked> Correção da lente do Cardboard</label>
     <label class="aj"><input type="checkbox" id="cReacao" checked> 🌈 Reação de luzes e som</label>
     <label class="aj"><input type="checkbox" id="cTreme" checked> 📳 Poltrona que treme com o som (4D)</label>
@@ -73,13 +76,14 @@ input[type=file]{display:none}
       👀 Olhe para um botão até o anel encher, ou aperte o <b>botão do óculos</b>.<br>
       🍿 Olhe para a pipoca e aperte para comer!<br>
       ✋ Toque comprido na tela = olhar para o telão de novo.<br>
-      ▶️ YouTube: no app do YouTube aperte <b>Compartilhar → Cinema VR</b> (ou copie o link e cole aqui).<br>
+      ▶️ YouTube: aperte <b>🔎 Procurar vídeo no YouTube</b>, ou no app do YouTube aperte <b>Compartilhar → Cinema VR</b>, ou copie o link e aperte <b>📋 Colar</b>.<br>
+      🚶 Andar: ligue e ande de verdade num lugar livre; você anda para onde olha.<br>
       🔒 Suas fotos e vídeos não saem do celular.
     </div>
   </div>
 </div>
 <div id="barra">
-  <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="reacao">🌈</button><button data-a="oi">👋</button><button data-a="maos">✋</button><button data-a="sair">🚪</button>
+  <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="reacao">🌈</button><button data-a="oi">👋</button><button data-a="maos">✋</button><button data-a="andar">🚶</button><button data-a="sair">🚪</button>
 </div>
 <div id="yt"><div id="yt0"></div><div id="yt1"></div></div>
 <div id="aviso"></div>
@@ -116,10 +120,12 @@ let nLugar = 0;
 const lugar = new THREE.Group(); cena.add(lugar);
 const OLHO_L = new V3(0, 1.15, 0.1); // olho, em relação à poltrona
 // 👥 assistir junto: estado da rede (o resto fica lá embaixo)
-const NET = { peer: null, conn: null, host: false, codigo: '', ligado: false, tPose: 0, tSinc: 0, tTela: 0, chamada: null, recebida: null };
-let dono = true, amigo = null;
+const NET = { peer: null, conn: null, mq: null, mqPar: false, parId: '', meuId: Math.random().toString(36).slice(2, 10), host: false, codigo: '', ligado: false, tUltima: 0, tOla: 0, semTela: false, tPose: 0, tSinc: 0, tTela: 0, chamada: null, recebida: null };
+let dono = true, amigo = null, amigoPosOk = false;
+// 🚶 andar de verdade (o resto fica lá embaixo)
+let andando = false; const OLHO_PE = new THREE.Vector3(0, 1.45, 0.1);
 const meuX = () => (NET.ligado && !NET.host ? ESP : 0), amigoX = () => (NET.host ? ESP : 0);
-function sentar() { const r = LUGARES[nLugar].r; lugar.position.set(meuX(), filaY(r), filaZ(r)); if (amigo) amigo.position.set(amigoX(), filaY(r), filaZ(r)); lugar.updateMatrixWorld(true); cam.position.copy(lugar.position).add(OLHO_L); }
+function sentar() { const r = LUGARES[nLugar].r; if (!andando) lugar.position.set(meuX(), filaY(r), filaZ(r)); if (amigo && !amigoPosOk) amigo.position.set(amigoX(), filaY(r), filaZ(r)); lugar.updateMatrixWorld(true); cam.position.copy(lugar.position).add(andando ? OLHO_PE : OLHO_L); }
 sentar();
 
 // ---------- texturas desenhadas ----------
@@ -314,7 +320,7 @@ const alvoPipoca = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.32, 10
   const copo = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.19, 18), new THREE.MeshLambertMaterial({ color: 0x1a5fd0 })); copo.position.y = 0.095; g.add(copo);
   const tampa = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 18), new THREE.MeshLambertMaterial({ color: 0xffffff })); tampa.position.y = 0.195; g.add(tampa);
   const can = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), new THREE.MeshLambertMaterial({ color: 0xff3a8a })); can.position.set(0.01, 0.25, 0); can.rotation.z = 0.15; g.add(can);
-  g.position.set(-ESP / 2, yb, -0.08); lugar.add(g);
+  g.position.set(-ESP / 2, yb, -0.08); g.name = 'refri'; lugar.add(g);
 }
 
 // ---------- feixe do projetor e poeirinha ----------
@@ -346,9 +352,9 @@ painel.position.set(0, OLHO_L.y - 0.5, OLHO_L.z - 0.6); painel.rotation.x = -Mat
 const BOTOES = [
   { id: 'videos', e: '🎬', t: 'Vídeos' }, { id: 'fotos', e: '🖼️', t: 'Fotos' }, { id: 'exemplo', e: '✨', t: 'Exemplo' }, { id: 'lugar', e: '📏', t: 'Fileira' }, { id: 'luzes', e: '💡', t: 'Luzes' }, { id: 'centro', e: '🎯', t: 'Centro' },
   { id: 'ant', e: '⏮', t: 'Voltar' }, { id: 'play', e: '▶', t: 'Play' }, { id: 'prox', e: '⏭', t: 'Próximo' }, { id: 'som', e: '🔊', t: 'Som' }, { id: 'reacao', e: '🌈', t: 'Reação' }, { id: 'sair', e: '🚪', t: 'Sair' },
-  { id: 'oi', e: '👋', t: 'Dar oi' }, { id: 'maos', e: '✋', t: 'Mãos' }, { id: 'trava', e: '📌', t: 'Travar' }, { id: 'junto', e: '👥', t: 'Junto' },
+  { id: 'oi', e: '👋', t: 'Dar oi' }, { id: 'maos', e: '✋', t: 'Mãos' }, { id: 'trava', e: '📌', t: 'Travar' }, { id: 'junto', e: '👥', t: 'Junto' }, { id: 'andar', e: '🚶', t: 'Andar' },
 ];
-BOTOES.forEach((b, i) => { const lin = (i / 6) | 0, col = i % 6, x0 = lin === 2 ? 22 + 164 : 22; b.x = x0 + col * 164; b.y = 112 + lin * 158; b.w = 154; b.h = 146; });
+BOTOES.forEach((b, i) => { const lin = (i / 6) | 0, col = i % 6, x0 = lin === 2 ? 22 + 82 : 22; b.x = x0 + col * 164; b.y = 112 + lin * 158; b.w = 154; b.h = 146; });
 const BARRA = { x: 30, y: 70, w: PW - 60, h: 24 };
 
 // ---------- mira (olhar) e aviso 3D ----------
@@ -500,12 +506,12 @@ function proximo(passo) {
   if (n < 0 && lista[0].tipo !== 'foto') { abrirItem(0); return; }
   abrirItem(n);
 }
-function acabou() { if (dono && NET.ligado && lista[0] && lista[0].tipo === 'youtube') envia({ t: 'fim' }); fechaYT(); modo = 'fim'; tItem = 0; vid.pause(); tocarMusica(false); gongo(); painelSujo = true; }
+function acabou() { if (dono && NET.ligado && lista[0] && (lista[0].tipo === 'youtube' || lista[0].tipo === 'exemplo')) envia({ t: 'fim' }); fechaYT(); modo = 'fim'; tItem = 0; vid.pause(); tocarMusica(false); gongo(); painelSujo = true; }
 vid.addEventListener('ended', () => { if (modo === 'tocando') proximo(1); });
 vid.addEventListener('error', () => { if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video') { aviso('Esse vídeo não abriu 😕 Indo para o próximo'); setTimeout(() => proximo(1), 1200); } });
 function playPausa() {
   audio();
-  if (!dono && NET.ligado && lista[idx] && (lista[idx].tipo === 'remoto' || lista[idx].tipo === 'youtube')) { envia({ t: 'cmd', id: 'play' }); aviso('📨 Pedi para o amigo'); return; }
+  if (!dono && NET.ligado && lista[idx] && ['remoto', 'youtube', 'exemplo'].includes(lista[idx].tipo)) { envia({ t: 'cmd', id: 'play' }); aviso('📨 Pedi para o amigo'); return; }
   if (modo === 'tocando') { modo = 'pausado'; vid.pause(); tocarMusica(false); ytCmd(p => p.pauseVideo()); }
   else if (modo === 'pausado') { modo = 'tocando'; const tp = lista[idx].tipo; if (tp === 'video') vid.play().catch(() => { }); else if (tp === 'youtube') ytCmd(p => p.playVideo()); else tocarMusica(true); }
   else iniciarSessao();
@@ -837,7 +843,7 @@ function desenhaPainel() {
   for (const b of BOTOES) {
     const foco = focoBotao === b.id;
     rr(g, b.x, b.y, b.w, b.h, 26); g.fillStyle = foco ? '#b3121b' : 'rgba(255,255,255,.1)'; g.fill();
-    if ((b.id === 'luzes' && luz > 0.6) || (b.id === 'reacao' && reacao) || (b.id === 'maos' && maosOn) || (b.id === 'trava' && travarYT) || (b.id === 'junto' && NET.ligado)) { g.lineWidth = 4; g.strokeStyle = b.id === 'reacao' ? `hsl(${(relogio * 120) % 360},90%,60%)` : '#ffd34d'; g.stroke(); }
+    if ((b.id === 'luzes' && luz > 0.6) || (b.id === 'reacao' && reacao) || (b.id === 'maos' && maosOn) || (b.id === 'trava' && travarYT) || (b.id === 'junto' && NET.ligado) || (b.id === 'andar' && andando)) { g.lineWidth = 4; g.strokeStyle = b.id === 'reacao' ? `hsl(${(relogio * 120) % 360},90%,60%)` : '#ffd34d'; g.stroke(); }
     let e = b.e, t = b.t;
     if (b.id === 'play') { const tocando = modo === 'tocando' || modo === 'contagem'; e = tocando ? '⏸' : '▶'; t = tocando ? 'Pausar' : 'Play'; }
     if (b.id === 'som') { e = mudo ? '🔇' : '🔊'; t = mudo ? 'Sem som' : 'Som'; }
@@ -853,14 +859,15 @@ let dentro = false, emVR = false;
 function acao(id, porGesto, doAmigo) {
   audio(); clique();
   // vendo o filme do amigo: play, próximo e voltar viram pedido para ele
-  if (!doAmigo && !dono && NET.ligado && lista[idx] && (lista[idx].tipo === 'remoto' || lista[idx].tipo === 'youtube') && ['play', 'prox', 'ant'].includes(id)) { envia({ t: 'cmd', id }); aviso('📨 Pedi para o amigo'); return; }
+  if (!doAmigo && !dono && NET.ligado && lista[idx] && ['remoto', 'youtube', 'exemplo'].includes(lista[idx].tipo) && ['play', 'prox', 'ant'].includes(id)) { envia({ t: 'cmd', id }); aviso('📨 Pedi para o amigo'); return; }
   switch (id) {
     case 'videos': case 'fotos':
       if (porGesto) $(id === 'videos' ? 'inVideos' : 'inFotos').click();
       else aviso('Aperte o botão do óculos (ou toque na tela) para abrir a galeria');
       break;
     case 'exemplo': exemplo(); iniciarSessao(); break;
-    case 'lugar': nLugar = (nLugar + 1) % LUGARES.length; sentar(); centrar = true; aviso(LUGARES[nLugar].n); if (!doAmigo) envia({ t: 'fila', n: nLugar }); break;
+    case 'andar': ligaAndar(!andando); break;
+    case 'lugar': if (andando) ligaAndar(false); nLugar = (nLugar + 1) % LUGARES.length; sentar(); centrar = true; aviso(LUGARES[nLugar].n); if (!doAmigo) envia({ t: 'fila', n: nLugar }); break;
     case 'oi': darOi(); break;
     case 'maos': ligaMaos(!maosOn); break;
     case 'trava': travarYT = !travarYT; trava.on = false; try { localStorage.setItem('cinemavr-trava', travarYT ? '1' : '0'); } catch (e) { } aviso(travarYT ? '📌 YouTube travado na parede' : '📌 Trava do YouTube desligada'); break;
@@ -886,14 +893,15 @@ function comerPipoca() {
   iPip.instanceMatrix.needsUpdate = true;
   aviso(pipRestantes > 0 ? '🍿 Nhac! Que pipoca gostosa!' : '🍿 Acabou a pipoca! Aperte de novo para encher');
 }
-function seek(u, doAmigo) { if (!doAmigo && !dono && NET.ligado && lista[idx] && (lista[idx].tipo === 'remoto' || lista[idx].tipo === 'youtube')) { envia({ t: 'cmd', id: 'seek', u }); return; } if (lista[idx] && lista[idx].tipo === 'youtube' && ytD()) { const t = Math.max(0, Math.min(0.995, u)) * ytD(); ytCmd(p => p.seekTo(t, true)); aviso('⏩ ' + fmt(t) + ' / ' + fmt(ytD())); return; } if (lista[idx] && lista[idx].tipo === 'video' && vid.duration) { vid.currentTime = Math.max(0, Math.min(0.999, u)) * vid.duration; aviso('⏩ ' + fmt(vid.currentTime) + ' / ' + fmt(vid.duration)); } }
+function seek(u, doAmigo) { if (!doAmigo && !dono && NET.ligado && lista[idx] && ['remoto', 'youtube', 'exemplo'].includes(lista[idx].tipo)) { envia({ t: 'cmd', id: 'seek', u }); return; } if (lista[idx] && lista[idx].tipo === 'youtube' && ytD()) { const t = Math.max(0, Math.min(0.995, u)) * ytD(); ytCmd(p => p.seekTo(t, true)); aviso('⏩ ' + fmt(t) + ' / ' + fmt(ytD())); return; } if (lista[idx] && lista[idx].tipo === 'video' && vid.duration) { vid.currentTime = Math.max(0, Math.min(0.999, u)) * vid.duration; aviso('⏩ ' + fmt(vid.currentTime) + ' / ' + fmt(vid.duration)); } }
 const fmt = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 // ---------- olhar e toque ----------
 const ray = new THREE.Raycaster(), centro2 = new THREE.Vector2(0, 0);
 function alvoEm(ndc, origem, dir) {
   if (origem) ray.set(origem, dir); else ray.setFromCamera(ndc, cam);
-  const hits = ray.intersectObjects(painelOpac > 0.5 ? [painel, alvoPipoca] : [alvoPipoca], false);
+  const alvos = pipoca.visible ? [alvoPipoca] : []; if (painelOpac > 0.5) alvos.push(painel);
+  const hits = ray.intersectObjects(alvos, false);
   if (!hits.length) return null;
   const h = hits[0];
   if (h.object === alvoPipoca) return { tipo: 'pipoca', d: h.distance };
@@ -993,6 +1001,22 @@ $('bExemplo').onclick = () => { exemplo(); $('estado').textContent = '✨ Filme 
 $('bVideos').onclick = () => { audio(); $('inVideos').click(); };
 $('bFotos').onclick = () => { audio(); $('inFotos').click(); };
 $('bYT').onclick = () => { audio(); usarLinksYT($('ytLink').value); };
+// 🔎 Procurar no YouTube: no app abre o YouTube dentro do Cinema VR (escolheu o vídeo → 🍿 Ver no Cinema VR); no site abre o YouTube
+$('bProcYT').onclick = () => {
+  audio();
+  if (window.AppCinema && AppCinema.abrirYouTube) { AppCinema.abrirYouTube(); return; }
+  window.open('https://m.youtube.com/', '_blank');
+  $('estado').textContent = '🔎 Escolha o vídeo, aperte Compartilhar → Copiar link, volte aqui e aperte 📋 Colar.';
+};
+// 📋 Colar: pega o link que você copiou no YouTube
+$('bColar').onclick = async () => {
+  audio(); let t = '';
+  try { t = window.AppCinema && AppCinema.colar ? AppCinema.colar() : await navigator.clipboard.readText(); } catch (e) { }
+  if (!t || !idsYouTube(t).length) { aviso('📋 Não achei link do YouTube copiado. No YouTube aperte Compartilhar → Copiar link.'); return; }
+  $('ytLink').value = t; usarLinksYT(t);
+};
+// o app avisa quando você volta com um link do YouTube copiado
+window.__linkCopiado = t => { if (!idsYouTube(t).length || $('ytLink').value === t) return; $('ytLink').value = t; $('estado').textContent = '📋 Achei o link que você copiou do YouTube! Aperte ▶️ Ver.'; aviso('📋 Link do YouTube copiado! Aperte ▶️ Ver'); };
 $('ytLink').addEventListener('keydown', e => { if (e.key === 'Enter') { audio(); usarLinksYT($('ytLink').value); } });
 try { const ult = localStorage.getItem('cinemavr-yt'); if (ult) $('ytLink').value = ult; } catch (e) { }
 $('fechaVR').onclick = sair;
@@ -1070,7 +1094,7 @@ function quadro(agora) {
   tPainel -= dt; if (tPainel <= 0) { tPainel = 0.25; if (painel.visible) painelSujo = true; if (dentro && !emVR) atualizaBarra(); }
 
   // mãos (câmera) e amigo
-  atualizaMaos(dt); atualizaAmigo(dt); redeTique(dt);
+  andaTique(dt / vel()); atualizaMaos(dt); atualizaAmigo(dt); redeTique(dt);
   // olhar (óculos) ou mão apontando
   if (dentro && (emVR || maoAlvo.ativa)) {
     const a = maoAlvo.ativa ? maoAlvo.alvo : alvoEm(centro2), chave = a ? (a.tipo === 'botao' ? a.id : a.tipo) : null, antes = olhar ? (olhar.tipo === 'botao' ? olhar.id : olhar.tipo) : null;
@@ -1124,6 +1148,9 @@ function maoMolde(saida, centro, rx, ry, rz, espelha) {
   for (let i = 0; i < 21; i++) { saida[i].copy(MOLDE[i]); if (espelha) saida[i].x *= -1; saida[i].applyQuaternion(qTmp).add(centro); }
   return saida;
 }
+// para onde a cabeça está virada (só o giro de lado)
+const eYaw = new THREE.Euler(), qYaw = new THREE.Quaternion();
+function giroLado(q) { eYaw.setFromQuaternion(q, 'YXZ'); return eYaw.y; }
 const novas21 = () => Array.from({ length: 21 }, () => new V3());
 
 // --- minhas mãos ---
@@ -1162,7 +1189,7 @@ function atualizaMaos(dt) {
     });
   }
   // dando oi sem câmera: a mão direita sobe e balança
-  if (tOi > 0 && !meusVisiveis[1]) { maoMolde(meusPts[1], new V3(0.18, 1.12, -0.32), 0, 0, Math.sin(relogio * 12) * 0.45, false); meusVisiveis[1] = true; }
+  if (tOi > 0 && !meusVisiveis[1]) { const yw = giroLado(cam.quaternion), o = new V3(0.27, 0, -0.2).applyAxisAngle(UPY, yw); o.y = (andando ? OLHO_PE : OLHO_L).y - 0.02; o.x += OLHO_L.x; o.z += OLHO_L.z; maoMolde(meusPts[1], o, 0, yw, Math.sin(relogio * 12) * 0.45, false); meusVisiveis[1] = true; }
   desenhaMaos(minhasMaos, [meusVisiveis[0] ? meusPts[0] : null, meusVisiveis[1] ? meusPts[1] : null]);
 }
 function darOi() { tOi = 2.6; envia({ t: 'oi' }); bip(660, 0.15, 'sine', 0.15); bip(880, 0.2, 'sine', 0.15, 0.15); if (!NET.ligado) aviso('👋 Oi! (com um amigo na sala, ele vê o seu tchau)'); }
@@ -1172,6 +1199,7 @@ amigo = new THREE.Group(); amigo.visible = false; cena.add(amigo);
 const CORES_AMIGO = { pele: 0xf0c49a, camisa: 0x2f8f4f, cabelo: 0x3a2412 };
 const amigoMat = { pele: new THREE.MeshLambertMaterial({ color: CORES_AMIGO.pele }), camisa: new THREE.MeshLambertMaterial({ color: CORES_AMIGO.camisa }), cabelo: new THREE.MeshLambertMaterial({ color: CORES_AMIGO.cabelo }), calca: new THREE.MeshLambertMaterial({ color: 0x2b3f7a }), preto: new THREE.MeshBasicMaterial({ color: 0x111111 }), branco: new THREE.MeshBasicMaterial({ color: 0xffffff }) };
 const cabecaA = new THREE.Group(); cabecaA.position.copy(OLHO_L); amigo.add(cabecaA);
+const troncoA = new THREE.Group(), pernasS = new THREE.Group(), pernasP = new THREE.Group(); amigo.add(troncoA, pernasS, pernasP); pernasP.visible = false;
 { const c = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 18), amigoMat.pele); c.position.set(0, 0.02, 0.06); cabecaA.add(c);
   const cab = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), amigoMat.cabelo); cab.position.set(0, 0.03, 0.065); cab.rotation.x = 0.35; cabecaA.add(cab);
   for (const s of [-1, 1]) {
@@ -1181,12 +1209,16 @@ const cabecaA = new THREE.Group(); cabecaA.position.copy(OLHO_L); amigo.add(cabe
     const bo = new THREE.Mesh(new THREE.CircleGeometry(0.016, 12), new THREE.MeshBasicMaterial({ color: 0xff9a9a, transparent: true, opacity: 0.6 })); bo.position.set(s * 0.07, -0.01, -0.035); bo.rotation.y = s * 0.55 + Math.PI; cabecaA.add(bo);
   }
   const sorriso = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 6, 16, Math.PI), amigoMat.preto); sorriso.position.set(0, -0.012, -0.05); sorriso.rotation.set(0.25, 0, Math.PI); cabecaA.add(sorriso);
-  const pesc = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.18, 10), amigoMat.pele); pesc.position.set(0, 1.03, 0.14); amigo.add(pesc);
-  const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.46, 16), amigoMat.camisa); corpo.position.set(0, 0.74, 0.16); corpo.rotation.x = 0.12; amigo.add(corpo);
+  const pesc = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.18, 10), amigoMat.pele); pesc.position.set(0, 1.03, 0.14); troncoA.add(pesc);
+  const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.46, 16), amigoMat.camisa); corpo.position.set(0, 0.74, 0.16); corpo.rotation.x = 0.12; troncoA.add(corpo);
   for (const s of [-1, 1]) {
-    const coxa = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.42), amigoMat.calca); coxa.position.set(s * 0.085, 0.54, -0.07); amigo.add(coxa);
-    const canela = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.1), amigoMat.calca); canela.position.set(s * 0.085, 0.3, -0.27); amigo.add(canela);
-    const pe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.18), amigoMat.preto); pe.position.set(s * 0.085, 0.06, -0.31); amigo.add(pe);
+    const coxa = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.42), amigoMat.calca); coxa.position.set(s * 0.085, 0.54, -0.07); pernasS.add(coxa);
+    const canela = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.1), amigoMat.calca); canela.position.set(s * 0.085, 0.3, -0.27); pernasS.add(canela);
+    const pe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.18), amigoMat.preto); pe.position.set(s * 0.085, 0.06, -0.31); pernasS.add(pe);
+    // em pé: a perna gira no quadril para andar
+    const q = new THREE.Group(); q.position.set(s * 0.085, 0.86, 0.16); pernasP.add(q);
+    const pp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.82, 0.11), amigoMat.calca); pp.position.y = -0.41; q.add(pp);
+    const pe2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.2), amigoMat.preto); pe2.position.set(0, -0.83, -0.05); q.add(pe2);
   }
 }
 const amigoMaos = criaMaos(CORES_AMIGO.pele, amigo);
@@ -1194,83 +1226,194 @@ const bracosA = [0, 1].map(() => { const m = new THREE.Mesh(geoOsso, amigoMat.ca
 const OMBROS = [new V3(-0.17, 0.92, 0.12), new V3(0.17, 0.92, 0.12)];
 const amigoPts = [novas21(), novas21()], amigoAlvoPts = [novas21(), novas21()], amigoTem = [false, false];
 const amigoQ = new THREE.Quaternion(), amigoQAlvo = new THREE.Quaternion();
-let amigoOi = 0, amigoVisto = 0;
+let amigoOi = 0, amigoVisto = 0, amigoEmPe = false, amigoDy = 0, amigoFase = 0, amigoVel = 0, amigoYaw = 0;
+const amigoPosAlvo = new V3(), DY_PE = OLHO_PE.y - OLHO_L.y;
 function atualizaAmigo(dt) {
   amigo.visible = NET.ligado;
   if (!NET.ligado) return;
   amigoQ.slerp(amigoQAlvo, Math.min(1, dt * 12)); cabecaA.quaternion.copy(amigoQ);
+  // onde ele está (sentado ou andando) e se está em pé
+  if (amigoPosOk) { vA.copy(amigo.position); amigo.position.lerp(amigoPosAlvo, Math.min(1, dt * 8)); amigoVel += (vA.distanceTo(amigo.position) / Math.max(dt, 1e-3) - amigoVel) * Math.min(1, dt * 5); }
+  amigoDy += ((amigoEmPe ? DY_PE : 0) - amigoDy) * Math.min(1, dt * 6);
+  troncoA.position.y = amigoDy; cabecaA.position.y = OLHO_L.y + amigoDy; pernasS.visible = amigoDy < DY_PE / 2; pernasP.visible = !pernasS.visible;
+  amigoFase += dt * 9 * Math.min(1, amigoVel); const balanco = Math.min(0.5, amigoVel * 0.6);
+  pernasP.children.forEach((g, i) => { g.rotation.x = Math.sin(amigoFase) * balanco * (i ? 1 : -1); });
+  // em pé, o corpo vira para onde a cabeça olha; sentado, fica de frente para o telão
+  { const ya = amigoEmPe ? giroLado(amigoQ) : 0, d = Math.atan2(Math.sin(ya - amigoYaw), Math.cos(ya - amigoYaw)); amigoYaw += d * Math.min(1, dt * 4); troncoA.rotation.y = pernasP.rotation.y = amigoYaw; }
   if (amigoOi > 0) amigoOi -= dt;
   const k = Math.min(1, dt * 14);
   for (let h = 0; h < 2; h++) {
     if (amigoTem[h]) for (let i = 0; i < 21; i++) amigoPts[h][i].lerp(amigoAlvoPts[h][i], k);
-    else if (h === 1 && amigoOi > 0) maoMolde(amigoPts[1], new V3(0.24, 1.3, -0.12), 0, Math.PI, Math.sin(relogio * 12) * 0.45, true);
+    else if (h === 1 && amigoOi > 0) { const yw = giroLado(amigoQ), o = new V3(0.24, 0, -0.12).applyAxisAngle(UPY, yw); o.y = 1.3 + amigoDy; o.z += OLHO_L.z; maoMolde(amigoPts[1], o, 0, Math.PI + yw, Math.sin(relogio * 12) * 0.45, true); }
+    else if (amigoDy > DY_PE / 2) maoMolde(amigoPts[h], new V3(h ? 0.26 : -0.26, 0.72 + Math.sin(amigoFase) * balanco * 0.1 * (h ? -1 : 1), 0.16).applyAxisAngle(UPY, amigoYaw), 0, amigoYaw, Math.PI, !h);
     else maoMolde(amigoPts[h], new V3(h ? 0.3 : -0.3, 0.68, -0.12), -Math.PI / 2, 0, 0, !h);
     // braço: do ombro até o pulso
-    vA.copy(OMBROS[h]); vB.copy(amigoPts[h][0]).sub(vA); const L = Math.max(0.01, vB.length());
+    vA.copy(OMBROS[h]).applyAxisAngle(UPY, amigoYaw); vA.y += amigoDy; vB.copy(amigoPts[h][0]).sub(vA); const L = Math.max(0.01, vB.length());
     bracosA[h].position.copy(vA).addScaledVector(vB, 0.5); bracosA[h].quaternion.setFromUnitVectors(UPY, vB.normalize()); bracosA[h].scale.set(0.035, L, 0.035);
   }
   desenhaMaos(amigoMaos, amigoPts);
 }
 
-// --- rede (PeerJS: os dois celulares conversam direto) ---
+// --- rede: dois caminhos ao mesmo tempo ---
+// 1) 🔗 ligação direta (PeerJS/WebRTC): rápida e leva a imagem e o som dos vídeos da galeria
+// 2) 📡 pelo servidor (MQTT pela porta 443): passa por quase qualquer internet (4G, Wi-Fi com bloqueio…);
+//    leva a cabeça, as mãos, o oi e os comandos. O que chegar primeiro serve.
 const idSala = n => 'cine-ryan-vr-sala-' + n;
+const SERVIDORES = ['wss://public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }];
+const topico = (n, k) => 'cine-ryan-vr/v2/sala/' + n + '/' + k;
 function estadoJ(t) { $('estadoJunto').textContent = t; }
-function carregaPeer() { if (window.Peer) return Promise.resolve(); return new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'; sc.onload = ok; sc.onerror = falha; document.head.appendChild(sc); }); }
-function sairDaSala() { paraTransmissao(); try { if (NET.conn) NET.conn.close(); } catch (e) { } try { if (NET.peer) NET.peer.destroy(); } catch (e) { } Object.assign(NET, { peer: null, conn: null, ligado: false, codigo: '', host: false }); amigo.visible = false; sentar(); }
-async function criarSala() {
-  audio(); try { await carregaPeer(); } catch (e) { estadoJ('😕 Sem internet para criar a sala'); return; }
-  sairDaSala(); estadoJ('Criando a sala…');
-  for (let tent = 0; tent < 5 && !NET.peer; tent++) {
-    const n = String(1000 + Math.floor(Math.random() * 9000));
-    await new Promise(res => { const p = new Peer(idSala(n)); let feito = false;
-      p.on('open', () => { feito = true; Object.assign(NET, { peer: p, host: true, codigo: n }); res(); });
-      p.on('error', e => { if (!feito) { feito = true; try { p.destroy(); } catch (x) { } res(); } else if (e && e.type !== 'peer-unavailable') estadoJ('😕 Problema na internet'); }); });
+function carregaJS(url, nome) {
+  if (window[nome]) return Promise.resolve();
+  return new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = url; sc.onload = () => (window[nome] ? ok() : falha()); sc.onerror = falha; document.head.appendChild(sc); setTimeout(falha, 15000); });
+}
+const carregaPeer = () => carregaJS('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'Peer');
+const carregaMq = () => carregaJS('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', 'mqtt');
+const direto = () => !!(NET.conn && NET.conn.open);
+const caminho = () => (direto() ? '🔗 ligação direta' : NET.mqPar ? '📡 pelo servidor' : '');
+const novoPeer = id => (id ? new Peer(id, { config: { iceServers: ICE } }) : new Peer({ config: { iceServers: ICE } }));
+function sairDaSala() {
+  paraTransmissao(); clearInterval(NET.tOla);
+  try { if (NET.conn) NET.conn.close(); } catch (e) { }
+  try { if (NET.peer) NET.peer.destroy(); } catch (e) { }
+  try { if (NET.mq) NET.mq.end(true); } catch (e) { }
+  Object.assign(NET, { peer: null, conn: null, mq: null, mqPar: false, parId: '', ligado: false, codigo: '', host: false, tUltima: 0, semTela: false });
+  amigo.visible = false; amigoPosOk = false; amigoEmPe = false; sentar();
+}
+// caminho 2: conecta no servidor (tenta um, se não der, o próximo)
+async function conectaMq(n) {
+  try { await carregaMq(); } catch (e) { return null; }
+  for (const url of SERVIDORES) {
+    const cl = await new Promise(res => {
+      let feito = false, c = null;
+      const fim = ok => { if (feito) return; feito = true; if (!ok) { try { c && c.end(true); } catch (e) { } } res(ok ? c : null); };
+      try { c = mqtt.connect(url, { username: 'public', password: 'public', clientId: 'cine-' + NET.meuId, connectTimeout: 7000, reconnectPeriod: 3000, clean: true }); } catch (e) { fim(false); return; }
+      c.on('connect', () => fim(true)); c.on('error', () => fim(false)); setTimeout(() => fim(false), 8000);
+    });
+    if (cl) {
+      cl.on('message', (t, buf) => { if (NET.mq !== cl) return; let j; try { j = JSON.parse(String(buf)); } catch (e) { return; } recebeMq(j); });
+      cl.subscribe(topico(n, NET.host ? 'h' : 'c'));
+      return cl;
+    }
   }
-  if (!NET.peer) { estadoJ('😕 Não deu para criar a sala. Tente de novo.'); return; }
-  NET.peer.on('connection', c => { if (NET.conn && NET.conn.open) { c.on('open', () => { c.send({ t: 'cheia' }); setTimeout(() => c.close(), 400); }); return; } ligaConexao(c); });
-  NET.peer.on('call', atendeChamada);
-  $('codSala').value = NET.codigo;
-  estadoJ(`🏠 Sala ${NET.codigo} criada! No outro celular, digite ${NET.codigo} e aperte Entrar.`);
+  return null;
+}
+function enviaMq(m, para) { try { if (NET.mq && NET.mq.connected) NET.mq.publish(topico(NET.codigo, NET.host ? 'c' : 'h'), JSON.stringify(para ? { d: NET.meuId, p: para, m } : { d: NET.meuId, m })); } catch (e) { } }
+function recebeMq(j) {
+  if (!j || !j.d || j.d === NET.meuId || !j.m || (j.p && j.p !== NET.meuId)) return;
+  const m = j.m;
+  if (NET.host && m.t === 'ola') {
+    if (NET.parId && NET.parId !== j.d && NET.ligado) { enviaMq({ t: 'cheia' }, j.d); return; }
+    NET.parId = j.d; NET.mqPar = true; enviaMq({ t: 'bemvindo' }, j.d); juntos(); return;
+  }
+  if (!NET.host && m.t === 'cheia') { if (!NET.mqPar) estadoJ('😕 Essa sala já tem 2 pessoas'); return; }
+  if (!NET.host && m.t === 'bemvindo') { NET.parId = j.d; NET.mqPar = true; clearInterval(NET.tOla); juntos(); return; }
+  if (j.d !== NET.parId) return;
+  chegou(m);
+}
+// tudo o que chega do amigo (pelos dois caminhos) passa aqui
+function chegou(m) { NET.tUltima = performance.now(); if (!NET.ligado && (direto() || NET.mqPar)) juntos(); recebe(m); }
+function envia(m) {
+  if (direto()) { try { NET.conn.send(m); } catch (e) { } return; }
+  if (NET.mqPar) enviaMq(m);
+}
+function atualizaEstadoJ() { if (NET.ligado) estadoJ(`👥 Juntos na sala ${NET.codigo}! (${caminho()}) Entrem no cinema e virem para o lado 👋`); }
+function juntos() {
+  NET.tUltima = performance.now();
+  if (!NET.ligado) {
+    NET.ligado = true; sentar(); aviso('👥 Seu amigo chegou no cinema!'); bip(523, 0.2, 'sine', 0.15); bip(784, 0.3, 'sine', 0.15, 0.18);
+    envia({ t: 'fila', n: nLugar });
+    if (dono && lista.length && modo !== 'parado') anunciaSessao();
+  }
+  atualizaEstadoJ(); painelSujo = true;
+}
+function saiu() {
+  if (!NET.ligado) return;
+  NET.ligado = false; amigo.visible = false; amigoPosOk = false; sentar(); paraTransmissao();
+  estadoJ(`O amigo saiu (ou a internet caiu). Ele pode voltar com o número ${NET.codigo}.`); aviso('👋 Seu amigo saiu do cinema');
+  if (!dono) { dono = true; if (lista[0] && lista[0].tipo === 'remoto') { lista = []; modo = 'parado'; } }
+}
+async function criarSala() {
+  audio(); sairDaSala(); NET.host = true; estadoJ('Criando a sala…');
+  // reserva um número na ligação direta (assim ninguém pega o mesmo)
+  try {
+    await carregaPeer();
+    for (let tent = 0; tent < 4 && !NET.peer && NET.host; tent++) {
+      const n = String(1000 + Math.floor(Math.random() * 9000));
+      await new Promise(res => { const p = novoPeer(idSala(n)); let feito = false;
+        const fim = ok => { if (feito) return; feito = true; if (ok) Object.assign(NET, { peer: p, codigo: n }); else { try { p.destroy(); } catch (x) { } } res(); };
+        p.on('open', () => fim(true)); p.on('error', () => fim(false)); setTimeout(() => fim(false), 7000); });
+    }
+  } catch (e) { }
+  if (!NET.host) return;
+  const peerOk = !!NET.peer;
+  if (peerOk) {
+    NET.peer.on('connection', c => { if (direto()) { c.on('open', () => { c.send({ t: 'cheia' }); setTimeout(() => c.close(), 400); }); return; } ligaConexao(c); });
+    NET.peer.on('call', atendeChamada);
+    NET.peer.on('disconnected', () => { try { if (NET.peer && !NET.peer.destroyed) NET.peer.reconnect(); } catch (e) { } });
+  } else NET.codigo = String(1000 + Math.floor(Math.random() * 9000));
+  const cod = NET.codigo; $('codSala').value = cod;
+  estadoJ(`🏠 Sala ${cod}… ligando o servidor`);
+  const mq = await conectaMq(cod);
+  if (NET.codigo !== cod || !NET.host) { try { mq && mq.end(true); } catch (e) { } return; }
+  NET.mq = mq;
+  if (!mq && !peerOk) { estadoJ('😕 Não consegui criar a sala. Confira a internet e tente de novo.'); NET.codigo = ''; NET.host = false; return; }
+  estadoJ(`🏠 Sala ${cod} criada! No outro celular, digite ${cod} e aperte 🚪 Entrar.` + (peerOk && mq ? '' : peerOk ? ' (só ligação direta)' : ' (só pelo servidor)'));
 }
 async function entrarSala() {
   audio(); const n = ($('codSala').value || '').replace(/\D/g, '');
   if (n.length !== 4) { estadoJ('Digite o número da sala (4 números)'); return; }
-  try { await carregaPeer(); } catch (e) { estadoJ('😕 Sem internet'); return; }
-  sairDaSala(); estadoJ('Procurando a sala ' + n + '…');
-  const p = new Peer(); Object.assign(NET, { peer: p, host: false, codigo: n });
-  p.on('open', () => ligaConexao(p.connect(idSala(n), { reliable: true })));
-  p.on('call', atendeChamada);
-  p.on('error', e => estadoJ(e && e.type === 'peer-unavailable' ? `😕 A sala ${n} não existe. Confira o número.` : '😕 Problema na internet'));
+  sairDaSala(); Object.assign(NET, { host: false, codigo: n }); estadoJ('Procurando a sala ' + n + '…');
+  let semDireto = false, semServ = false;
+  const desistiu = () => { if (semDireto && semServ && !NET.ligado && NET.codigo === n) estadoJ(`😕 Não achei a sala ${n}. Confira o número e se o outro celular está com a sala criada (no menu, com internet).`); };
+  // caminho 1: ligação direta
+  carregaPeer().then(() => {
+    if (NET.codigo !== n || NET.host) return;
+    const p = novoPeer(); NET.peer = p;
+    p.on('open', () => ligaConexao(p.connect(idSala(n), { reliable: true })));
+    p.on('call', atendeChamada);
+    p.on('error', e => { if (e && (e.type === 'peer-unavailable' || e.type === 'network' || e.type === 'server-error')) { semDireto = true; desistiu(); } });
+  }).catch(() => { semDireto = true; desistiu(); });
+  // caminho 2: pelo servidor
+  const mq = await conectaMq(n);
+  if (NET.codigo !== n || NET.host) { try { mq && mq.end(true); } catch (e) { } return; }
+  NET.mq = mq;
+  if (!mq) { semServ = true; desistiu(); return; }
+  const ola = () => enviaMq({ t: 'ola' });
+  ola(); NET.tOla = setInterval(() => { if (NET.mqPar || NET.codigo !== n) { clearInterval(NET.tOla); return; } ola(); }, 1500);
+  setTimeout(() => { if (!NET.mqPar) { semServ = true; desistiu(); } }, 10000);
 }
 function ligaConexao(c) {
-  NET.conn = c;
   c.on('open', () => {
-    NET.ligado = true; sentar(); estadoJ(`👥 Juntos na sala ${NET.codigo}! Entrem no cinema e virem para o lado 👋`); aviso('👥 Seu amigo chegou no cinema!'); bip(523, 0.2, 'sine', 0.15); bip(784, 0.3, 'sine', 0.15, 0.18);
-    envia({ t: 'fila', n: nLugar });
-    if (dono && lista.length && modo !== 'parado') anunciaSessao();
+    if (NET.conn && NET.conn !== c && NET.conn.open) { try { c.send({ t: 'cheia' }); } catch (e) { } setTimeout(() => c.close(), 400); return; }
+    NET.conn = c; juntos();
   });
-  c.on('data', recebe);
-  c.on('close', () => { if (NET.conn !== c) return; NET.ligado = false; NET.conn = null; amigo.visible = false; sentar(); paraTransmissao(); estadoJ('A outra pessoa saiu da sala.'); aviso('👋 Seu amigo saiu do cinema');
-    if (!dono) { dono = true; if (lista[0] && lista[0].tipo === 'remoto') { lista = []; modo = 'parado'; } } });
+  c.on('data', m => { if (NET.conn === c) chegou(m); });
+  c.on('close', () => { if (NET.conn !== c) return; NET.conn = null; paraTransmissao(); if (NET.mqPar) atualizaEstadoJ(); else saiu(); });
+  c.on('error', () => { });
 }
-function envia(m) { if (NET.conn && NET.conn.open) try { NET.conn.send(m); } catch (e) { } }
 const r3 = v => Math.round(v * 1000) / 1000;
 function anunciaSessao() {
-  if (!NET.ligado) return;
-  if (lista[0] && lista[0].tipo === 'youtube') envia({ t: 'yt', ids: lista.map(i => i.id), nomes: lista.map(i => i.nome) });
-  else if (lista[0] && lista[0].tipo !== 'remoto') { envia({ t: 'tela', on: 1, nome: lista[0].nome || '' }); NET.tTela = 0; }
+  if (!NET.ligado || !lista[0]) return;
+  const t0 = lista[0].tipo;
+  if (t0 === 'youtube') envia({ t: 'yt', ids: lista.map(i => i.id), nomes: lista.map(i => i.nome) });
+  else if (t0 === 'exemplo') envia({ t: 'ex' });
+  else if (t0 !== 'remoto') { NET.semTela = false; NET.tTela = 0; if (NET.chamada) envia({ t: 'tela', on: 1, nome: lista[0].nome || '' }); }
 }
 // o que o amigo manda
 function recebe(m) {
   if (!m || !m.t) return;
   if (m.t === 'p') { amigoQAlvo.set(m.q[0], m.q[1], m.q[2], m.q[3]); if (!amigoVisto) amigoQ.copy(amigoQAlvo); amigoVisto = 1;
+    if (m.l) { amigoPosAlvo.set(m.l[0], m.l[1], m.l[2]); if (!amigoPosOk) amigo.position.copy(amigoPosAlvo); amigoPosOk = true; amigoEmPe = !!m.a; }
     for (let h = 0; h < 2; h++) { const a = m.m && m.m[h]; amigoTem[h] = !!a; if (a) for (let i = 0; i < 21; i++) amigoAlvoPts[h][i].set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); } return; }
   if (m.t === 'oi') { amigoOi = 2.6; aviso('👋 Seu amigo deu oi!'); bip(784, 0.15, 'sine', 0.12); return; }
   if (m.t === 'fila') { nLugar = m.n | 0; sentar(); return; }
-  if (m.t === 'cheia') { estadoJ('😕 Essa sala já tem 2 pessoas'); return; }
+  if (m.t === 'cheia') { if (!NET.ligado) estadoJ('😕 Essa sala já tem 2 pessoas'); return; }
   if (m.t === 'cmd') { if (!dono) return; if (m.id === 'seek') seek(m.u, true); else acao(m.id, false, true); return; }
   if (m.t === 'yt') { // o amigo escolheu YouTube: os dois assistem juntos, cada um no seu celular
-    paraTransmissao(); dono = false; fechaYT(); lista = m.ids.map((id, i) => ({ tipo: 'youtube', id, nome: (m.nomes && m.nomes[i]) || 'YouTube' }));
+    paraTransmissao(); vid.pause(); tocarMusica(false); dono = false; fechaYT(); lista = m.ids.map((id, i) => ({ tipo: 'youtube', id, nome: (m.nomes && m.nomes[i]) || 'YouTube' }));
     aviso('▶️ Seu amigo escolheu um vídeo do YouTube!'); if (dentro) iniciarSessao(true); else $('estado').textContent = '▶️ Seu amigo escolheu um vídeo! Entre no cinema.'; return; }
   if (m.t === 'ys') { // sincronia do YouTube (quem escolheu manda)
     if (dono || !lista[0] || lista[0].tipo !== 'youtube' || !dentro) return;
@@ -1280,29 +1423,51 @@ function recebe(m) {
     if (m.modo === 'tocando' && modo === 'pausado') { modo = 'tocando'; ytCmd(p => p.playVideo()); }
     if (Math.abs(ytT() - m.tempo) > 1.2) ytCmd(p => p.seekTo(m.tempo + 0.4, true));
     painelSujo = true; return; }
+  if (m.t === 'ex') { // o amigo colocou O Foguetinho: cada celular desenha o seu, no mesmo tempo
+    paraTransmissao(); vid.pause(); fechaYT(); dono = false; exemplo();
+    aviso('✨ Seu amigo colocou O Foguetinho!'); if (dentro) iniciarSessao(true); else $('estado').textContent = '✨ Seu amigo colocou O Foguetinho! Entre no cinema.'; painelSujo = true; return; }
+  if (m.t === 'xs') {
+    if (dono || !lista[0] || lista[0].tipo !== 'exemplo' || !dentro) return;
+    if (modo === 'parado' || modo === 'fim' || modo === 'contagem') { if (m.modo === 'tocando' || m.modo === 'pausado') abrirItem(0); else return; }
+    if (Math.abs(tItem - m.tempo) > 0.4) tItem = m.tempo;
+    if (m.modo === 'pausado' && modo === 'tocando') { modo = 'pausado'; tocarMusica(false); }
+    if (m.modo === 'tocando' && modo === 'pausado') { modo = 'tocando'; tocarMusica(true); }
+    painelSujo = true; return; }
   if (m.t === 'fim') { if (!dono) acabou(); return; }
+  if (m.t === 'semtela') { // o vídeo da galeria não passa por essa internet
+    if (dono && lista[0] && lista[0].tipo !== 'remoto') { vid.pause(); tocarMusica(false); fechaYT(); }
+    dono = false; lista = [{ tipo: 'remoto', bloq: true, nome: '👥 ' + (m.nome || 'Tela do amigo') }]; idx = 0; modo = 'tocando'; painelSujo = true; return; }
   if (m.t === 'tela') {
     if (m.on) { if (dono && lista[0] && lista[0].tipo !== 'remoto') { vid.pause(); tocarMusica(false); fechaYT(); paraTransmissao(); }
       dono = false; lista = [{ tipo: 'remoto', nome: '👥 ' + (m.nome || 'Tela do amigo') }]; idx = 0; modo = 'tocando'; aviso('👥 Passando o filme do seu amigo!'); }
     else if (!dono) { lista = []; modo = 'parado'; }
     painelSujo = true; return; }
 }
-// tique da rede: manda a cabeça e as mãos 15 vezes por segundo; o dono manda a sincronia do filme
+// tique da rede: manda a cabeça, o lugar e as mãos; quem escolheu o filme manda a sincronia
 function redeTique(dt) {
-  if (!NET.ligado) return;
+  if (!(direto() || NET.mqPar)) return;
+  if (NET.ligado && performance.now() - NET.tUltima > 12000) saiu();
   NET.tPose += dt;
-  if (NET.tPose > 0.066) { NET.tPose = 0; const q = cam.quaternion;
-    envia({ t: 'p', q: [r3(q.x), r3(q.y), r3(q.z), r3(q.w)], m: [0, 1].map(h => meusVisiveis[h] ? meusPts[h].flatMap(v => [r3(v.x), r3(v.y), r3(v.z)]) : null) }); }
+  if (NET.tPose > (direto() ? 0.066 : 0.125)) { NET.tPose = 0; const q = cam.quaternion, L = lugar.position;
+    envia({ t: 'p', q: [r3(q.x), r3(q.y), r3(q.z), r3(q.w)], l: [r3(L.x), r3(L.y), r3(L.z)], a: andando ? 1 : 0, m: [0, 1].map(h => meusVisiveis[h] ? meusPts[h].flatMap(v => [r3(v.x), r3(v.y), r3(v.z)]) : null) }); }
+  if (!NET.ligado) return;
   NET.tSinc += dt;
-  if (NET.tSinc > 1 && dono && lista[idx] && lista[idx].tipo === 'youtube' && (modo === 'tocando' || modo === 'pausado')) { NET.tSinc = 0; envia({ t: 'ys', idx, tempo: ytT(), modo }); }
-  // transmite a imagem e o som do telão para o amigo (vídeos e fotos da galeria e o filme de exemplo)
+  if (NET.tSinc > 1 && dono && lista[idx] && (modo === 'tocando' || modo === 'pausado')) {
+    if (lista[idx].tipo === 'youtube') { NET.tSinc = 0; envia({ t: 'ys', idx, tempo: ytT(), modo }); }
+    else if (lista[idx].tipo === 'exemplo') { NET.tSinc = 0; envia({ t: 'xs', tempo: tItem, modo }); }
+  }
+  // transmite a imagem e o som do telão para o amigo (vídeos e fotos da galeria)
   NET.tTela += dt;
-  if (NET.tTela > 0.5) { NET.tTela = 0; const deve = dono && dentro && lista[0] && lista[0].tipo !== 'youtube' && lista[0].tipo !== 'remoto' && modo !== 'parado';
+  if (NET.tTela > 0.5) { NET.tTela = 0; const deve = dono && dentro && lista[0] && !['youtube', 'remoto', 'exemplo'].includes(lista[0].tipo) && modo !== 'parado';
     if (deve && !NET.chamada) transmitir(); else if (!deve && NET.chamada) { paraTransmissao(); envia({ t: 'tela', on: 0 }); } }
 }
 let fluxo = null, destRede = null;
 function transmitir() {
-  if (!NET.peer || !NET.conn) return;
+  if (!(direto() && NET.peer && NET.peer.open)) { // sem ligação direta não dá para mandar vídeo
+    if (!NET.semTela) { NET.semTela = true; envia({ t: 'semtela', nome: lista[0] && lista[0].nome }); aviso('📵 Essa internet não deixa mandar vídeo da galeria para o amigo. ▶️ YouTube e ✨ Foguetinho funcionam juntos!'); }
+    return;
+  }
+  NET.semTela = false;
   audio();
   try {
     if (!fluxo) { const v = telaC.captureStream(25); fluxo = new MediaStream(v.getVideoTracks()); if (AC) { destRede = AC.createMediaStreamDestination(); mestre.connect(destRede); destRede.stream.getAudioTracks().forEach(t => fluxo.addTrack(t)); } }
@@ -1322,13 +1487,56 @@ function atendeChamada(c) {
 function desenhaRemoto() {
   const g = telaG; g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
   if (remVid.readyState >= 2 && remVid.videoWidth) { const s2 = Math.min(TW / remVid.videoWidth, TH / remVid.videoHeight), w = remVid.videoWidth * s2, h = remVid.videoHeight * s2; g.drawImage(remVid, (TW - w) / 2, (TH - h) / 2, w, h); }
+  else if (lista[0] && lista[0].bloq) { textoC(g, '📵 O vídeo da galeria do seu amigo', TW / 2, TH / 2 - 60, 46, '#aaa'); textoC(g, 'não passa por essa internet', TW / 2, TH / 2, 46, '#aaa'); textoC(g, 'Usem ▶️ YouTube ou ✨ O Foguetinho (ou o mesmo Wi-Fi)', TW / 2, TH / 2 + 70, 36, '#888'); }
   else textoC(g, '👥 Esperando o filme do seu amigo…', TW / 2, TH / 2, 50, '#888');
 }
 $('bCriar').onclick = criarSala;
+$('codSala').addEventListener('keydown', e => { if (e.key === 'Enter') entrarSala(); });
+
+// --- 🚶 ANDAR DE VERDADE: o celular sente cada passo (o balanço do corpo) e você dá um passo no cinema, para onde está olhando ---
+// (o GPS erra vários metros e não funciona dentro de casa, por isso usamos o sensor de movimento)
+const passo = { alvo: new V3(), f: 9.8, baixo: true, ultimo: 0, sentiu: false, n: 0 };
+const refri = lugar.getObjectByName('refri');
+function chaoY(z) { if (z < Z0 - FILA_D / 2) return 0; return filaY(Math.max(0, Math.min(FILAS - 1, Math.round((z - Z0) / FILA_D)))); }
+function limitaAndar(p) { p.x = Math.max(-SX + 0.6, Math.min(SX - 0.6, p.x)); p.z = Math.max(-11.8, Math.min(ZB - 0.7, p.z)); }
+async function ligaAndar(liga) {
+  $('cAndar').checked = liga;
+  if (liga && window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') { try { await DeviceMotionEvent.requestPermission(); } catch (e) { } }
+  andando = liga; trava.on = false;
+  pipoca.visible = !liga; if (refri) refri.visible = !liga;
+  painel.position.y = (liga ? OLHO_PE : OLHO_L).y - 0.5;
+  if (liga) {
+    passo.alvo.copy(lugar.position); passo.sentiu = false;
+    aviso('🚶 Pode andar! Cada passo seu é um passo no cinema. Cuidado com os móveis de verdade!');
+    setTimeout(() => { if (andando && !passo.sentiu && dentro) aviso('🚶 Ainda não senti seus passos. Ande normal, com o celular no óculos.'); }, 7000);
+  } else aviso('🪑 Voltou para a poltrona');
+  sentar(); painelSujo = true;
+}
+addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity; if (!andando || !dentro || !a || a.x == null) return;
+  const m = Math.hypot(a.x, a.y, a.z); passo.f += (m - passo.f) * 0.35; // filtro: tira o tremidinho
+  const t = performance.now();
+  if (passo.f < 9.4) passo.baixo = true; // o corpo desceu…
+  else if (passo.baixo && passo.f > 10.8 && t - passo.ultimo > 320) { passo.baixo = false; passo.ultimo = t; passo.sentiu = true; darPasso(); } // …e subiu: um passo!
+});
+function darPasso(tam = 0.55) {
+  if (!andando) return;
+  vB.set(0, 0, -1).applyQuaternion(cam.quaternion); vB.y = 0; if (vB.lengthSq() < 0.01) return; vB.normalize();
+  passo.alvo.addScaledVector(vB, tam); limitaAndar(passo.alvo); passo.n++;
+}
+function andaTique(dt) {
+  if (!andando) return;
+  const k = Math.min(1, dt * 7);
+  lugar.position.x += (passo.alvo.x - lugar.position.x) * k; lugar.position.z += (passo.alvo.z - lugar.position.z) * k;
+  lugar.position.y += (chaoY(lugar.position.z) - lugar.position.y) * Math.min(1, dt * 10);
+  lugar.updateMatrixWorld(true); cam.position.copy(lugar.position).add(OLHO_PE);
+}
+addEventListener('keydown', e => { if (andando && dentro && (e.key === 'w' || e.key === 'ArrowUp')) darPasso(); }); // no computador: W anda
+$('cAndar').onchange = () => ligaAndar($('cAndar').checked);
 $('bEntrarSala').onclick = entrarSala;
 
 // para testes automáticos
-window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel, get net() { return { ligado: NET.ligado, host: NET.host, codigo: NET.codigo, dono, amigoTem: amigoTem.slice(), chamada: !!NET.chamada }; }, criarSala, entrarSala, darOi, get trava() { return trava.on; }, get maos() { return { n: minhasMaos.j.count, ponto: pontoMao.visible, p0: meusPts[1][8].toArray().map(v => +v.toFixed(2)) }; }, get som() { return [nivel, grave, flash]; }, get ytEstado() { try { return ytP[0] && ytPronto[0] ? ytP[0].getPlayerState() : null; } catch (e) { return 'erro'; } }, ytT, usarLinksYT };
+window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel, get net() { return { ligado: NET.ligado, host: NET.host, codigo: NET.codigo, dono, amigoTem: amigoTem.slice(), chamada: !!NET.chamada }; }, criarSala, entrarSala, darOi, get trava() { return trava.on; }, get andar() { return { andando, n: passo.n, pos: lugar.position.toArray().map(v => +v.toFixed(2)) }; }, darPasso, ligaAndar, get amigoPos() { return amigo.position.toArray().map(v => +v.toFixed(2)); }, get maos() { return { n: minhasMaos.j.count, ponto: pontoMao.visible, p0: meusPts[1][8].toArray().map(v => +v.toFixed(2)) }; }, get som() { return [nivel, grave, flash]; }, get ytEstado() { try { return ytP[0] && ytPronto[0] ? ytP[0].getPlayerState() : null; } catch (e) { return 'erro'; } }, ytT, usarLinksYT };
 })();
 </script>
 </body>
