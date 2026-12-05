@@ -23,6 +23,8 @@ public class MainActivity extends Activity {
     private static final int ESCOLHER = 42;
     private WebView web;
     private ValueCallback<Uri[]> escolha;
+    private String compartilhado; // link que veio do Compartilhar do YouTube
+    private boolean carregou = false;
 
     private static String tipo(String c) {
         if (c.endsWith(".html")) return "text/html"; if (c.endsWith(".js")) return "application/javascript";
@@ -36,6 +38,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) { carregou = true; entregaLink(); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return url == null || !(url.startsWith("https://" + CASA) || url.startsWith("blob:")); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -61,6 +64,7 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         esconderBarras();
+        pegaLink(getIntent());
         web.loadUrl("https://" + CASA + "/index.html");
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -72,6 +76,17 @@ public class MainActivity extends Activity {
             else if (data.getData() != null) r = new Uri[]{ data.getData() };
         }
         escolha.onReceiveValue(r); escolha = null; esconderBarras();
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); pegaLink(i); }
+    private void pegaLink(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        String t = i.getStringExtra(Intent.EXTRA_TEXT); if (t == null || t.length() == 0) return;
+        compartilhado = t; entregaLink();
+    }
+    private void entregaLink() {
+        if (!carregou || compartilhado == null || web == null) return;
+        String t = compartilhado; compartilhado = null;
+        web.evaluateJavascript("window.__compartilhado && window.__compartilhado(" + org.json.JSONObject.quote(t) + ")", null);
     }
     private void esconderBarras() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
@@ -30,6 +31,14 @@ label.aj{display:flex;align-items:center;gap:8px;justify-content:center;font-siz
 #fechaVR{position:fixed;top:6px;left:50%;transform:translateX(-50%);display:none;border:0;border-radius:50%;width:34px;height:34px;background:rgba(60,60,60,.6);color:#fff;font-size:18px}
 #divisor{position:fixed;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#333;display:none;pointer-events:none}
 input[type=file]{display:none}
+#yt{position:fixed;inset:0;pointer-events:none;display:none;z-index:1}
+#yt0,#yt1{position:absolute;top:0;bottom:0;overflow:hidden}
+.ytquad{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:#000;display:none}
+.ytquad iframe{width:960px;height:540px;border:0;display:block}
+#menu{z-index:5}#barra{z-index:4}#aviso,#fechaVR{z-index:6}
+.ytlinha{display:flex;gap:8px;margin:8px 0}
+.ytlinha input{flex:1;min-width:0;border:2px solid #ff3b3b;border-radius:14px;padding:10px 12px;font-size:16px;background:#1a1a26;color:#fff;font-family:inherit;user-select:text;-webkit-user-select:text}
+.ytlinha .bot{width:auto;margin:0;background:#e01f1f;box-shadow:0 4px 0 #7a0c0c;font-size:17px;padding:10px 14px}
 </style>
 </head>
 <body>
@@ -44,6 +53,7 @@ input[type=file]{display:none}
       <button class="bot ouro" id="bVideos">🎬 Escolher vídeos</button>
       <button class="bot ouro" id="bFotos">🖼️ Escolher fotos</button>
     </div>
+    <div class="ytlinha"><input id="ytLink" type="url" inputmode="url" placeholder="▶️ Cole aqui o link do YouTube" autocomplete="off"><button class="bot" id="bYT">▶️ Ver</button></div>
     <div id="estado">Escolha da galeria ou veja o ✨ filme de exemplo.</div>
     <button class="bot" id="bVR">👓 Entrar no Cardboard</button>
     <button class="bot sec" id="bMono">📱 Assistir sem óculos</button>
@@ -54,6 +64,7 @@ input[type=file]{display:none}
       👀 Olhe para um botão até o anel encher, ou aperte o <b>botão do óculos</b>.<br>
       🍿 Olhe para a pipoca e aperte para comer!<br>
       ✋ Toque comprido na tela = olhar para o telão de novo.<br>
+      ▶️ YouTube: no app do YouTube aperte <b>Compartilhar → Cinema VR</b> (ou copie o link e cole aqui).<br>
       🔒 Suas fotos e vídeos não saem do celular.
     </div>
   </div>
@@ -61,6 +72,7 @@ input[type=file]{display:none}
 <div id="barra">
   <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="sair">🚪</button>
 </div>
+<div id="yt"><div id="yt0"></div><div id="yt1"></div></div>
 <div id="aviso"></div>
 <input type="file" id="inVideos" accept="video/*" multiple>
 <input type="file" id="inFotos" accept="image/*" multiple>
@@ -415,7 +427,7 @@ function nomeCurto(n) { n = (n || '').replace(/\.[^.]+$/, ''); return n.length >
 function escolheu(arquivos, tipo) {
   const fs = Array.from(arquivos || []).filter(f => tipo === 'video' ? /^video\//.test(f.type) || /\.(mp4|webm|mkv|mov|3gp)$/i.test(f.name) : /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name));
   if (!fs.length) return;
-  lista.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+  fechaYT(); lista.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
   lista = fs.slice(0, 200).map(f => tipo === 'video' ? { tipo: 'video', url: URL.createObjectURL(f), nome: nomeCurto(f.name) } : { tipo: 'foto', arq: f, nome: nomeCurto(f.name), cv: null });
   const txt = tipo === 'video' ? (fs.length === 1 ? '🎬 1 vídeo escolhido!' : `🎬 ${fs.length} vídeos escolhidos!`) : (fs.length === 1 ? '🖼️ 1 foto escolhida!' : `🖼️ ${fs.length} fotos escolhidas!`);
   $('estado').textContent = txt + ' Agora entre no cinema.';
@@ -445,12 +457,15 @@ async function montaFoto(it) {
 
 function iniciarSessao() {
   if (!lista.length) { aviso('Escolha 🎬 vídeos ou 🖼️ fotos primeiro (ou ✨ Exemplo)'); return; }
-  audio(); vid.pause(); tocarMusica(false);
+  audio(); vid.pause(); tocarMusica(false); fechaYT();
   idx = 0; modo = 'contagem'; tCont = 0; fotoAtual = fotoAnt = null; luzManual = false;
 }
 function abrirItem(i) {
   idx = (i + lista.length) % lista.length; tItem = 0; const it = lista[idx];
-  if (it.tipo === 'video') {
+  if (it.tipo !== 'youtube' && ytId) fechaYT();
+  if (it.tipo === 'youtube') {
+    vid.pause(); tocarMusica(false); if (ytId !== it.id) abreYT(it.id); else ytCmd(p => { p.seekTo(0, true); p.playVideo(); });
+  } else if (it.tipo === 'video') {
     tocarMusica(false); vid.muted = mudo; vid.src = it.url; vid.currentTime = 0;
     const p = vid.play(); if (p && p.catch) p.catch(() => aviso('Toque na tela para o vídeo começar'));
   } else {
@@ -468,16 +483,118 @@ function proximo(passo) {
   if (n < 0 && lista[0].tipo !== 'foto') { abrirItem(0); return; }
   abrirItem(n);
 }
-function acabou() { modo = 'fim'; tItem = 0; vid.pause(); tocarMusica(false); gongo(); painelSujo = true; }
+function acabou() { fechaYT(); modo = 'fim'; tItem = 0; vid.pause(); tocarMusica(false); gongo(); painelSujo = true; }
 vid.addEventListener('ended', () => { if (modo === 'tocando') proximo(1); });
 vid.addEventListener('error', () => { if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video') { aviso('Esse vídeo não abriu 😕 Indo para o próximo'); setTimeout(() => proximo(1), 1200); } });
 function playPausa() {
   audio();
-  if (modo === 'tocando') { modo = 'pausado'; vid.pause(); tocarMusica(false); }
-  else if (modo === 'pausado') { modo = 'tocando'; if (lista[idx].tipo === 'video') vid.play().catch(() => { }); else tocarMusica(true); }
+  if (modo === 'tocando') { modo = 'pausado'; vid.pause(); tocarMusica(false); ytCmd(p => p.pauseVideo()); }
+  else if (modo === 'pausado') { modo = 'tocando'; const tp = lista[idx].tipo; if (tp === 'video') vid.play().catch(() => { }); else if (tp === 'youtube') ytCmd(p => p.playVideo()); else tocarMusica(true); }
   else iniciarSessao();
   painelSujo = true;
 }
+
+// ---------- YouTube no telão: um player para cada olho, colado no telão em 3D ----------
+const YT_W = 960, YT_H = 540;
+let ytApi = null, ytId = null, ytTempo = 0, ytEspera = 0, ytMudoAuto = false;
+const ytP = [null, null], ytPronto = [false, false];
+function idsYouTube(txt) { const ids = [], re = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/g; let m; while ((m = re.exec(String(txt || '')))) if (!ids.includes(m[1])) ids.push(m[1]); return ids; }
+function carregaApiYT() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise((ok, falha) => {
+    if (window.YT && window.YT.Player) { ok(window.YT); return; }
+    const antes = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (antes) antes(); ok(window.YT); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = () => { ytApi = null; falha(); }; document.head.appendChild(sc);
+  });
+  return ytApi;
+}
+function criaPlayerYT(k, id) {
+  return carregaApiYT().then(YT => {
+    if (ytId !== id) return;
+    const caixa = $('yt' + k); caixa.innerHTML = ''; const quad = document.createElement('div'); quad.className = 'ytquad'; const alvo = document.createElement('div'); quad.appendChild(alvo); caixa.appendChild(quad);
+    ytPronto[k] = false;
+    ytP[k] = new YT.Player(alvo, { width: YT_W, height: YT_H, videoId: id, host: 'https://www.youtube.com',
+      playerVars: { playsinline: 1, controls: 0, rel: 0, fs: 0, disablekb: 1, iv_load_policy: 3, modestbranding: 1, autoplay: 1, mute: (k === 1 || mudo) ? 1 : 0, origin: location.origin },
+      events: {
+        onReady: e => { ytPronto[k] = true; if (k === 1 || mudo) e.target.mute(); if (modo === 'tocando') e.target.playVideo(); },
+        onStateChange: e => { if (k === 0 && e.data === 0 && modo === 'tocando') proximo(1); },
+        onError: e => { if (k !== 0) return; aviso([101, 150, 152, 153].includes(e.data) ? '😕 Esse vídeo não deixa passar fora do YouTube' : '😕 Esse vídeo do YouTube não abriu'); if (lista.length > 1) setTimeout(() => proximo(1), 2500); },
+      } });
+  });
+}
+function fechaYT() { for (let k = 0; k < 2; k++) fechaPlayerYT(k); ytId = null; $('yt').style.display = 'none'; }
+function fechaPlayerYT(k) { try { if (ytP[k]) ytP[k].destroy(); } catch (e) { } ytP[k] = null; ytPronto[k] = false; $('yt' + k).innerHTML = ''; }
+function abreYT(id) {
+  fechaYT(); ytId = id; ytTempo = 0; ytEspera = 0; ytMudoAuto = false; layoutYT(); $('yt').style.display = 'block';
+  criaPlayerYT(0, id).catch(() => aviso('😕 Sem internet para abrir o YouTube'));
+  if (emVR) criaPlayerYT(1, id).catch(() => { });
+}
+function layoutYT() {
+  $('yt0').style.left = '0'; $('yt0').style.width = emVR ? '50%' : '100%';
+  $('yt1').style.left = '50%'; $('yt1').style.width = '50%'; $('yt1').style.display = emVR ? 'block' : 'none';
+}
+function ytCmd(f) { for (let k = 0; k < 2; k++) if (ytP[k] && ytPronto[k]) try { f(ytP[k], k); } catch (e) { } }
+const ytT = () => { try { return (ytPronto[0] && ytP[0].getCurrentTime()) || 0; } catch (e) { return 0; } };
+const ytD = () => { try { return (ytPronto[0] && ytP[0].getDuration()) || 0; } catch (e) { return 0; } };
+// os dois olhos tocam juntinhos; se o celular não deixar tocar com som, começa sem som
+function sincronizaYT(dt) {
+  ytTempo += dt; if (ytTempo < 0.5 || !ytP[0] || !ytPronto[0]) return; ytTempo = 0;
+  try {
+    const quer = modo === 'tocando', p0 = ytP[0], st = p0.getPlayerState();
+    if (quer && st !== 1 && st !== 3 && st !== 0) { p0.playVideo(); ytEspera += 0.5; if (ytEspera > 3 && !ytMudoAuto) { ytMudoAuto = true; p0.mute(); p0.playVideo(); aviso('🔇 Começou sem som: olhe para baixo e aperte 🔊 Som'); } }
+    else ytEspera = 0;
+    if (!quer && st === 1) p0.pauseVideo();
+    const p1 = ytP[1];
+    if (p1 && ytPronto[1]) { const s1 = p1.getPlayerState();
+      if (quer && s1 !== 1 && s1 !== 3 && s1 !== 0) p1.playVideo(); if (!quer && s1 === 1) p1.pauseVideo();
+      if (st === 1 && s1 === 1 && Math.abs(p1.getCurrentTime() - p0.getCurrentTime()) > 0.3) p1.seekTo(p0.getCurrentTime() + 0.2, true); }
+  } catch (e) { }
+}
+// cantos do telão (curvo) e a conta que "cola" cada player no telão de cada olho
+const CANTOS_T = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) => new V3(x * TELA_W / 2, y * TELA_H / 2, TELA_W * TELA_W / (8 * TELA_R)));
+const vT = new V3(), mInv = new THREE.Matrix4();
+function projetaCantos(camera, w, h, comLente, asp) {
+  mInv.copy(camera.matrixWorld).invert(); const pts = [];
+  for (const c of CANTOS_T) {
+    vT.copy(c).applyMatrix4(telao.matrixWorld).applyMatrix4(mInv); if (vT.z > -0.2) return null;
+    vT.applyMatrix4(camera.projectionMatrix); let x = vT.x, y = vT.y;
+    if (comLente) { const dx = x * asp, dy = y; let px = dx / 0.84, py = dy / 0.84; for (let i = 0; i < 10; i++) { const r2 = px * px + py * py, f = (1 + 0.18 * r2 + 0.06 * r2 * r2) * 0.84; px = dx / f; py = dy / f; } x = px / asp; y = py; }
+    pts.push((x * 0.5 + 0.5) * w, (0.5 - y * 0.5) * h);
+  }
+  return pts;
+}
+function adj3(m) { return [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]]; }
+function mm3(a, b) { const c = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let t = 0; for (let k = 0; k < 3; k++) t += a[3 * i + k] * b[3 * k + j]; c.push(t); } return c; }
+function mv3(m, v) { return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]; }
+function base4(p) { const m = [p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1], v = mv3(adj3(m), [p[6], p[7], 1]); return mm3(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]); }
+function matriz3d(pts) {
+  const t = mm3(base4(pts), adj3(base4([0, 0, YT_W, 0, 0, YT_H, YT_W, YT_H])));
+  for (let i = 0; i < 9; i++) t[i] /= t[8];
+  return `matrix3d(${t[0]},${t[3]},0,${t[6]},${t[1]},${t[4]},0,${t[7]},0,0,1,0,${t[2]},${t[5]},0,${t[8]})`;
+}
+function colaYT() {
+  const ver = dentro && ytId && (modo === 'tocando' || modo === 'pausado');
+  for (let k = 0; k < 2; k++) {
+    const q = $('yt' + k).firstChild; if (!q) continue;
+    let pts = null;
+    if (ver && emVR) pts = projetaCantos(k ? est.cameraR : est.cameraL, innerWidth / 2, innerHeight, $('cLente').checked, (ren.domElement.width >> 1) / ren.domElement.height);
+    else if (ver && k === 0) pts = projetaCantos(cam, innerWidth, innerHeight, false, 1);
+    if (pts) { q.style.transform = matriz3d(pts); q.style.display = 'block'; } else q.style.display = 'none';
+  }
+}
+function desenhaFundoYT() { const g = telaG; g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH); textoC(g, '▶️ Carregando o YouTube…', TW / 2, TH / 2, 54, '#777'); }
+async function nomeYT(it) { try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + it.id)); if (r.ok) { const j = await r.json(); if (j.title) { it.nome = j.title.length > 40 ? j.title.slice(0, 38) + '…' : j.title; painelSujo = true; } } } catch (e) { } }
+function usarLinksYT(txt) {
+  const ids = idsYouTube(txt); if (!ids.length) { aviso('Não achei um link do YouTube aí 🤔'); return false; }
+  fechaYT(); lista.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+  lista = ids.slice(0, 50).map((id, i) => ({ tipo: 'youtube', id, nome: ids.length > 1 ? 'YouTube ' + (i + 1) : 'Vídeo do YouTube' }));
+  lista.forEach(nomeYT);
+  try { localStorage.setItem('cinemavr-yt', txt); } catch (e) { }
+  $('estado').textContent = ids.length > 1 ? `▶️ ${ids.length} vídeos do YouTube prontos! Entre no cinema.` : '▶️ Vídeo do YouTube pronto! Entre no cinema.';
+  if (dentro) { aviso('▶️ Vídeo do YouTube!'); iniciarSessao(); }
+  return true;
+}
+window.__compartilhado = txt => { $('ytLink').value = String(txt || ''); usarLinksYT(txt); };
 
 // ---------- desenhos do telão ----------
 function textoC(g, txt, x, y, tam, cor, peso) { g.font = `${peso || 800} ${tam}px system-ui,Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = cor; g.fillText(txt, x, y); }
@@ -588,6 +705,7 @@ function seloPausa() { const g = telaG; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillR
 const amostraC = tela2d(8, 6), amostraG = amostraC.getContext('2d', { willReadFrequently: true });
 const corTela = new THREE.Color(0.4, 0.45, 0.6); let brilhoTela = 0.4, tAmostra = 0;
 function amostraCor() {
+  if (ytId) { brilhoTela = 0.3 + 0.08 * Math.sin(relogio * 3.1) * Math.sin(relogio * 1.7); corTela.setRGB(0.85, 0.9, 1); return; }
   try { amostraG.drawImage(telaC, 0, 0, 8, 6); const d = amostraG.getImageData(0, 0, 8, 6).data; let r = 0, g = 0, b = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255;
     r /= n; g /= n; b /= n; brilhoTela = (r + g + b) / 3; const mx = Math.max(r, g, b, 0.05); corTela.setRGB(r / mx, g / mx, b / mx); } catch (e) { }
@@ -603,11 +721,11 @@ function desenhaPainel() {
   let titulo = '🍿 CINE RYAN';
   if (modo === 'contagem') titulo = '🎞️ Vai começar…';
   else if (modo === 'fim') titulo = '⭐ Fim da sessão';
-  else if (it && (modo === 'tocando' || modo === 'pausado')) titulo = (it.tipo === 'video' ? '🎬 ' : it.tipo === 'foto' ? '🖼️ ' : '✨ ') + it.nome + (lista.length > 1 ? `  (${idx + 1}/${lista.length})` : '');
-  else if (lista.length) titulo = `Pronto: ${lista.length} ${lista[0].tipo === 'video' ? 'vídeo(s)' : lista[0].tipo === 'foto' ? 'foto(s)' : 'filme'} — aperte ▶`;
+  else if (it && (modo === 'tocando' || modo === 'pausado')) titulo = (it.tipo === 'video' ? '🎬 ' : it.tipo === 'foto' ? '🖼️ ' : it.tipo === 'youtube' ? '▶️ ' : '✨ ') + it.nome + (lista.length > 1 ? `  (${idx + 1}/${lista.length})` : '');
+  else if (lista.length) titulo = `Pronto: ${lista.length} ${lista[0].tipo === 'video' ? 'vídeo(s)' : lista[0].tipo === 'foto' ? 'foto(s)' : lista[0].tipo === 'youtube' ? 'vídeo(s) do YouTube' : 'filme'} — aperte ▶`;
   g.font = '700 38px system-ui,Arial'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(titulo, 34, 40, PW - 70);
   let p = 0;
-  if (it && (modo === 'tocando' || modo === 'pausado')) p = it.tipo === 'video' ? (vid.duration ? vid.currentTime / vid.duration : 0) : it.tipo === 'exemplo' ? tItem / DUR_EXEMPLO : (idx + Math.min(1, tItem / DUR_FOTO)) / lista.length;
+  if (it && (modo === 'tocando' || modo === 'pausado')) p = it.tipo === 'youtube' ? (ytD() ? ytT() / ytD() : 0) : it.tipo === 'video' ? (vid.duration ? vid.currentTime / vid.duration : 0) : it.tipo === 'exemplo' ? tItem / DUR_EXEMPLO : (idx + Math.min(1, tItem / DUR_FOTO)) / lista.length;
   rr(g, BARRA.x, BARRA.y, BARRA.w, BARRA.h, 12); g.fillStyle = 'rgba(255,255,255,.18)'; g.fill();
   if (p > 0) { rr(g, BARRA.x, BARRA.y, Math.max(24, BARRA.w * Math.min(1, p)), BARRA.h, 12); g.fillStyle = '#e0242e'; g.fill(); }
   for (const b of BOTOES) {
@@ -637,10 +755,10 @@ function acao(id, porGesto) {
     case 'lugar': nLugar = (nLugar + 1) % LUGARES.length; sentar(); centrar = true; aviso(LUGARES[nLugar].n); break;
     case 'luzes': luzManual = !luzManual; aviso(luzManual ? '💡 Luzes acesas' : '🌙 Luzes apagadas para o filme'); break;
     case 'centro': centrar = true; pitchM = 0; aviso('🎯 Olhando para o telão'); break;
-    case 'ant': if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video' && vid.currentTime > 4) vid.currentTime = 0; else proximo(-1); break;
+    case 'ant': if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'youtube' && ytT() > 4) ytCmd(p => p.seekTo(0, true)); else if (modo === 'tocando' && lista[idx] && lista[idx].tipo === 'video' && vid.currentTime > 4) vid.currentTime = 0; else proximo(-1); break;
     case 'play': playPausa(); break;
     case 'prox': proximo(1); break;
-    case 'som': mudo = !mudo; vid.muted = mudo; tocarMusica(musicaLigada); aviso(mudo ? '🔇 Sem som' : '🔊 Som ligado'); break;
+    case 'som': mudo = !mudo; vid.muted = mudo; tocarMusica(musicaLigada); ytMudoAuto = true; ytCmd((p, k) => { if (k === 0) { if (mudo) p.mute(); else { p.unMute(); p.setVolume(100); } } }); aviso(mudo ? '🔇 Sem som' : '🔊 Som ligado'); break;
     case 'sair': sair(); break;
   }
   painelSujo = true; atualizaBarra();
@@ -655,7 +773,7 @@ function comerPipoca() {
   iPip.instanceMatrix.needsUpdate = true;
   aviso(pipRestantes > 0 ? '🍿 Nhac! Que pipoca gostosa!' : '🍿 Acabou a pipoca! Aperte de novo para encher');
 }
-function seek(u) { if (lista[idx] && lista[idx].tipo === 'video' && vid.duration) { vid.currentTime = Math.max(0, Math.min(0.999, u)) * vid.duration; aviso('⏩ ' + fmt(vid.currentTime) + ' / ' + fmt(vid.duration)); } }
+function seek(u) { if (lista[idx] && lista[idx].tipo === 'youtube' && ytD()) { const t = Math.max(0, Math.min(0.995, u)) * ytD(); ytCmd(p => p.seekTo(t, true)); aviso('⏩ ' + fmt(t) + ' / ' + fmt(ytD())); return; } if (lista[idx] && lista[idx].tipo === 'video' && vid.duration) { vid.currentTime = Math.max(0, Math.min(0.999, u)) * vid.duration; aviso('⏩ ' + fmt(vid.currentTime) + ' / ' + fmt(vid.duration)); } }
 const fmt = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 // ---------- olhar e toque ----------
@@ -730,10 +848,11 @@ function entrar(vr) {
   if (vr) { try { const el = document.documentElement; const p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
   aviso(vr ? '👇 Olhe para baixo para ver os botões' : '👆 Arraste para olhar em volta');
   if (lista.length && modo !== 'tocando' && modo !== 'pausado') setTimeout(() => { if (dentro && modo === 'parado') iniciarSessao(); }, 1800);
+  layoutYT(); if (ytId) { if (vr && !ytP[1]) criaPlayerYT(1, ytId).catch(() => { }); if (!vr) fechaPlayerYT(1); }
   painelSujo = true; atualizaBarra();
 }
 function sair() {
-  dentro = false; emVR = false; vid.pause(); tocarMusica(false); if (modo !== 'parado') modo = 'parado'; luzManual = false;
+  dentro = false; emVR = false; vid.pause(); tocarMusica(false); fechaYT(); if (modo !== 'parado') modo = 'parado'; luzManual = false;
   $('menu').style.display = 'flex'; $('barra').style.display = 'none'; $('fechaVR').style.display = 'none'; $('divisor').style.display = 'none'; mira.visible = false; aviso3d.visible = false;
   try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { }
   painelSujo = true;
@@ -743,6 +862,9 @@ $('bMono').onclick = () => entrar(false);
 $('bExemplo').onclick = () => { exemplo(); $('estado').textContent = '✨ Filme de exemplo escolhido!'; entrar(false); };
 $('bVideos').onclick = () => { audio(); $('inVideos').click(); };
 $('bFotos').onclick = () => { audio(); $('inFotos').click(); };
+$('bYT').onclick = () => { audio(); usarLinksYT($('ytLink').value); };
+$('ytLink').addEventListener('keydown', e => { if (e.key === 'Enter') { audio(); usarLinksYT($('ytLink').value); } });
+try { const ult = localStorage.getItem('cinemavr-yt'); if (ult) $('ytLink').value = ult; } catch (e) { }
 $('fechaVR').onclick = sair;
 $('cLente').onchange = () => { try { localStorage.setItem('cinemavr-lente', $('cLente').checked ? '1' : '0'); } catch (e) { } };
 try { if (localStorage.getItem('cinemavr-lente') === '0') $('cLente').checked = false; } catch (e) { }
@@ -781,7 +903,8 @@ function quadro(agora) {
   }
   if (modo === 'tocando' || modo === 'pausado') {
     const it = lista[idx]; if (modo === 'tocando') tItem += dt;
-    if (it.tipo === 'video') desenhaVideo();
+    if (it.tipo === 'youtube') desenhaFundoYT();
+    else if (it.tipo === 'video') desenhaVideo();
     else if (it.tipo === 'foto') {
       if (modo === 'tocando') tTroca += dt; desenhaFotos();
       if (modo === 'tocando' && !carregando && fotoAtual && tItem > DUR_FOTO) { if (lista.length > 1) abrirItem(idx + 1); else tItem = 0; }
@@ -832,11 +955,12 @@ function quadro(agora) {
 
   if (emVR) renderVR();
   else { ren.setViewport(0, 0, innerWidth, innerHeight); if (!dentro) cam.fov = 70; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.render(cena, cam); }
+  if (ytId) { sincronizaYT(dt); colaYT(); }
 }
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel };
+window.__cine = { get modo() { return modo; }, get lista() { return lista; }, get idx() { return idx; }, get luz() { return luz; }, get pipoca() { return pipRestantes; }, acao, entrar, sair, exemplo, olharPara(y, p) { yawM = y; pitchM = p; }, get olhar() { return olhar; }, iniciarSessao, comerPipoca, cam, painel, get ytEstado() { try { return ytP[0] && ytPronto[0] ? ytP[0].getPlayerState() : null; } catch (e) { return 'erro'; } }, ytT, usarLinksYT };
 })();
 </script>
 </body>

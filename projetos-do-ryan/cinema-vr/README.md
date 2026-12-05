@@ -4,6 +4,7 @@ Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, cortina
 
 - **🎬 Vídeos** e **🖼️ Fotos**: escolha da galeria do celular (pode ser vários) e eles passam no telão. As fotos viram uma sessão de slides com música. Nada sai do celular.
 - **📏 Fileira**: troque de lugar (meio, frente com telão gigante, fundo).
+- **▶️ YouTube**: cole o link (ou vários) no menu, ou no app do YouTube aperte **Compartilhar → Cinema VR**. O vídeo passa no telão nas duas telas do óculos (um player do YouTube para cada olho, colado no telão 3D e sincronizado). Precisa de internet e gasta o dobro de dados no óculos. Vídeos que o dono não deixa passar fora do YouTube não abrem.
 - **✨ Exemplo**: o curta *O Foguetinho* (desenhado ao vivo).
 - Antes do filme tem a contagem 3, 2, 1 e as luzes da sala se apagam; a sala fica com a cor do filme.
 - **Olhe para baixo**: os botões ficam no seu colo (Play/Pausar, Voltar, Próximo, Luzes, Som, Centro, Sair). Olhe para um botão até o anel encher ou aperte o botão do óculos.
