@@ -1,6 +1,10 @@
 package br.ryan.cinemavr;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.webkit.PermissionRequest;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -20,7 +24,8 @@ import java.util.HashMap;
 /** CINEMA VR: uma sala de cinema para o Cardboard. As fotos e vídeos da galeria passam no telão; nada sai do celular. */
 public class MainActivity extends Activity {
     private static final String CASA = "appassets.androidplatform.net";
-    private static final int ESCOLHER = 42;
+    private static final int ESCOLHER = 42, PEDIR_CAMERA = 43;
+    private PermissionRequest pedidoCamera;
     private WebView web;
     private ValueCallback<Uri[]> escolha;
     private String compartilhado; // link que veio do Compartilhar do YouTube
@@ -50,6 +55,17 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             // 🎬 Vídeos e 🖼️ Fotos: abre a galeria do celular (dá para escolher vários)
+            // ✋ Mãos: a página pede a câmera de trás; o app pede a permissão do Android se ainda não tiver
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(new Runnable() { public void run() {
+                    boolean querCamera = false;
+                    for (String x : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) querCamera = true;
+                    if (!querCamera) { r.deny(); return; }
+                    if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        pedidoCamera = r; requestPermissions(new String[]{ Manifest.permission.CAMERA }, PEDIR_CAMERA);
+                    } else r.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                }});
+            }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (escolha != null) escolha.onReceiveValue(null);
                 escolha = cb;
@@ -100,4 +116,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); esconderBarras(); }
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req != PEDIR_CAMERA || pedidoCamera == null) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pedidoCamera.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+        else pedidoCamera.deny();
+        pedidoCamera = null;
+    }
 }
