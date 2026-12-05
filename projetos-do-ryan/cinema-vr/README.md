@@ -1,6 +1,6 @@
 # 🍿 Cinema VR
 
-Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, cortinas vermelhas, telão curvo GIGANTE (20 m de largura), letreiro **CINE RYAN**, teto de estrelinhas, luz do projetor e pipoca com refrigerante na sua poltrona.
+Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, telão GIGANTE que é a parede da frente inteira (23 m, reto e parado), letreiro **CINE RYAN**, teto de estrelinhas, luz do projetor e pipoca com refrigerante na sua poltrona.
 
 - **🎬 Vídeos** e **🖼️ Fotos**: escolha da galeria do celular (pode ser vários) e eles passam no telão. As fotos viram uma sessão de slides com música. Nada sai do celular.
 - **📏 Fileira**: troque de lugar (meio, frente com telão gigante, fundo).

@@ -99,7 +99,7 @@ cena.add(cam);
 // ---------- medidas da sala (metros) ----------
 const SX = 12, ZF = -14, ZB = 10, TETO = 14;
 const TW = 1280, TH = 720;                 // resolução do telão
-const TELA_W = 20, TELA_H = 11.25, TELA_Y = 1.05, TELA_Z = -13.6, TELA_R = 32; // telão GIGANTE, de cinema
+const TELA_W = 23.4, TELA_H = 13.16, TELA_Y = 0.82, TELA_Z = ZF + 0.03, TELA_R = 1e9; // o telão É a parede da frente: reto e parado
 const FILAS = 10, POR_FILA = 21, ESP = 0.64, FILA_D = 1.2, SUB = 0.34, Z0 = -3.2;
 const filaZ = r => Z0 + r * FILA_D, filaY = r => r * SUB;
 // meu lugar: a poltrona do meio da fileira (dá para trocar de fileira com 📏)
@@ -208,19 +208,13 @@ function cortina(w, h, dobras, amp, lado) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin((x / w) * dobras * Math.PI * 2) * amp * (0.85 + 0.15 * Math.sin(y * 0.7))); }
   g.computeVertexNormals(); return new THREE.Mesh(g, matCortina[(lado || 0) + 1]);
 }
-for (const s of [-1, 1]) {
-  const c = cortina(2.3, TETO - 1.0, 7, 0.09, s); c.position.set(s * (SX - 1.15), 1.0 + (TETO - 1.0) / 2, -11.85); cena.add(c);
-  const amarra = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 20), M.ouro); amarra.position.set(s * (SX - 1.15), 3.6, -11.7); amarra.rotation.x = Math.PI / 2; amarra.scale.set(1.6, 1, 1); cena.add(amarra);
-  const borla = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 10), M.ouro); borla.position.set(s * (SX - 2.05), 3.35, -11.65); cena.add(borla);
-}
-{ const v = cortina(2 * SX, 1.7, 22, 0.07); v.position.set(0, TETO - 0.85, -11.8); cena.add(v);
-  caixa(2 * SX, 0.06, 0.06, M.ouro, 0, TETO - 1.72, -11.7); }
+// (sem cortinas: o telão é a parede da frente inteira)
 // letreiro CINE RYAN
 { const t = tex(1024, 192, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 124px Georgia,serif';
     g.shadowColor = '#ffb000'; g.shadowBlur = 24; g.fillStyle = '#ffd86a'; g.fillText('✦ CINE RYAN ✦', w / 2, h / 2 + 6);
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(0, TETO - 0.95, -11.6); cena.add(m); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(0, TETO - 1.0, ZB - 0.05); m.rotation.y = Math.PI; cena.add(m); } // na parede de trás, em cima do projetor
 
 // ---------- portas e placas de SAÍDA ----------
 const texSaida = tex(256, 96, (g, w, h) => { g.fillStyle = '#0a8a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚪 SAÍDA', w / 2, h / 2 + 3); });
@@ -322,10 +316,10 @@ const feixeMat = new THREE.ShaderMaterial({
   fragmentShader: 'uniform float alfa; uniform vec3 cor; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f=abs(dot(vN,vV)); float a=alfa*pow(f,2.0)*(0.25+0.75*vUv.y)*smoothstep(0.0,0.08,vUv.y); gl_FragColor=vec4(cor*a,1.0); }',
 });
 { const dir = PROJ.clone().sub(ALVO_T), L = dir.length();
-  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 7.6, L, 40, 1, true), feixeMat);
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 12.5, L, 40, 1, true), feixeMat);
   f.position.copy(PROJ).add(ALVO_T).multiplyScalar(0.5); f.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir.normalize()); f.renderOrder = 5; cena.add(f); }
 const poeira = (() => { const n = 260, pos = new Float32Array(n * 3), A = new V3(), d = ALVO_T.clone().sub(PROJ);
-  for (let i = 0; i < n; i++) { const t = Math.random() * 0.8; A.copy(PROJ).addScaledVector(d, t); const r = (0.12 + 7 * t) * Math.sqrt(Math.random()) * 0.8, a = Math.random() * 7;
+  for (let i = 0; i < n; i++) { const t = Math.random() * 0.8; A.copy(PROJ).addScaledVector(d, t); const r = (0.12 + 11 * t) * Math.sqrt(Math.random()) * 0.8, a = Math.random() * 7;
     pos[i * 3] = A.x + Math.cos(a) * r; pos[i * 3 + 1] = A.y + Math.sin(a) * r * 0.6; pos[i * 3 + 2] = A.z; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff6dd, size: 0.018, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); cena.add(p); return p; })();
@@ -368,6 +362,7 @@ const lente = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
 const quadCena = new THREE.Scene(), quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lente); q.frustumCulled = false; quadCena.add(q); }
 let rt = null;
+const lenteLigada = () => $('cLente').checked && !(typeof ytId !== 'undefined' && ytId);
 function renderVR() {
   const W = ren.domElement.width, H = ren.domElement.height, m = W >> 1;
   if (!rt || rt.width !== W || rt.height !== H) {
@@ -381,7 +376,7 @@ function renderVR() {
   rt.viewport.set(0, 0, m, H); rt.scissor.set(0, 0, m, H); ren.setRenderTarget(rt); ren.render(cena, est.cameraL);
   rt.viewport.set(m, 0, W - m, H); rt.scissor.set(m, 0, W - m, H); ren.setRenderTarget(rt); ren.render(cena, est.cameraR);
   ren.setRenderTarget(null);
-  lente.uniforms.tDiffuse.value = rt.texture; lente.uniforms.aspecto.value = m / H; lente.uniforms.ligada.value = $('cLente').checked ? 1 : 0;
+  lente.uniforms.tDiffuse.value = rt.texture; lente.uniforms.aspecto.value = m / H; lente.uniforms.ligada.value = lenteLigada() ? 1 : 0;
   ren.render(quadCena, quadCam);
 }
 
@@ -582,7 +577,7 @@ function colaYT() {
   for (let k = 0; k < 2; k++) {
     const q = $('yt' + k).firstChild; if (!q) continue;
     let pts = null;
-    if (ver && emVR) pts = projetaCantos(k ? est.cameraR : est.cameraL, innerWidth / 2, innerHeight, $('cLente').checked, (ren.domElement.width >> 1) / ren.domElement.height);
+    if (ver && emVR) pts = projetaCantos(k ? est.cameraR : est.cameraL, innerWidth / 2, innerHeight, lenteLigada(), (ren.domElement.width >> 1) / ren.domElement.height);
     else if (ver && k === 0) pts = projetaCantos(cam, innerWidth, innerHeight, false, 1);
     if (pts) { q.style.transform = matriz3d(pts); q.style.display = 'block'; } else q.style.display = 'none';
   }
@@ -628,7 +623,7 @@ function desenhaVideo() {
   else textoC(g, 'Carregando… 🍿', TW / 2, TH / 2, 54, '#888');
 }
 function fotoKen(c, t, alfa, sentido) {
-  const z = 1 + 0.07 * Math.min(1, t / (DUR_FOTO + 1)), w = TW * z, h = TH * z, dx = (w - TW) * (sentido ? 0.3 : 0.7), dy = (h - TH) * 0.5;
+  const z = 1, w = TW * z, h = TH * z, dx = (w - TW) * (sentido ? 0.3 : 0.7), dy = (h - TH) * 0.5;
   telaG.globalAlpha = alfa; telaG.drawImage(c, -dx, -dy, w, h); telaG.globalAlpha = 1;
 }
 function desenhaFotos() {
@@ -918,14 +913,17 @@ addEventListener('wheel', e => { if (dentro && !emVR) { cam.fov = Math.max(35, M
 let ori = null, temGiro = false, yawM = 0, pitchM = 0, yawOff = 0, centrar = true;
 addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; ori = e; temGiro = true; });
 const qGiro = new THREE.Quaternion(), qAux = new THREE.Quaternion(), qQ1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), eul = new THREE.Euler(), Z = new V3(0, 0, 1), Y = new V3(0, 1, 0), vF = new V3();
+const qAlvo = new THREE.Quaternion(); let primeiraLeitura = true;
 function orientarCamera(t) {
   if (!dentro) { eul.set(0.12, Math.sin(t * 0.15) * 0.45, 0, 'YXZ'); cam.quaternion.setFromEuler(eul); return; }
   if (temGiro && ori) {
     const so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180, r = Math.PI / 180;
     eul.set((ori.beta || 0) * r, (ori.alpha || 0) * r, -(ori.gamma || 0) * r, 'YXZ');
     qGiro.setFromEuler(eul).multiply(qQ1).multiply(qAux.setFromAxisAngle(Z, -so));
-    if (centrar) { vF.set(0, 0, -1).applyQuaternion(qGiro); yawOff = -Math.atan2(-vF.x, -vF.z); yawM = 0; centrar = false; }
-    qAux.setFromAxisAngle(Y, yawOff + yawM); cam.quaternion.copy(qAux).multiply(qGiro);
+    if (centrar) { primeiraLeitura = true; vF.set(0, 0, -1).applyQuaternion(qGiro); yawOff = -Math.atan2(-vF.x, -vF.z); yawM = 0; centrar = false; }
+    qAux.setFromAxisAngle(Y, yawOff + yawM); qAlvo.copy(qAux).multiply(qGiro);
+    if (primeiraLeitura) { cam.quaternion.copy(qAlvo); primeiraLeitura = false; }
+    else { const ang = cam.quaternion.angleTo(qAlvo); cam.quaternion.slerp(qAlvo, Math.min(1, Math.max(0.12, (ang - 0.002) / 0.03))); } // tremidinho pequeno = quase não mexe
   } else {
     if (centrar) { yawM = 0; pitchM = Math.atan2(ALVO_T.y - cam.position.y, cam.position.z - ALVO_T.z) * 0.8; centrar = false; } // de frente para o telão
     eul.set(pitchM, yawM, 0, 'YXZ'); cam.quaternion.setFromEuler(eul);
