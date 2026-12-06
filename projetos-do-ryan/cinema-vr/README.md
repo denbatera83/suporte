@@ -20,6 +20,19 @@ Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, telão 
 
 Montar o APK: `android/build.sh chave.keystore senha` (gera `android/build/CinemaVR.apk`).
 
-Site (separado do Ryan VR): https://denbatera83.github.io/suporte/cinema-vr/
+## 📱 iPhone
+
+O iPhone não instala APK (a Apple só deixa instalar apps pela App Store, que precisa de um Mac e de conta de desenvolvedor paga). No iPhone o Cinema VR roda pelo **Safari**, como site, e fica igual a um app na Tela de Início:
+
+1. No iPhone, abra a câmera e aponte para o QR code `iphone-qr.png` (ou abra o link abaixo no Safari).
+2. Aperte **Compartilhar** (quadrado com setinha ⬆️) → **Adicionar à Tela de Início**.
+3. Abra pelo ícone 🍿 (tela cheia). Ao entrar no cinema, aperte **Permitir** para o movimento.
+4. Tire o iPhone do modo silencioso para ouvir o som.
+
+Link (Safari): https://raw.githack.com/denbatera83/suporte/ccr-ac78b9fc-ev2jcd/docs/cinema-vr/index.html
+
+O que muda no iPhone: não vibra (a Apple não deixa site vibrar); YouTube: aperte 🔎, copie o link do vídeo e volte para apertar 📋 Colar. Assistir junto funciona entre iPhone e Android.
+
+Site do GitHub (quando o GitHub Pages for ligado em Settings → Pages, pasta /docs): https://denbatera83.github.io/suporte/cinema-vr/
 
 **Netflix:** não dá para passar no telão. A Netflix protege os filmes (DRM) e nenhum app consegue copiar a imagem para as duas telas: fica preto.

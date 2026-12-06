@@ -9,9 +9,13 @@
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- iPhone: na Tela de Início abre em tela cheia, igual app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cinema VR">
 <title>Cinema VR</title>
 <style>
-html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(25,0,4,.45),rgba(0,0,0,.88));overflow:auto;touch-action:pan-y}
 .caixa{max-width:560px;width:calc(100% - 32px);text-align:center;padding:14px 0}
@@ -39,6 +43,7 @@ input[type=file]{display:none}
 #menu{z-index:5}#barra{z-index:4}#aviso,#fechaVR{z-index:6}
 .ytlinha{display:flex;gap:8px;margin:8px 0}
 .ytlinha input{flex:1;min-width:0;border:2px solid #ff3b3b;border-radius:14px;padding:10px 12px;font-size:16px;background:#1a1a26;color:#fff;font-family:inherit;user-select:text;-webkit-user-select:text}
+#dicaIOS{display:none;margin:8px 0;padding:10px 12px;border-radius:14px;background:#123a7a;border:2px solid #4d8dff;font-size:15px;line-height:1.35}
 .bot.yt{background:#e01f1f;box-shadow:0 4px 0 #7a0c0c}
 .ytlinha .bot{width:auto;margin:0;background:#e01f1f;box-shadow:0 4px 0 #7a0c0c;font-size:17px;padding:10px 14px}
 </style>
@@ -51,6 +56,7 @@ input[type=file]{display:none}
   <div class="caixa">
     <h1>🍿 CINEMA VR</h1>
     <div class="sub">Você dentro de um cinema de verdade, com as suas fotos e vídeos no telão!</div>
+    <div id="dicaIOS">📲 <b>No iPhone</b>: aperte <b>Compartilhar</b> (o quadrado com a setinha ⬆️) → <b>Adicionar à Tela de Início</b>. Abra pelo ícone 🍿: fica em tela cheia, igual app, e é melhor para o óculos.<br>🔔 Tire o iPhone do modo silencioso para ouvir o som.</div>
     <div class="linha">
       <button class="bot ouro" id="bVideos">🎬 Escolher vídeos</button>
       <button class="bot ouro" id="bFotos">🖼️ Escolher fotos</button>
@@ -70,7 +76,7 @@ input[type=file]{display:none}
     <label class="aj"><input type="checkbox" id="cAndar"> 🚶 Andar de verdade (cada passo seu = um passo no cinema)</label>
     <label class="aj"><input type="checkbox" id="cLente" checked> Correção da lente do Cardboard</label>
     <label class="aj"><input type="checkbox" id="cReacao" checked> 🌈 Reação de luzes e som</label>
-    <label class="aj"><input type="checkbox" id="cTreme" checked> 📳 Poltrona que treme com o som (4D)</label>
+    <label class="aj" id="lTreme"><input type="checkbox" id="cTreme" checked> 📳 Poltrona que treme com o som (4D)</label>
     <div class="dica">
       👇 <b>Olhe para baixo</b> no seu colo: lá ficam os botões (play, próximo, luzes, sair).<br>
       👀 Olhe para um botão até o anel encher, ou aperte o <b>botão do óculos</b>.<br>
@@ -405,6 +411,7 @@ function audio() {
   try {
     if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); mestre = AC.createGain(); mestre.connect(AC.destination); ouvido = AC.createAnalyser(); ouvido.fftSize = 1024; ouvido.smoothingTimeConstant = 0.55; mestre.connect(ouvido); espectro = new Uint8Array(ouvido.frequencyBinCount); musGanho = AC.createGain(); musGanho.gain.value = 0; musGanho.connect(mestre); }
     if (AC.state === 'suspended') AC.resume();
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { } // iPhone: toca mesmo no silencioso (iOS 16.4+)
   } catch (e) { }
 }
 function bip(f, d, tipo, vol, quando) {
@@ -982,7 +989,10 @@ function entrar(vr) {
   audio(); dentro = true; emVR = vr; centrar = true; yawM = pitchM = 0;
   $('menu').style.display = 'none'; $('barra').style.display = vr ? 'none' : 'flex'; $('fechaVR').style.display = vr ? 'block' : 'none'; $('divisor').style.display = vr && !$('cLente').checked ? 'block' : 'none';
   mira.visible = vr; cam.fov = vr ? 82 : 70;
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => { }); } catch (e) { }
+  // iPhone: precisa pedir licença para ler o giroscópio e o sensor de passos (tem que ser no toque do botão)
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(r => { if (r !== 'granted') aviso('📱 Sem licença do movimento: arraste o dedo para olhar. Para usar o óculos, feche e abra o Cinema VR e aperte Permitir.'); }).catch(() => { }); } catch (e) { }
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => { }); } catch (e) { }
+  if (IOS && vr) setTimeout(() => { if (dentro && emVR && !temGiro) aviso('📱 O iPhone não mandou o movimento. Ajustes → Safari → Movimento e Orientação: ligue. Depois abra de novo.'); }, 3000);
   if (vr) { try { const el = document.documentElement; const p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } }
   aviso(vr ? '👇 Olhe para baixo para ver os botões' : '👆 Arraste para olhar em volta');
   if (lista.length && modo !== 'tocando' && modo !== 'pausado') setTimeout(() => { if (dentro && modo === 'parado') iniciarSessao(); }, 1800);
@@ -1040,6 +1050,11 @@ function aviso(txt) {
 function redimensiona() { ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 addEventListener('resize', redimensiona);
 
+// ---------- iPhone ----------
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const NA_TELA_INICIO = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+if (IOS && !NA_TELA_INICIO) $('dicaIOS').style.display = 'block';
+if (!navigator.vibrate) $('lTreme').style.display = 'none'; // iPhone não deixa o site vibrar
 // ---------- laço principal ----------
 let ultimo = performance.now(), relogio = 0, painelOpac = 0, tPainel = 0;
 const vel = () => (window.__vel || 1);
