@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3a2f8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Trilha Dourada</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#ff9e5e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+#hud{position:fixed;top:env(safe-area-inset-top);left:0;right:0;display:none;justify-content:space-between;padding:12px 18px;color:#fff;font-weight:900;font-size:24px;text-shadow:0 2px 5px #0007;pointer-events:none}
+.tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:linear-gradient(#2a1f6fbb,#ff7a4a88);color:#fff;text-align:center}
+h1{font-size:46px;margin:0;line-height:1.05;text-shadow:0 4px 0 #b8572a,0 10px 22px #0006}
+.dica{font-size:17px;line-height:1.5;background:#0003;border-radius:16px;padding:10px 16px}
+.info{font-size:20px;font-weight:800;line-height:1.6}
+button{font:900 26px system-ui,sans-serif;border:0;border-radius:20px;padding:14px 38px;background:#ffd23f;color:#6a3500;box-shadow:0 7px 0 #c48a00;cursor:pointer}
+button:active{transform:translateY(5px);box-shadow:0 2px 0 #c48a00}
+#novo{color:#ffe14d;font-size:24px;font-weight:900;animation:pisca .5s infinite alternate}
+@keyframes pisca{to{transform:scale(1.12)}}
+</style>
+</head>
+<body>
+<div id="hud"><span>🪙 <b id="moedas">0</b></span><span><b id="dist">0</b> m</span></div>
+<div class="tela" id="inicio">
+  <h1>🌅 Trilha<br>Dourada</h1>
+  <div class="dica">👆 Deslize ⬅️ ➡️ para trocar de caminho<br>⬆️ pula os troncos · ⬇️ escorrega nos galhos<br>Pegue todas as 🪙 moedas!</div>
+  <div class="info" id="cofre1"></div>
+  <button id="bJogar">▶ Correr!</button>
+</div>
+<div class="tela" id="fim" style="display:none">
+  <h1>💥 Opa!</h1>
+  <div id="novo" style="display:none">🏆 NOVO RECORDE!</div>
+  <div class="info" id="res"></div>
+  <button id="bDeNovo">↻ Correr de novo</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+// =====================================================================
+// 🌅 TRILHA DOURADA — corra no pôr do sol e pegue as moedas!
+// =====================================================================
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ren = new THREE.WebGLRenderer({ antialias: true });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(innerWidth, innerHeight);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(ren.domElement);
+const cena = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 220);
+addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+
+// ---------- céu do pôr do sol ----------
+function textura(w, h, desenha, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; } return t; }
+cena.background = textura(2, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2b2478'); gr.addColorStop(0.4, '#9b4ca0'); gr.addColorStop(0.7, '#ff8a5c'); gr.addColorStop(1, '#ffd9a0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+cena.fog = new THREE.Fog(0xffa77a, 30, 110);
+cena.add(new THREE.HemisphereLight(0xffe0c0, 0x6a4a8a, 0.95));
+const sol = new THREE.DirectionalLight(0xffcf9a, 1.15); sol.position.set(-6, 12, -10); sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); sol.shadow.bias = -0.0008;
+cena.add(sol);
+// o sol lá no fundo, com brilho
+const brilho = textura(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(0.25, 'rgba(255,220,150,.9)'); gr.addColorStop(1, 'rgba(255,160,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+const sprSol = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, fog: false, depthWrite: false })); sprSol.scale.set(60, 60, 1); sprSol.position.set(8, 14, -190); cena.add(sprSol);
+// montanhas roxas e nuvens
+for (let i = 0; i < 9; i++) { const h = rnd(18, 38); const m = new THREE.Mesh(new THREE.ConeGeometry(rnd(16, 26), h, 5), new THREE.MeshLambertMaterial({ color: i % 2 ? 0x7a4f9a : 0x8f5aa0, flatShading: true })); m.position.set((i - 4) * 26 + rnd(-6, 6), h / 2 - 2, -170 - rnd(0, 20)); cena.add(m); }
+const matNuvem = new THREE.MeshLambertMaterial({ color: 0xffe4d0, emissive: 0x6a3a50, flatShading: true });
+for (let i = 0; i < 7; i++) { const n = new THREE.Group(); for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(2.5, 4.5), 1), matNuvem); b.position.set(k * 3.2 - 5, rnd(-0.8, 0.8), rnd(-1, 1)); b.scale.y = 0.6; n.add(b); } n.position.set(rnd(-70, 70), rnd(22, 38), rnd(-160, -120)); cena.add(n); }
+
+// ---------- chão: trilha de terra e grama (a textura anda, parece que você corre) ----------
+const TRILHA_W = 7.4, LANES = [-2.2, 0, 2.2], COMP = 220;
+const texTerra = textura(256, 256, (g, w, h) => { g.fillStyle = '#c48a55'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(150,95,50,.25)' : 'rgba(255,225,170,.3)'; g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 4), rnd(1, 4)); }
+  for (let i = 0; i < 14; i++) { g.fillStyle = ['#b98a5c', '#c9b49a', '#a77c55'][i % 3]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(3, 8), rnd(2, 6), 0, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(120,70,30,.18)'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 0, 4, h); }, 1, 34);
+const texGrama = textura(256, 256, (g, w, h) => { g.fillStyle = '#5fae4a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = ['#4e9a3e', '#73c25a', '#86cf63', '#3f8a35'][i % 4]; g.fillRect(Math.random() * w, Math.random() * h, 2, rnd(3, 7)); }
+  for (let i = 0; i < 30; i++) { g.fillStyle = ['#ffe14d', '#ff7aa8', '#ffffff', '#b88cff'][i % 4]; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2.5, 0, 7); g.fill(); } }, 8, 34);
+function chao(w, x, tex) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, COMP), new THREE.MeshLambertMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0, -COMP / 2 + 15); m.receiveShadow = true; cena.add(m); return m; }
+chao(TRILHA_W, 0, texTerra); chao(70, -TRILHA_W / 2 - 35, texGrama); chao(70, TRILHA_W / 2 + 35, texGrama.clone()).material.map.needsUpdate = true;
+const texGrama2 = cena.children[cena.children.length - 1].material.map;
+for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, COMP), new THREE.MeshLambertMaterial({ color: 0xa8865f })); b.position.set(s * (TRILHA_W / 2 + 0.1), 0.09, -COMP / 2 + 15); b.receiveShadow = true; cena.add(b); }
+
+// ---------- enfeites que passam: árvores, flores e vagalumes ----------
+const enfeites = [];
+const matTronco = new THREE.MeshLambertMaterial({ color: 0x7a4a2a }), coresCopa = [0x3f9a48, 0x58b04a, 0x2f8a52, 0xe08a3a, 0xd9584a];
+const geoTr = new THREE.CylinderGeometry(0.22, 0.32, 2, 7), geoCopa = new THREE.IcosahedronGeometry(1.4, 0), geoFlor = new THREE.SphereGeometry(0.16, 6, 5);
+for (let i = 0; i < 46; i++) {
+  const a = new THREE.Group(), s = rnd(0.8, 1.5);
+  const t = new THREE.Mesh(geoTr, matTronco); t.position.y = 1; t.castShadow = true; a.add(t);
+  const cor = coresCopa[(Math.random() * coresCopa.length) | 0];
+  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(geoCopa, new THREE.MeshLambertMaterial({ color: cor, flatShading: true })); c.position.set(rnd(-0.5, 0.5), 2.4 + k * 0.7, rnd(-0.5, 0.5)); c.scale.setScalar(1 - k * 0.25); c.castShadow = true; a.add(c); }
+  a.scale.setScalar(s); a.userData.lado = i % 2 ? 1 : -1;
+  a.position.set(a.userData.lado * rnd(6, 24), 0, rnd(-COMP + 20, 12)); cena.add(a); enfeites.push(a);
+}
+for (let i = 0; i < 70; i++) { const f = new THREE.Mesh(geoFlor, new THREE.MeshLambertMaterial({ color: [0xffe14d, 0xff6fa0, 0xffffff, 0xb88cff, 0xff8a3d][i % 5], emissive: 0x332211 })); f.position.set((i % 2 ? 1 : -1) * rnd(4.3, 7), 0.16, rnd(-COMP + 20, 12)); f.userData.lado = 0; cena.add(f); enfeites.push(f); }
+// vagalumes dourados
+const NV = 120, posV = new Float32Array(NV * 3);
+for (let i = 0; i < NV; i++) { posV[i * 3] = rnd(-20, 20); posV[i * 3 + 1] = rnd(0.5, 6); posV[i * 3 + 2] = rnd(-90, 10); }
+const geoV = new THREE.BufferGeometry(); geoV.setAttribute('position', new THREE.BufferAttribute(posV, 3));
+const vagalumes = new THREE.Points(geoV, new THREE.PointsMaterial({ map: brilho, size: 0.45, color: 0xffe9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); cena.add(vagalumes);
+
+// ---------- o corredor (um explorador de moletom laranja e mochila) ----------
+const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75 }, o || {}));
+const jog = new THREE.Group(), corpo = new THREE.Group(); jog.add(corpo); cena.add(jog);
+function parte(geo, mat, x, y, z, pai) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; pai.add(m); return m; }
+const pele = M(0xf2c39b), moletom = M(0xff6b3d), calca = M(0x2f4d9e), tenis = M(0xffffff), cabelo = M(0x3b2416), mochila = M(0xffc83d);
+parte(new THREE.CylinderGeometry(0.3, 0.34, 0.72, 16), moletom, 0, 1.12, 0, corpo);
+parte(new THREE.SphereGeometry(0.29, 20, 16), pele, 0, 1.74, 0, corpo);
+parte(new THREE.SphereGeometry(0.305, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cabelo, 0, 1.77, 0.02, corpo);
+parte(new THREE.BoxGeometry(0.46, 0.5, 0.22), mochila, 0, 1.18, 0.3, corpo);
+parte(new THREE.BoxGeometry(0.3, 0.16, 0.06), M(0xff9a3d), 0, 1.05, 0.43, corpo);
+function membro(x, y, len, mat, mao, maoMat) { const p = new THREE.Group(); p.position.set(x, y, 0); corpo.add(p); parte(new THREE.CylinderGeometry(0.09, 0.08, len, 8), mat, 0, -len / 2, 0, p); parte(mao, maoMat, 0, -len, mao.type === 'BoxGeometry' ? -0.06 : 0, p); return p; }
+const bracos = [membro(-0.4, 1.42, 0.55, moletom, new THREE.SphereGeometry(0.09, 8, 6), pele), membro(0.4, 1.42, 0.55, moletom, new THREE.SphereGeometry(0.09, 8, 6), pele)];
+const pernas = [membro(-0.15, 0.78, 0.66, calca, new THREE.BoxGeometry(0.16, 0.1, 0.28), tenis), membro(0.15, 0.78, 0.66, calca, new THREE.BoxGeometry(0.16, 0.1, 0.28), tenis)];
+const sombraFake = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); sombraFake.rotation.x = -Math.PI / 2; sombraFake.position.y = 0.02; cena.add(sombraFake);
+
+// ---------- moedas e obstáculos ----------
+const geoMoeda = new THREE.CylinderGeometry(0.36, 0.36, 0.09, 24); geoMoeda.rotateX(Math.PI / 2);
+const matMoeda = M(0xffc21a, { metalness: 0.55, roughness: 0.28, emissive: 0x7a4a00 });
+const matEstrela = new THREE.MeshBasicMaterial({ color: 0xfff3a0 });
+const moedas = [], obst = [];
+function pegaMoeda() { let c = moedas.find(m => !m.visible); if (!c) { c = new THREE.Mesh(geoMoeda, matMoeda); c.castShadow = true; const e = new THREE.Mesh(new THREE.CircleGeometry(0.16, 5), matEstrela); e.position.z = 0.05; c.add(e); const e2 = e.clone(); e2.position.z = -0.05; e2.rotation.y = Math.PI; c.add(e2); cena.add(c); moedas.push(c); } c.visible = true; c.scale.setScalar(1); c.userData.pega = 0; return c; }
+const FAB = {
+  tronco: () => { const g = new THREE.Group(); const t = parte(new THREE.CylinderGeometry(0.36, 0.36, 1.9, 12), M(0x8a5530), 0, 0.36, 0, g); t.rotation.z = Math.PI / 2; for (const s of [-1, 1]) { const a = parte(new THREE.CircleGeometry(0.33, 12), M(0xe8c08a), s * 0.96, 0.36, 0, g); a.rotation.y = s * Math.PI / 2; } parte(new THREE.SphereGeometry(0.12, 6, 5), M(0x5fae4a), 0.3, 0.72, 0.1, g); return g; },
+  galho: () => { const g = new THREE.Group(); for (const s of [-1, 1]) parte(new THREE.CylinderGeometry(0.1, 0.12, 1.9, 8), M(0x7a4a2a), s * 0.95, 0.95, 0, g); const v = parte(new THREE.BoxGeometry(2.1, 0.32, 0.32), M(0x8a5530), 0, 1.6, 0, g);
+    for (let i = 0; i < 7; i++) parte(new THREE.SphereGeometry(0.13, 6, 5), M([0xff6fa0, 0xffe14d, 0xffffff, 0xb88cff][i % 4], { emissive: 0x221111 }), -0.9 + i * 0.3, 1.42, 0.17, g); return g; },
+  pedra: () => { const g = new THREE.Group(); const p = parte(new THREE.DodecahedronGeometry(0.95, 0), M(0x8d7fa6, { flatShading: true }), 0, 0.8, 0, g); p.scale.set(1, 0.9, 0.8); parte(new THREE.DodecahedronGeometry(0.4, 0), M(0x7a6d94, { flatShading: true }), 0.7, 0.3, 0.3, g); parte(new THREE.SphereGeometry(0.25, 6, 5), M(0x5fae4a, { flatShading: true }), -0.4, 1.55, 0, g); return g; },
+};
+function pegaObst(tipo) { let o = obst.find(x => !x.visible && x.userData.tipo === tipo); if (!o) { o = FAB[tipo](); o.userData.tipo = tipo; cena.add(o); obst.push(o); } o.visible = true; return o; }
+
+// ---------- jogo ----------
+const EST = { modo: 'inicio', vel: 7, dist: 0, moedas: 0, falta: 3, lane: 1, x: 0, y: 0, vy: 0, desl: 0, fase: 0, batida: 0, treme: 0 };
+let recorde = 0, cofre = 0;
+try { recorde = +localStorage.getItem('trilha-recorde') || 0; cofre = +localStorage.getItem('trilha-cofre') || 0; } catch (e) { }
+function mostraCofre() { $('cofre1').innerHTML = `🪙 Cofre: ${cofre} &nbsp; 🏆 Recorde: ${recorde}`; }
+mostraCofre();
+const Z_NASCE = -100;
+function fileira() {
+  const livre = (Math.random() * 3) | 0, r = Math.random(), z = Z_NASCE;
+  const linhaMoedas = (lane, n, arco) => { for (let i = 0; i < n; i++) { const c = pegaMoeda(); c.position.set(LANES[lane], arco ? 0.9 + Math.sin(i / (n - 1) * Math.PI) * 1.7 : 0.9, z - i * 1.7); c.userData.lane = lane; } };
+  if (EST.dist < 40) { linhaMoedas(livre, 5); return; } // começo tranquilo
+  if (r < 0.3) { const l = (livre + 1 + ((Math.random() * 2) | 0)) % 3; colocaObst(['tronco', 'galho', 'pedra'][(Math.random() * 3) | 0], l, z); linhaMoedas(livre, 5); }
+  else if (r < 0.55) { for (let l = 0; l < 3; l++) if (l !== livre) colocaObst(Math.random() < 0.5 ? 'pedra' : 'tronco', l, z); linhaMoedas(livre, 5); }
+  else if (r < 0.75) { const tipo = Math.random() < 0.5 ? 'tronco' : 'galho'; for (let l = 0; l < 3; l++) colocaObst(tipo, l, z); if (tipo === 'tronco') linhaMoedas(livre, 5, true); }
+  else if (r < 0.9) { colocaObst('tronco', livre, z - 3.4); linhaMoedas(livre, 5, true); }
+  else { for (let l = 0; l < 3; l++) linhaMoedas(l, 3); }
+}
+function colocaObst(tipo, lane, z) { const o = pegaObst(tipo); o.position.set(LANES[lane], 0, z); o.userData.lane = lane; }
+function comecar() {
+  audio(); for (const m of moedas) m.visible = false; for (const o of obst) o.visible = false;
+  Object.assign(EST, { modo: 'jogo', vel: 13, dist: 0, moedas: 0, falta: 1, lane: 1, x: 0, y: 0, vy: 0, desl: 0, batida: 0 });
+  jog.rotation.set(0, 0, 0); $('inicio').style.display = $('fim').style.display = 'none'; $('hud').style.display = 'flex'; atualizaHud();
+}
+function atualizaHud() { $('moedas').textContent = EST.moedas; $('dist').textContent = Math.floor(EST.dist); }
+function bater() {
+  if (EST.modo !== 'jogo') return;
+  EST.modo = 'batida'; EST.batida = 0; EST.treme = 0.4; EST.vy = 6; som(180, 0.5, 'sawtooth', 0.18, 40); if (navigator.vibrate) navigator.vibrate(120);
+  const pontos = Math.floor(EST.dist) + EST.moedas * 10, novo = pontos > recorde;
+  cofre += EST.moedas; if (novo) recorde = pontos;
+  try { localStorage.setItem('trilha-recorde', recorde); localStorage.setItem('trilha-cofre', cofre); } catch (e) { }
+  setTimeout(() => {
+    $('res').innerHTML = `🪙 ${EST.moedas} moedas<br>📏 ${Math.floor(EST.dist)} metros<br>⭐ ${pontos} pontos<br><small>🏆 Recorde: ${recorde} · Cofre: ${cofre} 🪙</small>`;
+    $('novo').style.display = novo ? 'block' : 'none'; $('fim').style.display = 'flex'; $('hud').style.display = 'none'; mostraCofre();
+  }, 900);
+}
+// ---------- comandos: deslizar o dedo ou setas do teclado ----------
+function mover(dir) {
+  if (EST.modo !== 'jogo') return;
+  if (dir === 'esq' && EST.lane > 0) { EST.lane--; som(520, 0.07, 'triangle', 0.08); }
+  if (dir === 'dir' && EST.lane < 2) { EST.lane++; som(520, 0.07, 'triangle', 0.08); }
+  if (dir === 'cima' && EST.y < 0.05) { EST.vy = 9.5; EST.desl = 0; som(330, 0.22, 'triangle', 0.14, 700); }
+  if (dir === 'baixo') { EST.desl = 0.75; if (EST.y > 0.05) EST.vy = -14; som(380, 0.2, 'sawtooth', 0.05, 140); }
+}
+let toque = null;
+addEventListener('touchstart', e => { const t = e.changedTouches[0]; toque = { x: t.clientX, y: t.clientY, usado: false }; }, { passive: true });
+addEventListener('touchmove', e => { if (!toque || toque.usado) return; const t = e.changedTouches[0], dx = t.clientX - toque.x, dy = t.clientY - toque.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 28) { toque.usado = true; mover(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'esq' : 'dir') : (dy < 0 ? 'cima' : 'baixo')); } }, { passive: true });
+addEventListener('keydown', e => { const k = e.key; if (k === 'ArrowLeft' || k === 'a') mover('esq'); else if (k === 'ArrowRight' || k === 'd') mover('dir'); else if (k === 'ArrowUp' || k === 'w' || k === ' ') mover('cima'); else if (k === 'ArrowDown' || k === 's') mover('baixo'); });
+$('bJogar').onclick = comecar; $('bDeNovo').onclick = comecar;
+
+// ---------- sons (feitos na hora, sem arquivos) ----------
+let AC = null;
+function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } }
+function som(f, d, tipo, v, f2) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02); }
+const MUSICA = [523, 659, 784, 1047, 784, 659, 587, 698, 880, 698, 587, 494]; let tNota = 0, iNota = 0;
+
+// ---------- laço principal ----------
+let ultimo = performance.now(), relogio = 0;
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora; relogio += dt;
+  const jogando = EST.modo === 'jogo', vel = EST.modo === 'batida' ? Math.max(0, EST.vel * (1 - EST.batida * 3)) : EST.vel;
+  if (jogando) { EST.vel = Math.min(30, EST.vel + dt * 0.28); EST.dist += vel * dt; atualizaHud(); }
+  const passo = vel * dt;
+  // o mundo anda na sua direção
+  texTerra.offset.y += passo / (COMP / 34); texGrama.offset.y += passo / (COMP / 34); texGrama2.offset.y += passo / (COMP / 34);
+  for (const a of enfeites) { a.position.z += passo; if (a.position.z > 14) { a.position.z -= COMP - 10; if (a.userData.lado) a.position.x = a.userData.lado * rnd(6, 24); } }
+  for (let i = 0; i < NV; i++) { posV[i * 3 + 2] += passo * 0.9; posV[i * 3 + 1] += Math.sin(relogio * 2 + i) * 0.004; if (posV[i * 3 + 2] > 10) posV[i * 3 + 2] -= 100; }
+  geoV.attributes.position.needsUpdate = true; vagalumes.material.opacity = 0.6 + Math.sin(relogio * 3) * 0.3;
+  if (jogando) { EST.falta -= passo; if (EST.falta <= 0) { fileira(); EST.falta = rnd(10, 13) + EST.vel * 0.12; } }
+  // corredor: troca de caminho, pulo e escorregão
+  EST.x += (LANES[EST.lane] - EST.x) * Math.min(1, dt * 14);
+  EST.vy -= 28 * dt; EST.y = Math.max(0, EST.y + EST.vy * dt); if (EST.y === 0 && EST.vy < 0) EST.vy = 0;
+  if (EST.desl > 0) EST.desl -= dt;
+  const deslizando = EST.desl > 0 && EST.y < 0.05;
+  jog.position.set(EST.x, EST.y, 0); jog.rotation.z = (EST.x - LANES[EST.lane]) * 0.18;
+  corpo.rotation.x += ((deslizando ? 1.15 : 0) - corpo.rotation.x) * Math.min(1, dt * 16); corpo.position.y += ((deslizando ? -0.55 : 0) - corpo.position.y) * Math.min(1, dt * 16);
+  EST.fase += dt * (vel * 0.55 + 2);
+  const s = Math.sin(EST.fase), noAr = EST.y > 0.05;
+  pernas[0].rotation.x = noAr ? -0.9 : s * 0.95; pernas[1].rotation.x = noAr ? 0.4 : -s * 0.95;
+  bracos[0].rotation.x = noAr ? -2.4 : -s * 0.9; bracos[1].rotation.x = noAr ? -2.4 : s * 0.9;
+  if (!noAr && !deslizando) corpo.position.y += Math.abs(Math.cos(EST.fase)) * 0.06 - 0.03;
+  sombraFake.position.x = EST.x; sombraFake.scale.setScalar(Math.max(0.4, 1 - EST.y * 0.25));
+  if (EST.modo === 'batida') { EST.batida += dt; jog.rotation.x = Math.min(1.4, EST.batida * 4); }
+  // moedas: giram, vêm e são pegas
+  for (const c of moedas) {
+    if (!c.visible) continue;
+    if (c.userData.pega > 0) { c.userData.pega -= dt; c.position.y += dt * 9; c.scale.multiplyScalar(0.9); if (c.userData.pega <= 0) c.visible = false; continue; }
+    c.position.z += passo; c.rotation.y += dt * 4;
+    if (c.position.z > 8) { c.visible = false; continue; }
+    if (jogando && Math.abs(c.position.z) < 0.7 && Math.abs(c.position.x - EST.x) < 0.9 && Math.abs(c.position.y - (EST.y + (deslizando ? 0.5 : 1.1))) < 1.1) {
+      c.userData.pega = 0.3; EST.moedas++; som(988, 0.07, 'square', 0.05); setTimeout(() => som(1319, 0.14, 'square', 0.05), 60);
+    }
+  }
+  // obstáculos: tronco (pula), galho (escorrega), pedra (desvia)
+  for (const o of obst) {
+    if (!o.visible) continue;
+    o.position.z += passo; if (o.position.z > 10) { o.visible = false; continue; }
+    if (!jogando || Math.abs(o.position.z) > 0.55 || Math.abs(o.position.x - EST.x) > 1.05) continue;
+    const t = o.userData.tipo;
+    if ((t === 'tronco' && EST.y < 0.7) || (t === 'galho' && !deslizando) || t === 'pedra') bater();
+  }
+  // música alegrinha enquanto corre
+  if (jogando && AC) { tNota -= dt; if (tNota <= 0) { tNota = 0.2; som(MUSICA[iNota++ % MUSICA.length] / 2, 0.18, 'triangle', 0.03); } }
+  // câmera atrás do corredor
+  if (EST.treme > 0) EST.treme -= dt;
+  const tr = EST.treme > 0 ? (Math.random() - 0.5) * EST.treme : 0;
+  cam.position.set(EST.x * 0.55 + tr, 3.6 + EST.y * 0.35, 6.8); cam.lookAt(EST.x * 0.4, 1.3 + EST.y * 0.25, -8);
+  sol.position.set(EST.x - 6, 12, -6); sol.target.position.set(EST.x, 0, -4); sol.target.updateMatrixWorld();
+  ren.render(cena, cam);
+}
+requestAnimationFrame(quadro);
+window.__trilha = { EST, mover, comecar, get moedas() { return moedas.filter(m => m.visible).length; } };
+</script>
+</body>
+</html>
