@@ -1,0 +1,63 @@
+# Monta o app do iPhone (CinemaVR.ipa) num Mac do GitHub, porque app de iPhone só compila em Mac.
+# O IPA sai sem assinatura: o Sideloadly/AltStore assina com o Apple ID na hora de instalar.
+name: Cinema VR - iPhone (IPA)
+on:
+  push:
+    branches: [ccr-ac78b9fc-ev2jcd]
+    paths: ['projetos-do-ryan/cinema-vr/**', '.github/workflows/cinema-vr-iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cinema-vr-iphone
+  cancel-in-progress: true
+jobs:
+  ipa:
+    if: ${{ !contains(github.event.head_commit.message, '[ipa]') }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: projetos-do-ryan/cinema-vr/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Junta o cinema num arquivo só
+        run: python3 monta.py
+      - name: Cria o projeto do Xcode
+        run: brew install xcodegen && xcodegen generate
+      - name: Compila o app
+        run: |
+          set -o pipefail
+          xcodebuild -project CinemaVR.xcodeproj -scheme CinemaVR -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E 'error|warning: unre|BUILD' || true
+          test -d build/Build/Products/Release-iphoneos/CinemaVR.app
+      - name: Empacota o IPA
+        run: |
+          rm -rf Payload && mkdir Payload && cp -R build/Build/Products/Release-iphoneos/CinemaVR.app Payload/
+          zip -qry CinemaVR.ipa Payload && ls -la CinemaVR.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CinemaVR-iPhone
+          path: projetos-do-ryan/cinema-vr/ios/CinemaVR.ipa
+      - name: Guarda o IPA no projeto
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          cp projetos-do-ryan/cinema-vr/ios/CinemaVR.ipa projetos-do-ryan/cinema-vr/CinemaVR.ipa
+          cp projetos-do-ryan/cinema-vr/ios/CinemaVR.ipa docs/cinema-vr/CinemaVR.ipa
+          rm -f projetos-do-ryan/cinema-vr/ios/ultimo-erro.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A projetos-do-ryan/cinema-vr/CinemaVR.ipa docs/cinema-vr/CinemaVR.ipa projetos-do-ryan/cinema-vr/ios/ultimo-erro.txt
+          git commit -m "Cinema VR: IPA do iPhone montado no Mac do GitHub [ipa]"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done
+      - name: Se deu erro, guarda o motivo no projeto
+        if: failure()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          { echo "Erro ao montar o IPA ($(date -u))"; grep -E 'error:' projetos-do-ryan/cinema-vr/ios/build.log | head -40; echo ---; tail -60 projetos-do-ryan/cinema-vr/ios/build.log; } > projetos-do-ryan/cinema-vr/ios/ultimo-erro.txt 2>/dev/null || echo "falhou antes de compilar" > projetos-do-ryan/cinema-vr/ios/ultimo-erro.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add projetos-do-ryan/cinema-vr/ios/ultimo-erro.txt
+          git commit -m "Cinema VR: erro ao montar o IPA [ipa]" || exit 0
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

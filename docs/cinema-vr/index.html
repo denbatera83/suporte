@@ -1012,19 +1012,23 @@ $('bVideos').onclick = () => { audio(); $('inVideos').click(); };
 $('bFotos').onclick = () => { audio(); $('inFotos').click(); };
 $('bYT').onclick = () => { audio(); usarLinksYT($('ytLink').value); };
 // 🔎 Procurar no YouTube: no app abre o YouTube dentro do Cinema VR (escolheu o vídeo → 🍿 Ver no Cinema VR); no site abre o YouTube
+const APP_IOS = window.__appIOS && window.webkit && webkit.messageHandlers && webkit.messageHandlers.cinema;
 $('bProcYT').onclick = () => {
   audio();
   if (window.AppCinema && AppCinema.abrirYouTube) { AppCinema.abrirYouTube(); return; }
+  if (APP_IOS) { APP_IOS.postMessage('youtube'); return; } // app do iPhone: abre o YouTube dentro do app
   window.open('https://m.youtube.com/', '_blank');
   $('estado').textContent = '🔎 Escolha o vídeo, aperte Compartilhar → Copiar link, volte aqui e aperte 📋 Colar.';
 };
 // 📋 Colar: pega o link que você copiou no YouTube
 $('bColar').onclick = async () => {
   audio(); let t = '';
+  if (APP_IOS) { APP_IOS.postMessage('colar'); return; } // o app do iPhone lê o que foi copiado e chama __colado
   try { t = window.AppCinema && AppCinema.colar ? AppCinema.colar() : await navigator.clipboard.readText(); } catch (e) { }
   if (!t || !idsYouTube(t).length) { aviso('📋 Não achei link do YouTube copiado. No YouTube aperte Compartilhar → Copiar link.'); return; }
   $('ytLink').value = t; usarLinksYT(t);
 };
+window.__colado = t => { if (!t || !idsYouTube(t).length) { aviso('📋 Não achei link do YouTube copiado. No YouTube aperte Compartilhar → Copiar link.'); return; } $('ytLink').value = t; usarLinksYT(t); };
 // o app avisa quando você volta com um link do YouTube copiado
 window.__linkCopiado = t => { if (!idsYouTube(t).length || $('ytLink').value === t) return; $('ytLink').value = t; $('estado').textContent = '📋 Achei o link que você copiou do YouTube! Aperte ▶️ Ver.'; aviso('📋 Link do YouTube copiado! Aperte ▶️ Ver'); };
 $('ytLink').addEventListener('keydown', e => { if (e.key === 'Enter') { audio(); usarLinksYT($('ytLink').value); } });
@@ -1053,7 +1057,7 @@ addEventListener('resize', redimensiona);
 // ---------- iPhone ----------
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const NA_TELA_INICIO = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-if (IOS && !NA_TELA_INICIO) $('dicaIOS').style.display = 'block';
+if (IOS && !NA_TELA_INICIO && !window.__appIOS) $('dicaIOS').style.display = 'block'; // no app do iPhone não precisa
 if (!navigator.vibrate) $('lTreme').style.display = 'none'; // iPhone não deixa o site vibrar
 // ---------- laço principal ----------
 let ultimo = performance.now(), relogio = 0, painelOpac = 0, tPainel = 0;
