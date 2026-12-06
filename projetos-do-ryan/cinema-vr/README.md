@@ -20,6 +20,22 @@ Uma sala de cinema de verdade para o **Cardboard**: poltronas de veludo, telão 
 
 Montar o APK: `android/build.sh chave.keystore senha` (gera `android/build/CinemaVR.apk`).
 
+## 🍎 App de iPhone (CinemaVR.ipa)
+
+O "APK do iPhone" se chama **IPA**. Ele é montado num Mac do GitHub (GitHub Actions, receita em `.github/workflows/cinema-vr-iphone.yml`, projeto em `ios/`) a cada mudança no cinema, e aparece aqui como `CinemaVR.ipa`.
+
+A Apple não deixa instalar IPA direto no iPhone como o Android deixa com APK. O jeito grátis é o **Sideloadly** (Windows ou Mac):
+
+1. No computador, instale o **iTunes do site da Apple** (não o da Microsoft Store) e o **Sideloadly** (sideloadly.io).
+2. Ligue o iPhone no cabo, abra o Sideloadly, arraste o `CinemaVR.ipa` e coloque o seu **Apple ID**. Aperte Start.
+3. No iPhone: **Ajustes → Geral → VPN e Gerenciamento de Dispositivo** → toque no seu e-mail → **Confiar**.
+4. iOS 16 ou mais novo: **Ajustes → Privacidade e Segurança → Modo de Desenvolvedor** → ligar (o iPhone reinicia).
+
+Com Apple ID grátis o app funciona por **7 dias**; depois é só instalar de novo pelo Sideloadly (as coisas salvas continuam). Para não vencer, só com a conta paga de desenvolvedor da Apple (TestFlight).
+Não use sites que "assinam IPA de graça" com certificado dos outros: não são seguros.
+
+O app do iPhone tem tudo do Android: cabeça no óculos, passos, mãos (câmera), assistir junto, 🔎 YouTube dentro do app com 🍿 Ver no Cinema VR e 📋 Colar.
+
 ## 📱 iPhone
 
 O iPhone não instala APK (a Apple só deixa instalar apps pela App Store, que precisa de um Mac e de conta de desenvolvedor paga). No iPhone o Cinema VR roda pelo **Safari**, como site, e fica igual a um app na Tela de Início:
