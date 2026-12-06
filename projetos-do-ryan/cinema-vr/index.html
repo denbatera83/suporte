@@ -43,7 +43,15 @@ input[type=file]{display:none}
 #menu{z-index:5}#barra{z-index:4}#aviso,#fechaVR{z-index:6}
 .ytlinha{display:flex;gap:8px;margin:8px 0}
 .ytlinha input{flex:1;min-width:0;border:2px solid #ff3b3b;border-radius:14px;padding:10px 12px;font-size:16px;background:#1a1a26;color:#fff;font-family:inherit;user-select:text;-webkit-user-select:text}
-#dicaIOS{display:none;margin:8px 0;padding:10px 12px;border-radius:14px;background:#123a7a;border:2px solid #4d8dff;font-size:15px;line-height:1.35}
+#dicaIOS{display:none;width:100%;margin:8px 0;padding:12px;border:0;border-radius:14px;background:#1d5bd6;box-shadow:0 4px 0 #0c2f78;color:#fff;font-size:18px;font-weight:800;font-family:inherit}
+#telaCheia{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:calc(54px + env(safe-area-inset-top)) 16px calc(86px + env(safe-area-inset-bottom));overflow:auto;background:#050819;text-align:center;font-size:18px;line-height:1.3}
+#telaCheia h2{margin:0;font-size:26px;color:#ffd34d}
+#telaCheia .passo{display:flex;align-items:center;gap:12px;width:100%;max-width:420px;text-align:left;background:#1a2150;border-radius:16px;padding:12px 14px}
+#telaCheia .n{flex:none;width:38px;height:38px;border-radius:50%;background:#ffd34d;color:#2a1600;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:22px}
+#telaCheia .ic{display:inline-flex;vertical-align:middle;background:#fff;color:#007aff;border-radius:8px;padding:2px 6px;font-weight:900}
+#telaCheia .seta{pointer-events:none;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:64px;animation:pula 0.9s ease-in-out infinite alternate}
+@keyframes pula{from{transform:translate(-50%,0)}to{transform:translate(-50%,16px)}}
+#telaCheia button{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;border:0;border-radius:14px;padding:8px 14px;font-size:15px;background:#2b2b40;color:#fff;font-family:inherit}
 .bot.yt{background:#e01f1f;box-shadow:0 4px 0 #7a0c0c}
 .ytlinha .bot{width:auto;margin:0;background:#e01f1f;box-shadow:0 4px 0 #7a0c0c;font-size:17px;padding:10px 14px}
 </style>
@@ -56,7 +64,7 @@ input[type=file]{display:none}
   <div class="caixa">
     <h1>🍿 CINEMA VR</h1>
     <div class="sub">Você dentro de um cinema de verdade, com as suas fotos e vídeos no telão!</div>
-    <div id="dicaIOS">📲 <b>No iPhone</b>: aperte <b>Compartilhar</b> (o quadrado com a setinha ⬆️) → <b>Adicionar à Tela de Início</b>. Abra pelo ícone 🍿: fica em tela cheia, igual app, e é melhor para o óculos.<br>🔔 Tire o iPhone do modo silencioso para ouvir o som.</div>
+    <button id="dicaIOS">📲 Deixar em TELA CHEIA no iPhone</button>
     <div class="linha">
       <button class="bot ouro" id="bVideos">🎬 Escolher vídeos</button>
       <button class="bot ouro" id="bFotos">🖼️ Escolher fotos</button>
@@ -87,6 +95,16 @@ input[type=file]{display:none}
       🔒 Suas fotos e vídeos não saem do celular.
     </div>
   </div>
+</div>
+<div id="telaCheia">
+  <h2>📲 Tela cheia no iPhone</h2>
+  <div>Só uma vez! Depois o 🍿 abre sempre em tela cheia, igual app.</div>
+  <div class="passo"><span class="n">1</span><span>Toque em <span class="ic">⬆️</span> <b>Compartilhar</b> aqui embaixo<br><small>(no iPhone mais novo, toque antes nos <b>•••</b>)</small></span></div>
+  <div class="passo"><span class="n">2</span><span>Toque em <b>Adicionar à Tela de Início</b> <span class="ic">＋</span><br><small>(se não aparecer, role a lista para baixo)</small></span></div>
+  <div class="passo"><span class="n">3</span><span>Toque em <b>Adicionar</b> e abra pelo ícone <b>🍿 Cinema VR</b></span></div>
+  <div>🔔 Tire do silencioso para ouvir o som.</div>
+  <button id="bAgoraNao">✕ Agora não</button>
+  <div class="seta">👇</div>
 </div>
 <div id="barra">
   <button data-a="videos">🎬</button><button data-a="fotos">🖼️</button><button data-a="ant">⏮</button><button data-a="play" id="bbPlay">⏯</button><button data-a="prox">⏭</button><button data-a="lugar">📏</button><button data-a="luzes">💡</button><button data-a="som" id="bbSom">🔊</button><button data-a="reacao">🌈</button><button data-a="oi">👋</button><button data-a="maos">✋</button><button data-a="andar">🚶</button><button data-a="sair">🚪</button>
@@ -1057,7 +1075,15 @@ addEventListener('resize', redimensiona);
 // ---------- iPhone ----------
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const NA_TELA_INICIO = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-if (IOS && !NA_TELA_INICIO && !window.__appIOS) $('dicaIOS').style.display = 'block'; // no app do iPhone não precisa
+// iPhone no Safari: a Apple só deixa tela cheia abrindo pelo ícone da Tela de Início. Mostramos onde tocar, bem grande.
+if (IOS && !NA_TELA_INICIO && !window.__appIOS) {
+  $('dicaIOS').style.display = 'block';
+  const mostra = v => { $('telaCheia').style.display = v ? 'flex' : 'none'; };
+  $('dicaIOS').onclick = () => mostra(true);
+  $('bAgoraNao').onclick = () => { mostra(false); try { sessionStorage.setItem('cinemavr-tc', '1'); } catch (e) { } };
+  let jaViu = false; try { jaViu = !!sessionStorage.getItem('cinemavr-tc'); } catch (e) { }
+  if (!jaViu) mostra(true);
+}
 if (!navigator.vibrate) $('lTreme').style.display = 'none'; // iPhone não deixa o site vibrar
 // ---------- laço principal ----------
 let ultimo = performance.now(), relogio = 0, painelOpac = 0, tPainel = 0;
