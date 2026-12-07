@@ -18,3 +18,12 @@ Exemplo pronto em `trilha-dourada/fonte/`:
 - No código, o mapa de textura precisa de `encoding = THREE.LinearEncoding`, porque o renderer usa saída linear. Use também `frustumCulled = false` e uma luz de frente para iluminar o boneco de costas.
 
 Se o Ryan mandar um modelo próprio (Mixamo, .glb), use esse modelo no lugar.
+
+## APK profissional (modelo em `trilha-dourada/android/`)
+
+- Tela de abertura (`res/drawable/abertura.xml` com o tema `Abertura`). O WebView fica escondido até o jogo desenhar e aparece suavemente.
+- Tela cheia imersiva, tela sempre acesa, permissão de vibrar e ícone feito com PIL em todas as densidades.
+- O jogo é carregado de `https://appassets.androidplatform.net/` (assim o localStorage funciona).
+- Botão VOLTAR chama `__trilha.voltar()`: pausa, continua ou volta ao menu. No menu, pergunta "Sair?".
+- `onPause` chama a pausa do jogo.
+- Para montar: `./android/build.sh <keystore> <senha>`. O keystore NÃO vai para o git.
