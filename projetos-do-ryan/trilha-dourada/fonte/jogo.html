@@ -179,6 +179,8 @@ function usaPersonagem(g) {
     if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
     for (const m of [].concat(o.material)) { for (const k of ['map', 'emissiveMap']) if (m[k]) { m[k].encoding = THREE.LinearEncoding; m[k].needsUpdate = true; } m.needsUpdate = true; }
   });
+  // camiseta clara (textura repintada pelo fonte/roupa.py) e sem brilho de metal, que deixava a roupa escura
+  heroi.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) vestir(m); });
   mixer = new THREE.AnimationMixer(heroi);
   acCorre = mixer.clipAction(THREE.AnimationClip.parse(CLIPES.Run)); acParada = mixer.clipAction(THREE.AnimationClip.parse(CLIPES.Idle));
   acParada.play(); mixer.update(0); heroi.updateMatrixWorld(true);
@@ -187,6 +189,11 @@ function usaPersonagem(g) {
   heroi.scale.multiplyScalar(1.62 / yCab); heroi.rotation.y = Math.PI;
   pose.add(heroi); corpo.visible = false;
   if (EST.modo === 'jogo') correr();
+}
+function vestir(m) {
+  const t = new THREE.TextureLoader().load(window.ROUPA_B64 ? 'data:image/png;base64,' + window.ROUPA_B64 : 'roupa.png', () => { m.needsUpdate = true; });
+  t.flipY = false; t.encoding = THREE.LinearEncoding; if (m.map) { t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; }
+  m.map = t; m.metalness = 0; m.metalnessMap = null; m.roughness = 0.82; m.roughnessMap = null; m.needsUpdate = true;
 }
 function correr() { if (!mixer) return; acParada.fadeOut(0.25); acCorre.reset().setEffectiveWeight(1).fadeIn(0.25).play(); }
 function parar() { if (!mixer) return; acCorre.fadeOut(0.3); acParada.reset().fadeIn(0.3).play(); }

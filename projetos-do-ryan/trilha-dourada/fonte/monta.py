@@ -10,7 +10,8 @@ for js in ['three.min.js', 'GLTFLoader.js']:
     assert tag in s, tag
     s = s.replace(tag, '<script>\n' + ler(js) + '\n</script>')
 b64 = base64.b64encode(open(os.path.join(aqui, 'personagem.glb'), 'rb').read()).decode()
-dados = '<script>window.MODELO_B64="' + b64 + '";\nwindow.CLIPES=' + ler('clipes.json') + ';</script>\n'
+roupa = base64.b64encode(open(os.path.join(aqui, 'roupa.png'), 'rb').read()).decode()
+dados = '<script>window.ROUPA_B64="' + roupa + '";window.MODELO_B64="' + b64 + '";\nwindow.CLIPES=' + ler('clipes.json') + ';</script>\n'
 marca = "<script>\n'use strict';"
 assert marca in s
 s = s.replace(marca, dados + marca, 1)
