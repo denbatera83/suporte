@@ -11,7 +11,8 @@
   const RADG = Math.PI / 180, TAM = 1024, YAW = 1.22; // YAW: de lado, com o peito um pouco virado para a câmera
   const glc = document.createElement('canvas'); glc.width = glc.height = TAM;
   let R;
-  try { R = new THREE.WebGLRenderer({ canvas: glc, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); // guarda a imagem: no celular a cópia não sai em branco/transparente
+  try { const batata = (() => { try { return JSON.parse(localStorage.getItem('punho-cfg') || '{}').batata === 'ligado'; } catch (e) { return false; } })();
+  R = new THREE.WebGLRenderer({ canvas: glc, alpha: true, antialias: !batata, premultipliedAlpha: true, preserveDrawingBuffer: true }); // guarda a imagem: no celular a cópia não sai em branco/transparente
     glc.addEventListener('webglcontextlost', e => e.preventDefault(), false); } catch (e) { return; }
   if (!R || !R.getContext()) return;
   R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(1); R.setSize(TAM, TAM, false); R.setClearColor(0x000000, 0); R.setScissorTest(true);
@@ -168,7 +169,7 @@
       if (cb) ch = cb; else return false; }
     const s = P2.s, cx = P2.hip[0] - camX, cy = P2.hip[1];
     const x0 = -66 * s, x1 = 66 * s, y0 = -100 * s, y1 = 42 * s; // caixa em volta do quadril (y para baixo)
-    const m = ctx.getTransform(), esc = Math.min(2, Math.hypot(m.a, m.b) || 1); // até 2x: bonito e leve
+    const m = ctx.getTransform(), esc = Math.min(window.PL_LEVE ? 1.25 : 2, Math.hypot(m.a, m.b) || 1); // até 2x: bonito e leve
     let wpx = Math.ceil((x1 - x0) * esc), hpx = Math.ceil((y1 - y0) * esc);
     const lim = Math.max(wpx, hpx) > TAM ? TAM / Math.max(wpx, hpx) : 1;
     wpx = Math.max(8, Math.floor(wpx * lim)); hpx = Math.max(8, Math.floor(hpx * lim));
@@ -185,7 +186,9 @@
       const O = ch.ossos, a = O.Head.getWorldPosition(V3()), t = O.HeadTop_End ? O.HeadTop_End.getWorldPosition(V3()) : a.clone().add(V3(0, 0.2 * ch.mod.scale.x, 0));
       const hy = cy - (a.y + t.y) / 2; gy = cy + 28 * s; mz = Math.max(1, Math.min(1.5, (gy - P2.hc[1]) / Math.max(1, gy - hy)));
     }
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // liso, sem quadradinhos
     ctx.drawImage(glc, 0, TAM - hpx, wpx, hpx, cx + x0 * mz, gy + (cy + y0 - gy) * mz, (x1 - x0) * mz, (y1 - y0) * mz);
+    ctx.imageSmoothingEnabled = sm;
     return true;
   }
   // deixa todos prontos aos poucos (para não travar a luta)

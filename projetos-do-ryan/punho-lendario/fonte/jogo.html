@@ -37,8 +37,11 @@ const W = 384, H = 216, CHAO = 196, PALCO = 640; // tela interna, linha do chão
 const cv = document.getElementById('tela'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
 // a tela desenha em alta resolução (RES pixels de verdade para cada pixel do jogo): os lutadores 3D ficam nítidos
 let RES = 1;
+// MODO BATATA: para computador/celular com placa de vídeo fraca (menos pixels e menos brilhos)
+window.PL_BATATA = (() => { try { return JSON.parse(localStorage.getItem('punho-cfg') || '{}').batata || 'auto'; } catch (e) { return 'auto'; } })();
+window.PL_LEVE = window.PL_BATATA === 'ligado';
 function ajustar() { const r = Math.min(innerWidth / W, innerHeight / H); cv.style.width = Math.floor(W * r) + 'px'; cv.style.height = Math.floor(H * r) + 'px';
-  const nr = Math.max(1, Math.min(3, Math.ceil(r * Math.min(2, window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
+  const nr = window.PL_LEVE ? Math.min(2, Math.max(1, Math.ceil(r - 0.01))) : Math.max(1, Math.min(3, Math.ceil(r * Math.min(2, window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
 ajustar(); addEventListener('resize', ajustar);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), escolha = l => l[(Math.random() * l.length) | 0];
 const RAD = Math.PI / 180;
@@ -250,8 +253,8 @@ const PALCOS = [
   { nome: 'Vulcão do Dragão', ceu: ['#2a0a10', '#c8401a'], chao: '#5a3028', mus: 5 }];
 
 const G = { tela: 'titulo', modo: 1, voz: true, musica: true, dificuldade: 1, rounds: 2, t: 0 };
-try { const s = JSON.parse(localStorage.getItem('punho-cfg') || '{}'); Object.assign(G, { voz: s.voz !== false, musica: s.musica !== false, dificuldade: s.dificuldade ?? 1, rounds: s.rounds ?? 2 }); } catch (e) {}
-const salvarCfg = () => { try { localStorage.setItem('punho-cfg', JSON.stringify({ voz: G.voz, musica: G.musica, dificuldade: G.dificuldade, rounds: G.rounds })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem('punho-cfg') || '{}'); Object.assign(G, { voz: s.voz !== false, musica: s.musica !== false, dificuldade: s.dificuldade ?? 1, rounds: s.rounds ?? 2, batata: s.batata || 'auto' }); } catch (e) {}
+const salvarCfg = () => { try { localStorage.setItem('punho-cfg', JSON.stringify({ voz: G.voz, musica: G.musica, dificuldade: G.dificuldade, rounds: G.rounds, batata: G.batata })); } catch (e) {} };
 
 // =================== ESQUELETO, POSES E DESENHO DO LUTADOR ===================
 const PK = ['t', 'cb', 'fa1', 'fa2', 'ba1', 'ba2', 'fl1', 'fl2', 'bl1', 'bl2', 'rot'];
@@ -1390,11 +1393,11 @@ const SPR = new Map();
 function hexRgb(c) { if (typeof c !== 'string' || c[0] !== '#') return [255, 255, 255]; if (c.length === 4) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; const n = parseInt(c.slice(1, 7), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function sprite(cor) { let c = SPR.get(cor); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), [r, gg, b] = hexRgb(cor), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [s, a] of [[0, 1], [0.2, 0.8], [0.45, 0.32], [0.7, 0.09], [1, 0]]) rg.addColorStop(s, `rgba(${r},${gg},${b},${a})`); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); SPR.set(cor, c); return c; }
-function luz(x, y, r, cor, a, rx) { if (r <= 0 || a <= 0) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); const w = rx || r; ctx.drawImage(sprite(cor), x - w, y - r, w * 2, r * 2); ctx.restore(); }
+function luz(x, y, r, cor, a, rx) { if (r <= 0 || a <= 0 || window.PL_LEVE && (r > 28 || (rx || 0) > 28)) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); const w = rx || r; ctx.drawImage(sprite(cor), x - w, y - r, w * 2, r * 2); ctx.restore(); }
 const RAMPA_FOGO = ['#fffbe0', '#ffe066', '#ffab2e', '#ff6a1a', '#e0361a', '#8a1a10'];
 // solta chamas e faíscas enquanto o poder voa
 function rastroPoder(p) {
-  if (FX.length > 340) return; const d = Math.sign(p.vx) || p.dir || 1, f = p.forma, r = p.r || 8;
+  if (FX.length > (window.PL_LEVE ? 90 : 340) || window.PL_LEVE && p.t % 3) return; const d = Math.sign(p.vx) || p.dir || 1, f = p.forma, r = p.r || 8;
   if (p.t === 1 && !p.raio && !p.luzCeu && !p.dragaoG && !p.buraco && !p.meteoro && f !== 'poca' && f !== 'casco' && f !== 'palavra') FX.push({ tipo: 'explosao', x: p.x, y: p.y, v: 10, v0: 10, cor: p.cor || '#ffffff', tam: 12 + r, rot: Math.random() * 3 });
   if (f === 'fogo' || f === 'meteoro') { for (let i = 0; i < 3; i++) FX.push({ tipo: 'chama', x: p.x - (p.vx || 0) * rnd(0, 1) + rnd(-2, 2), y: p.y - (p.vy || 0) * rnd(0, 1) + rnd(-r, r) * 0.45, vx: -(p.vx || 0) * rnd(0.05, 0.25) + rnd(-0.25, 0.25), vy: rnd(-0.5, 0.1), v: rnd(14, 24), v0: 24, tam: r * rnd(0.75, 1.15), fumaca: Math.random() < 0.3 }); }
   else if (p.raio) { if (p.t % 2 === 0) FX.push({ tipo: 'p', x: p.x + d * rnd(10, 320), y: p.y + rnd(-10, 10), vx: d * rnd(0.5, 2), vy: rnd(-1, 1), v: rnd(10, 18), cor: p.cor, tam: rnd(1.2, 2.4), brilha: true, leve: 1 }); }
@@ -1622,7 +1625,7 @@ CEN_DESENHO.forEach((velho, i) => { CENARIOS[i] = camX => {
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(im, ox, 0, FW, H); ctx.imageSmoothingEnabled = sm;
   // um pouco de sombra perto do chão, para os lutadores "pisarem" na foto
   const g = ctx.createLinearGradient(0, CHAO - 14, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = g; ctx.fillRect(0, CHAO - 14, W, H - CHAO + 14);
-  EXTRAS[i](camX, ox); }; });
+  if (!window.PL_LEVE) EXTRAS[i](camX, ox); }; });
 
 
 // =================== TEXTO ===================
@@ -1819,6 +1822,7 @@ const MENU_OFF = [];
 function paralelo(x, y, w, h, sk) { ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + w + sk, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); }
 function espaco(px) { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
 function brasasMenu(cor = '255,170,70') {
+  if (window.PL_LEVE) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const p of MENU_FX) { let y = (p.y - G.t * p.v) % H; if (y < 0) y += H; const x = (p.x + Math.sin(G.t * 0.02 + p.f) * 8 + W) % W, a = 0.35 + 0.35 * Math.sin(G.t * 0.07 + p.f);
     ctx.fillStyle = `rgba(${cor},${a * 0.18})`; ctx.beginPath(); ctx.arc(x, y, p.r * 1.8, 0, 7); ctx.fill();
@@ -2055,13 +2059,14 @@ const TELAS = {
     const M = menuEnt(); if (G.tt > 200 && (M.ok || G.clique !== undefined)) { G.clique = undefined; irTela('titulo'); } },
   opcoes() {
     CENARIOS[4](PALCO / 2 - W / 2); ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, W, H); banner('OPÇÕES', 26, 22, '#ffd23f', '#d8401b');
-    const itens = ['DIFICULDADE: ' + ['FÁCIL', 'NORMAL', 'DIFÍCIL'][G.dificuldade], 'ROUNDS: MELHOR DE ' + (G.rounds * 2 - 1), 'NARRADOR: ' + (G.voz ? 'LIGADO' : 'DESLIGADO'), 'MÚSICA: ' + (G.musica ? 'LIGADA' : 'DESLIGADA'), 'TELA CHEIA', 'VOLTAR'];
-    cliques = []; menuLista(itens, W / 2, 60, 21, G.sel, 11); textoPx('◀ ▶ ou botão para mudar', W / 2, H - 10, 8, '#cfd6e0', 'center');
+    const itens = ['DIFICULDADE: ' + ['FÁCIL', 'NORMAL', 'DIFÍCIL'][G.dificuldade], 'ROUNDS: MELHOR DE ' + (G.rounds * 2 - 1), 'NARRADOR: ' + (G.voz ? 'LIGADO' : 'DESLIGADO'), 'MÚSICA: ' + (G.musica ? 'LIGADA' : 'DESLIGADA'), 'MODO BATATA: ' + { auto: 'AUTOMÁTICO', ligado: 'LIGADO', desligado: 'DESLIGADO' }[G.batata] + (G.batata === 'auto' && window.PL_LEVE ? ' (ATIVO)' : ''), 'TELA CHEIA', 'VOLTAR'];
+    cliques = []; menuLista(itens, W / 2, 52, 19, G.sel, 11); textoPx(G.sel === 4 ? 'Computador ou celular fraco? Ligue: o jogo fica bem mais leve.' : '◀ ▶ ou botão para mudar', W / 2, H - 10, 8, G.sel === 4 ? '#ffd23f' : '#cfd6e0', 'center');
     const M = menuEnt(); navLista(itens.length, M); if (G.clique !== undefined) { G.sel = G.clique; M.ok = true; G.clique = undefined; }
     const mud = M.ok || M.esq || M.dir, s = G.sel, d = M.esq ? -1 : 1;
     if (mud) { if (s === 0) G.dificuldade = (G.dificuldade + d + 3) % 3; if (s === 1) G.rounds = (G.rounds - 1 + d + 3) % 3 + 1; if (s === 2) G.voz = !G.voz; if (s === 3) { G.musica = !G.musica; }
-      if (s === 4 && M.ok) { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} }
-      if (s === 5 && M.ok) irTela('menu'); else SFX.cursor(); salvarCfg(); }
+      if (s === 4) { const ord = ['auto', 'ligado', 'desligado']; G.batata = ord[(ord.indexOf(G.batata) + d + 3) % 3]; window.PL_BATATA = G.batata; modoLeve(G.batata === 'ligado'); }
+      if (s === 5 && M.ok) { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} }
+      if (s === 6 && M.ok) irTela('menu'); else SFX.cursor(); salvarCfg(); }
     if (M.volta) irTela('menu'); },
   golpes() {
     ctx.fillStyle = grad(0, H, '#141030', '#05030c'); ctx.fillRect(0, 0, W, H); const lista = LUTADORES.filter(d => !d.chefe || sombraLiberada()); const d = lista[G.golpesDe % lista.length];
@@ -2133,7 +2138,7 @@ function desenharLuta(semHud) {
   // sombras
   for (const f of L.f) { if (f.oculto) continue; const k = clamp(1 + f.y / 120, 0.4, 1); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(f.x - L.camX, CHAO, 17 * f.s * k, 3.5 * k, 0, 0, 7); ctx.fill(); }
   // rastros
-  for (const f of L.f) for (const r of f.rastros.slice(-2)) { ctx.globalAlpha = r.v / 40; desenharLutador(f, L.camX, f.def.cor.fx, r.pts); ctx.globalAlpha = 1; }
+  if (!window.PL_LEVE) for (const f of L.f) for (const r of f.rastros.slice(-2)) { ctx.globalAlpha = r.v / 40; desenharLutador(f, L.camX, f.def.cor.fx, r.pts); ctx.globalAlpha = 1; }
   // quem bateu por último fica na frente
   const ordem = [...L.f].sort((p, q) => (p.estado === 'golpe') - (q.estado === 'golpe'));
   for (const f of ordem) { if (f.oculto) continue; if (f.def.id === 'sombra' && G.t % 3 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-12, 12), y: CHAO + f.y - rnd(0, 70), vx: 0, vy: -0.6, v: 20, cor: '#b04bff', tam: 2 });
@@ -2177,8 +2182,18 @@ function desenharLuta(semHud) {
 
 // =================== LAÇO PRINCIPAL ===================
 let ultimo = performance.now(), acum = 0;
+// liga/desliga o modo leve na hora
+function modoLeve(v) { if (!!window.PL_LEVE === !!v) return; window.PL_LEVE = !!v; ajustar(); }
+// AUTOMÁTICO: se o jogo ficar lento (menos de ~24 quadros por segundo) por uns segundos, liga o modo batata sozinho
+const LENTO = { soma: 0, n: 0 };
+function vigiarLentidao(ms) {
+  if (G.batata !== 'auto' || window.PL_LEVE || G.tela === 'carregando' || document.hidden || ms > 400) return;
+  LENTO.soma += ms; LENTO.n++;
+  if (LENTO.n >= 120) { const media = LENTO.soma / LENTO.n; LENTO.soma = 0; LENTO.n = 0;
+    if (media > 38) { modoLeve(true); G.avisoLeve = 240; } } }
 function quadro(agora) {
   requestAnimationFrame(quadro);
+  vigiarLentidao(agora - ultimo);
   const dt = Math.min(0.1, (agora - ultimo) / 1000) * (window.__vel || 1); ultimo = agora; acum += dt;
   const passo = 1 / 60; let n = 0; while (acum >= passo && n < 8) { acum -= passo; n++; }
   if (!n) return;
@@ -2188,6 +2203,7 @@ function quadro(agora) {
   tickMusica();
   ctx.setTransform(RES, 0, 0, RES, 0, 0); ctx.clearRect(0, 0, W, H);
   (TELAS[G.tela] || TELAS.titulo)();
+  if (G.avisoLeve > 0) { G.avisoLeve -= n; ctx.globalAlpha = Math.min(1, G.avisoLeve / 30); ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(W / 2 - 120, 4, 240, 15); textoPx('🥔 MODO BATATA LIGADO: jogo mais leve', W / 2, 12, 8, '#ffd23f', 'center'); ctx.globalAlpha = 1; }
   G.clique = undefined;
 }
 // toque / mouse nos menus

@@ -689,4 +689,63 @@
       oc.add(em(malha(new THREE.BoxGeometry(0.03, 0.004, 0.004), am), 0, 0, 0)); peca(ch, 'Head', oc, [0, 0.09, 0.105]);
     }
   } };
+
+  // =================== LUTADORES REALISTAS ===================
+  // Gente de verdade: roupas comuns de luta, cores da vida real, sem máscaras, bichos nem enfeites.
+  // Os poderes continuam (são desenhados pelo jogo). O robô (ZAP) e o chefe de armadura ficam como estão.
+  const PELE = { clara: '#e6bea4', media: '#c99674', morena: '#a8714e', escura: '#6e4632' };
+  const CAB = { preto: '#17120e', castanho: '#3b2a1d', marrom: '#5a4030', loiro: '#a8854f', ruivo: '#6a2e1c', grisalho: '#8e8a84', branco: '#c9c5be' };
+  const tecido = (c, i, o, k = 0.35) => { const l = (o[0] * 0.3 + o[1] * 0.59 + o[2] * 0.11) / 95; return mul(c, Math.max(0.55, Math.min(1.35, 1 + (l - 1) * k)) * (0.97 + 0.06 * ruido(i))); };
+  // pessoa de verdade com o corpo do homem: cabeça, mãos, roupa de cima, calça e sapato
+  function pessoa(ch, o) {
+    if (o.cauda) semEnfeites(ch); else homem(ch);
+    for (const n of ['EyeLeft', 'EyeRight', 'Wolf3D_Head', 'Wolf3D_Teeth']) if (ch.malhas[n]) ch.malhas[n].visible = true;
+    pintarCabeca(ch, { pele: o.pele, cabelo: o.cabelo || '#000000' }, { estilo: o.estilo || 'curto', semCabelo: o.careca, barba: !!o.barba, barbaCor: o.barba });
+    const pele = rgb(o.pele), top = rgb(o.top), cal = rgb(o.calca), det = o.detalhe ? rgb(o.detalhe) : null, faixa = o.faixa ? rgb(o.faixa) : null;
+    topo(ch, (x, y, z, og, i) => { const b = noBraco(x, y);
+      if (b.braco && o.manga && b.t > o.manga) return mul(pele, 0.93);
+      if (b.braco && det && o.punho && b.t > o.punho) return tecido(det, i, og);
+      if (o.gola && !b.braco && z > 0.02) { const v = 0.06 - (1.52 - y) * o.gola; if (y > 1.3 && Math.abs(x) < v) return mul(pele, 0.94); }
+      if (faixa && !b.braco && y < 1.03 && y > 0.955) return tecido(faixa, i, og, 0.2);
+      if (o.camisa && !b.braco && z > 0.03 && Math.abs(x) < o.camisa && y > 1.12) return tecido(rgb(o.camisaCor || '#d8d8d4'), i, og, 0.25);
+      return tecido(top, i, og, o.dobras ?? 0.35); });
+    calca(ch, (x, y, z, og, i) => faixa && y > 0.955 ? tecido(faixa, i, og, 0.2) : tecido(cal, i, og, 0.3));
+    sapato(ch, o.sapato || '#2a2826'); maos(ch, o.pele, { pele: true });
+  }
+  const real = (base, o, extra) => ({ base, montar(ch, C, def) { pessoa(ch, typeof o === 'function' ? o(def) : o); if (extra) extra(ch, C, def); } });
+  // óculos de verdade (armação fina)
+  function oculos(ch, h = '#1a1a1a') { const oc = new THREE.Group(), am = mat(h, { r: 0.35, m: 0.3 });
+    for (const sx of [-1, 1]) { oc.add(em(malha(new THREE.TorusGeometry(0.018, 0.0028, 6, 18), am), sx * 0.033, 0, 0)); oc.add(em(malha(new THREE.CircleGeometry(0.017, 16), mat('#cfe4ee', { r: 0.05, alfa: 0.18 })), sx * 0.033, 0, 0)); }
+    oc.add(em(malha(new THREE.BoxGeometry(0.03, 0.003, 0.003), am), 0, 0.003, 0)); peca(ch, 'Head', oc, [0, 0.09, 0.105]); }
+
+  VIS.tora = real('homem', { pele: PELE.media, cabelo: CAB.preto, estilo: 'curto', top: '#e8e5de', calca: '#e8e5de', faixa: '#141414', manga: 1.55, gola: 0.3, sapato: '#232323', dobras: 0.55 });
+  VIS.bruto = real('homem', { pele: PELE.morena, cabelo: CAB.preto, estilo: 'careca-lados', barba: CAB.preto, top: '#1d2a22', calca: '#151515', sapato: '#141414' });
+  VIS.omega = real('homem', { pele: PELE.clara, cabelo: CAB.loiro, estilo: 'franja', top: '#26324a', calca: '#2c3444', camisa: 0.05, camisaCor: '#9aa0a8', sapato: '#d6d6d2', dobras: 0.5 });
+  VIS.cientista = real('homem', { cauda: true, pele: PELE.clara, cabelo: CAB.branco, estilo: 'longo', barba: CAB.grisalho, top: '#ecebe6', calca: '#4c4f55', camisa: 0.045, camisaCor: '#8fa6c0', sapato: '#4a3326', dobras: 0.5 }, ch => oculos(ch));
+  VIS.garra = real('homem', { pele: PELE.clara, cabelo: CAB.castanho, estilo: 'longo', barba: CAB.castanho, top: '#1c1a1c', calca: '#2b3240', camisa: 0.05, camisaCor: '#3a3040', sapato: '#1a1512', dobras: 0.6 });
+  VIS.miau = real('homem', { pele: PELE.clara, cabelo: CAB.marrom, estilo: 'franja', top: '#2b2b2e', calca: '#1b1b1d', detalhe: '#d9d6cf', punho: 1.85, gola: 0.12, sapato: '#1a1a1a' });
+  VIS.infinito = real('homem', { pele: PELE.media, cabelo: CAB.castanho, estilo: 'curto', top: '#e9e9e6', calca: '#3a4a66', manga: 0.55, sapato: '#e2e2de', dobras: 0.5 });
+  VIS.tictac = real('homem', { cauda: true, pele: PELE.clara, cabelo: CAB.grisalho, estilo: 'careca-lados', barba: CAB.grisalho, top: '#4a4036', calca: '#3a3633', camisa: 0.045, camisaCor: '#e4e0d6', sapato: '#3a2416', dobras: 0.7 }, ch => oculos(ch, '#6a5030'));
+  VIS.drako = real('homem', { pele: PELE.media, cabelo: CAB.preto, estilo: 'franja', top: '#5a1c18', calca: '#1a1a1a', detalhe: '#2a0e0c', punho: 1.85, gola: 0.18, sapato: '#1a1a1a' });
+  VIS.origem = real('homem', { pele: PELE.morena, careca: true, barba: CAB.grisalho, top: '#cdbf9f', calca: '#b2a586', faixa: '#7a6448', manga: 1.6, gola: 0.2, sapato: '#5a4330', dobras: 0.45 });
+  VIS.trio = real('homem', def => { const i = def.irmao || 0; return { pele: [PELE.media, PELE.clara, PELE.morena][i], cabelo: [CAB.preto, CAB.castanho, CAB.preto][i], estilo: ['curto', 'franja', 'careca-lados'][i],
+    top: '#2a2d38', calca: '#2a2d38', faixa: ['#7a2420', '#2a4a8a', '#8a2a24'][i], manga: 1.6, gola: 0.3, sapato: '#1e1e1e' }; });
+  // mulheres: roupa de treino de verdade, cabelo preso, pele com a sombra original
+  function mulherReal(ch, o) {
+    const m = ch.malhas.Ch03 || Object.values(ch.malhas).find(q => q.isSkinnedMesh); ch.malhas.Ch03 = m;
+    const pele = rgb(o.pele), cab = rgb(o.cabelo), top = rgb(o.top), cal = rgb(o.calca), pe = rgb(o.sapato), det = o.detalhe ? rgb(o.detalhe) : null;
+    const pelePx = q => { const l = (q[0] + q[1] + q[2]) / 3 / 85; return mul(pele, Math.max(0.6, Math.min(1.25, l))); };
+    pintar(ch, 'Ch03', 1024, (x, y, z, q, i) => { const ax = Math.abs(x), l = (q[0] + q[1] + q[2]) / 3, sat = Math.max(...q) - Math.min(...q);
+      if (y > 1.36 && ax < 0.17) { if (l < 70 && sat < 40) return tecido(cab, i, q, 0.6); if (q[0] > 150 && q[1] < 120 && q[2] < 90) return tecido(cab, i, q, 0.3); return [q[0] * pele[0] / 120, q[1] * pele[1] / 78, q[2] * pele[2] / 58]; }
+      if (ax > 0.56) return pelePx(q);
+      if (y < 0.14) return tecido(pe, i, q, 0.4);
+      if (ax > 0.13 && y > 1.16) return ax > (o.manga || 0.6) ? pelePx(q) : tecido(top, i, q, 0.25);
+      if (det && y > 0.95 && y < 0.99) return tecido(det, i, q, 0.2);
+      return y > (o.cintura || 0.96) ? tecido(top, i, q, 0.3) : tecido(cal, i, q, 0.3); });
+  }
+  VIS.luna = { base: 'mulher', montar(ch) { mulherReal(ch, { pele: '#e3bca0', cabelo: '#141110', top: '#232838', calca: '#18191e', sapato: '#2a2a2e', detalhe: '#3a4058' }); } };
+  VIS.trovoa = { base: 'mulher', montar(ch) { mulherReal(ch, { pele: '#d9a88a', cabelo: '#4a1e16', top: '#3a1c22', calca: '#1c1a1c', sapato: '#1e1a1a', manga: 0.45 }); } };
+  // padre: batina preta de verdade, colarinho branco; a espada e o escudo continuam (são os golpes dele)
+  const padreVelho = VIS.padre.montar;
+  VIS.padre = { base: 'homem', montar(ch, C, def) { padreVelho(ch, Object.assign({}, C, { pele: PELE.clara, cabelo: CAB.grisalho }), def); } };
 })();
