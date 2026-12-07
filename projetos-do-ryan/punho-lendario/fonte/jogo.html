@@ -890,7 +890,7 @@ function tempoTravado(f) { if (f.paradoT > 0) { f.paradoT--; if (f.paradoT % 30 
   if (f.melado > 0) { f.melado--; return f.melado % 2 === 1; } return false; }
 function grudar(o, t) { o.grudeT = t; o.golpe = null; o.preso = null; irPara(o, 'atingido'); o.stun = 20; o.vx = 0; o.emp = 0; SFX.splat(); narrar('Grudou!');
   FX.push({ tipo: 'texto', txt: 'GRUDOU!', x: o.x, y: CHAO + o.y - 104, vx: 0, vy: -0.3, v: 50, v0: 50 }); }
-function abrirPortal(x, cor) { FX.push({ tipo: 'portal', x, y: CHAO - 34, v: 36, v0: 36, cor: cor || '#3aff9a' }); for (let i = 0; i < 8; i++) FX.push({ tipo: 'p', x: x + rnd(-6, 6), y: CHAO - 34 + rnd(-26, 26), vx: rnd(-1, 1), vy: rnd(-1, 1), v: 20, cor: '#b0ffd8', tam: 2 }); }
+function abrirPortal(x, cor) { FX.push({ tipo: 'portal', x, y: CHAO - 34, v: 46, v0: 46, cor: cor || '#3aff9a' }); for (let i = 0; i < 4; i++) FX.push({ tipo: 'p', x: x + rnd(-6, 6), y: CHAO - 34 + rnd(-26, 26), vx: rnd(-1, 1), vy: rnd(-1, 1), v: 20, cor: '#b0ffd8', tam: 2 }); }
 function tickPoca(p, L) { const alvo = p.dono === L.f[0] ? L.f[1] : L.f[0]; p.r = Math.min(24, p.r + 3);
   if (alvo.corpo && noChao(alvo) && !alvo.oculto && !alvo.grudeT && Math.abs(alvo.x - p.x) < 22) { alvo.melado = Math.max(alvo.melado, 24); if (G.t % 10 === 0) FX.push({ tipo: 'p', x: alvo.x + rnd(-8, 8), y: CHAO - 4, vx: rnd(-0.5, 0.5), vy: -1.2, v: 14, cor: '#7ae02a', tam: 2 }); } }
 function engrenagem(x, y, r, ang, cor, buraco) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
@@ -1360,7 +1360,45 @@ function faisca(x, y, cor, forte) { FX.push({ tipo: 'estrela', x, y, v: forte ? 
   for (let i = 0; i < (forte ? 16 : 8); i++) { const a = Math.random() * Math.PI * 2, sp = rnd(1.2, forte ? 5 : 3); FX.push({ tipo: 'p', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.5, v: rnd(12, 24), cor: i % 2 ? '#fff6d0' : cor, tam: rnd(1.5, 3), brilha: true }); } }
 function brilho(x, y, cor, n) { FX.push({ tipo: 'explosao', x, y, v: 14, v0: 14, cor, tam: 16 + n, rot: Math.random() * 3 }); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(0.6, 2.6); FX.push({ tipo: 'p', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, v: rnd(14, 26), cor, tam: rnd(1.5, 3.5), brilha: true }); } FX.push({ tipo: 'anel', x, y, v: 12, v0: 12, cor }); }
 function poeira(x, n) { for (let i = 0; i < n; i++) FX.push({ tipo: 'poeira', x: x + rnd(-6, 6), y: CHAO - 1, vx: rnd(-1.2, 1.2), vy: rnd(-0.9, -0.2), v: rnd(14, 26), v0: 26, tam: rnd(2, 4.5) }); }
-function atualizarFX() { for (const p of FX) { p.v--; if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.tipo === 'p') p.vy += p.leve ? -0.01 : 0.12; else if (p.tipo === 'chama') { p.vy -= 0.05; p.vx *= 0.96; } else p.vx *= 0.95; } } for (let i = FX.length - 1; i >= 0; i--) if (FX[i].v <= 0) FX.splice(i, 1); }
+function atualizarFX() { for (const p of FX) { p.v--; if (p.tipo === 'portal') faiscasPortal(p); if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.tipo === 'p') p.vy += p.leve ? -0.01 : 0.12; else if (p.tipo === 'chama') { p.vy -= 0.05; p.vx *= 0.96; } else p.vx *= 0.95; } } for (let i = FX.length - 1; i >= 0; i--) if (FX[i].v <= 0) FX.splice(i, 1); }
+// ---------- PORTAL do Dr. Pirado (estilo filme) ----------
+// abre como um rasgo de luz, gira com um túnel lá dentro, borda de energia viva, faíscas caindo, entorta o ar em volta e ilumina o chão
+function portalTam(p) { const idade = p.v0 - p.v, abre = Math.min(1, idade / 10), fecha = Math.min(1, p.v / 9), e = 1 - Math.pow(1 - abre, 3);
+  return { idade, k: abre * fecha, rx: 15 * e * (0.15 + 0.85 * fecha), ry: 34 * (0.2 + 0.8 * Math.min(1, idade / 4)) * (0.6 + 0.4 * fecha) }; }
+function faiscasPortal(p) { const { k, rx, ry } = portalTam(p); if (k < 0.3 || window.PL_LEVE && p.v % 2) return;
+  for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), tx = -sa * rx, ty = ca * ry, tl = Math.hypot(tx, ty) || 1, vel = rnd(1, 2.4);
+    FX.push({ tipo: 'p', x: p.x + ca * rx, y: p.y + sa * ry, vx: tx / tl * vel + ca * 0.6, vy: ty / tl * vel + sa * 0.4 - 0.6, v: rnd(12, 24), cor: Math.random() < 0.4 ? '#ffffff' : p.cor, tam: rnd(1, 2), brilha: true }); } }
+function desenharPortal(p, x, y) {
+  const { idade, k, rx, ry } = portalTam(p); if (k < 0.02 || ry < 1) return;
+  const t = G.t, cor = p.cor, [r, g, b] = hexRgb(cor), claro = `rgb(${Math.min(255, r + 150)},${Math.min(255, g + 150)},${Math.min(255, b + 150)})`;
+  // luz no chão e brilho em volta
+  luz(x, CHAO, 9, cor, 0.7 * k, 48); luz(x, y, ry * 1.6, cor, 0.45 * k, Math.max(8, rx * 2.8));
+  // o ar em volta entorta (como calor de verdade)
+  if (!window.PL_LEVE && rx > 5) { const m = ctx.getTransform(), R = m.a, s = 1.1 + Math.sin(t * 0.25) * 0.03, sw = rx * 3.8, sh = ry * 2.7;
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx * 1.8, ry * 1.3, 0, 0, 7); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.clip('evenodd');
+    try { ctx.drawImage(cv, (x - sw / 2 / s) * R + m.e, (y - sh / 2 / s) * R + m.f, sw / s * R, sh / s * R, x - sw / 2, y - sh / 2, sw, sh); } catch (e) {}
+    ctx.restore(); }
+  // dentro: um túnel fundo que gira
+  ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.5, rx), ry, 0, 0, 7); ctx.clip(); ctx.translate(x, y); ctx.scale(Math.max(0.02, rx / ry), 1);
+  const gi = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+  gi.addColorStop(0, '#ffffff'); gi.addColorStop(0.1, claro); gi.addColorStop(0.35, `rgb(${r * 0.45 | 0},${g * 0.45 | 0},${b * 0.45 | 0})`); gi.addColorStop(0.75, `rgb(${r * 0.1 | 0},${g * 0.12 | 0},${b * 0.12 | 0})`); gi.addColorStop(1, `rgb(${r * 0.6 | 0},${g * 0.6 | 0},${b * 0.6 | 0})`);
+  ctx.fillStyle = gi; ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { const rr = ry * (1 - ((t * 0.03 + i / 4) % 1)); ctx.globalAlpha = 0.35 * (rr / ry) * k; ctx.strokeStyle = cor; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, rr, 0, 7); ctx.stroke(); }
+  for (let a = 0; a < 5; a++) { ctx.beginPath(); for (let q = 0; q <= 16; q++) { const s = q / 16, rr = ry * (0.06 + 0.94 * s), an = a * 1.2566 + s * 3.4 - t * 0.16; q ? ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr) : ctx.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+    ctx.globalAlpha = 0.45 * k; ctx.strokeStyle = a % 2 ? claro : cor; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 0.7 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke(); }
+  ctx.restore();
+  // borda de energia viva (três camadas: halo, cor e núcleo branco)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
+  for (let j = 0; j < 3; j++) { ctx.beginPath();
+    for (let i = 0; i <= 56; i++) { const a = i / 56 * Math.PI * 2, n = Math.sin(a * 7 + t * 0.45 + j * 2.1) * 0.07 + Math.sin(a * 13 - t * 0.7 + j) * 0.04 + Math.sin(a * 3 + t * 0.2) * 0.03;
+      const px = x + Math.cos(a) * rx * (1 + n * 1.3), py = y + Math.sin(a) * ry * (1 + n * 0.45); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    for (const [w, c, al] of [[5, cor, 0.3], [2.2, cor, 0.85], [0.9, '#ffffff', 0.95]]) { ctx.globalAlpha = al * k; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); } }
+  ctx.restore();
+  for (let i = 0; i < 4; i++) { const a = t * 0.09 + i * 1.57, f = 0.5 + 0.5 * Math.sin(t * 0.6 + i * 2); luz(x + Math.cos(a) * rx, y + Math.sin(a) * ry, 7, '#ffffff', 0.55 * f * k); }
+  // clarão quando abre e quando fecha
+  const fl = idade < 5 ? 1 - idade / 5 : p.v < 5 ? 1 - p.v / 5 : 0; if (fl > 0) { luz(x, y, 40, cor, fl * 0.9, 26); luz(x, y, 18, '#ffffff', fl, 10); }
+}
 function desenharFX(camX) {
   for (const p of FX) { const x = p.x - camX, y = p.y;
     if (p.tipo === 'p') { if (p.brilha) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, p.v / 10) * 0.35; ctx.fillStyle = p.cor; ctx.beginPath(); ctx.arc(x, y, p.tam * 1.8, 0, 7); ctx.fill(); ctx.globalAlpha = Math.min(1, p.v / 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - p.tam / 3, y - p.tam / 3, p.tam / 1.5, p.tam / 1.5); ctx.restore(); }
@@ -1380,10 +1418,7 @@ function desenharFX(camX) {
     else if (p.tipo === 'flash') { ctx.globalAlpha = 0.5 * p.v / p.v0; ctx.fillStyle = '#ffffff'; ctx.fillRect(-10, -10, W + 20, H + 20); ctx.globalAlpha = 1; }
     else if (p.tipo === 'escudo') { const k = p.v / p.v0; ctx.globalAlpha = 0.18 * k; ctx.fillStyle = p.cor; ctx.beginPath(); ctx.ellipse(x, y, 26, 46, 0, 0, 7); ctx.fill();
       ctx.globalAlpha = k; ctx.strokeStyle = p.cor; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 26 + (1 - k) * 6, 46 + (1 - k) * 6, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 22, 42, 0, -2.4, -1.2); ctx.stroke(); ctx.globalAlpha = 1; }
-    else if (p.tipo === 'portal') { const k = Math.min(1, (p.v0 - p.v) / 6) * Math.min(1, p.v / 8), rx = 11 * k, ry = 30 * k; if (k > 0.05) {
-      ctx.globalAlpha = 0.35; ctx.fillStyle = p.cor; ctx.beginPath(); ctx.ellipse(x, y, rx + 4, ry + 5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#0a3a2a'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); ctx.strokeStyle = p.cor; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.strokeStyle = '#b0ffd8'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { const a0 = G.t * 0.3 + i * 2.1; ctx.beginPath(); ctx.ellipse(x, y, rx * (0.35 + i * 0.2), ry * (0.35 + i * 0.2), 0, a0, a0 + 2.2); ctx.stroke(); } } }
+    else if (p.tipo === 'portal') desenharPortal(p, x, y);
     else if (p.tipo === 'texto') { ctx.globalAlpha = Math.min(1, p.v / 12); texto(p.txt, x, y, 9, '#ffd23f', 'center', '#000', 3); ctx.globalAlpha = 1; }
     else if (p.tipo === 'estrela') { const k = p.v / p.v0, R = p.tam * (0.5 + (1 - k) * 0.8); ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, k * 1.6);
       ctx.fillStyle = p.cor; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? R * 0.35 : R; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill();
