@@ -1724,6 +1724,13 @@ function lutadorPose(def, x, y, dir, escala, pose, sil) {
   f.hipY = undefined; f.menu = !!window.L3D_RETRATO; esqueleto(f); if (def.trio && !sil) desenharIrmaos(f, 0, escala); desenharLutador(f, 0, sil); return f; }
 
 const TELAS = {
+  carregando() {
+    ctx.fillStyle = grad(0, H, '#1a0f3a', '#05030c'); ctx.fillRect(0, 0, W, H);
+    const s = 1 + Math.sin(G.t * 0.05) * 0.02; banner('PUNHO', 70, 40, '#ffd23f', '#d8401b', s); banner('LENDÁRIO', 106, 30, '#ff8a3a', '#8a1010', s);
+    const p = window.L3D ? L3D.progresso() : 1, bw = 200, bx = W / 2 - bw / 2, by = 150;
+    ctx.fillStyle = '#2a2050'; ctx.fillRect(bx, by, bw, 10); ctx.fillStyle = '#ffd23f'; ctx.fillRect(bx, by, bw * p, 10); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 10);
+    texto('PREPARANDO OS LUTADORES 3D... ' + Math.round(p * 100) + '%', W / 2, by + 24, 8, '#ffffff');
+  },
   titulo() {
     CENARIOS[4](PALCO / 2 - W / 2 + Math.sin(G.t * 0.004) * 100); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H);
     lutadorPose(LUTADORES[0], 92, CHAO, 1, 1.9, 'guarda'); lutadorPose(sombraLiberada() ? LUTADORES.find(d => d.chefe) : LUTADORES[2], 292, CHAO, -1, 1.9, 'guarda');
@@ -1965,7 +1972,12 @@ cv.addEventListener('pointerdown', e => { audio(); const r = cv.getBoundingClien
   if (G.tela === 'luta' && !G.pausa) return; for (const c of cliques) if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { G.clique = c.i; break; } });
 document.getElementById('t-p').addEventListener('click', () => { if (G.tela === 'luta' && !G.pausa && L && L.fase !== 'ko') { G.pausa = true; G.pausaSel = 0; G.pausaT = 0; mostrarToque(); } });
 G.trem = 0; irTela('titulo'); requestAnimationFrame(quadro);
-if (window.L3D) { const tr = LUTADORES.find(d => d.irmaos); L3D.preparar([LUTADORES[0], LUTADORES[2], ...LUTADORES.slice(0, LUTADORES.indexOf(tr) + 1), ...(tr ? [irmaoDef(tr, 1), irmaoDef(tr, 2)] : []), ...LUTADORES]); }
+if (window.L3D) { // tela de carregar: monta todos os lutadores 3D antes do menu (assim nada troca nem trava depois)
+  const tr = LUTADORES.find(d => d.irmaos); G.tela = 'carregando';
+  const lista = [...new Set([LUTADORES[0], LUTADORES[2], ...LUTADORES, ...(tr ? [irmaoDef(tr, 1), irmaoDef(tr, 2)] : [])])];
+  const pronto = () => { if (G.tela === 'carregando') irTela('titulo'); };
+  L3D.preparar(lista).then(pronto); setTimeout(pronto, 90000);
+}
 window.__jogo = { G, get L() { return L; }, comecarLuta, LUTADORES, ENT };
 
 </script>

@@ -27,13 +27,13 @@
   const CACHE = new Map();
   const chave = def => def.id + ':' + (def.irmao || 0) + ':' + JSON.stringify(def.cor);
   // fila com prioridade: o que aparece na tela agora vem primeiro; o resto só carrega fora da luta, com folga entre um e outro
-  const espera = []; let ocupado = false, fila = Promise.resolve();
+  const espera = []; let ocupado = false;
   const emLuta = () => !!(window.__jogo && __jogo.G && __jogo.G.tela === 'luta');
   function bombear() {
     if (ocupado || !espera.length) return;
     let i = espera.findIndex(e => e.urg); if (i < 0) { if (emLuta()) { setTimeout(bombear, 500); return; } i = 0; }
     const [e] = espera.splice(i, 1); ocupado = true;
-    montar(e.def, e.k).then(() => { ocupado = false; setTimeout(bombear, espera.some(x => x.urg) ? 0 : 120); });
+    montar(e.def, e.k).then(() => { ocupado = false; setTimeout(bombear, espera.some(x => x.urg) ? 0 : 30); });
   }
   function obter(def, urg = true) {
     const k = chave(def); const ch = CACHE.get(k);
@@ -41,16 +41,27 @@
     if (ch === null && urg) { const e = espera.find(x => x.k === k); if (e) e.urg = true; }
     return ch;
   }
-  function montar(def, k) {
-    return new Promise(ok => {
-      const vis = L3D.VISUAL[def.id] || L3D.VISUAL.padrao;
-      try {
-        new THREE.GLTFLoader().parse(buf(vis.base || 'homem'), '', g => {
-          try { const ch = construir(g, def, vis); aquecer(ch); CACHE.set(k, ch); } catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); }
-          setTimeout(ok, 0);
-        }, e => { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); ok(); });
-      } catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); ok(); }
+  // cada modelo (homem, mulher, soldado, robô) é lido do arquivo uma vez só; cada lutador ganha uma cópia
+  const BASES = {};
+  function base(nome) {
+    return BASES[nome] || (BASES[nome] = new Promise((ok, no) => { try { new THREE.GLTFLoader().parse(buf(nome), '', ok, no); } catch (e) { no(e); } }));
+  }
+  function copia(g) {
+    const c = g.scene.clone(true), ossos = {};
+    c.traverse(o => { if (o.isBone) ossos[o.name] = o; });
+    const cm = m => Array.isArray(m) ? m.map(x => x.clone()) : m.clone();
+    c.traverse(o => {
+      if (o.isSkinnedMesh) { const sk = o.skeleton; o.bind(new THREE.Skeleton(sk.bones.map(b => ossos[b.name]), sk.boneInverses.map(m => m.clone())), o.bindMatrix.clone()); o.material = cm(o.material); }
+      else if (o.isMesh) o.material = cm(o.material);
     });
+    return { scene: c };
+  }
+  function montar(def, k) {
+    const vis = L3D.VISUAL[def.id] || L3D.VISUAL.padrao;
+    return base(vis.base || 'homem').then(g => {
+      try { const t0 = performance.now(); const ch = construir(copia(g), def, vis); const t1 = performance.now(); aquecer(ch); (L3D.tempos = L3D.tempos || []).push([def.id, Math.round(t1 - t0), Math.round(performance.now() - t1)]); CACHE.set(k, ch); }
+      catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); }
+    }, e => { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); });
   }
 
   function aquecer(ch) { // manda as texturas para a placa de vídeo agora, e não no meio da luta
@@ -143,7 +154,7 @@
   // ---------- desenho ----------
   function desenhar(ctx, f, camX, sil, pts) {
     const P2 = pts || f.pts; if (!P2 || !P2.pose) return false;
-    const ch = obter(f.def); if (!ch) return false;
+    const ch = obter(f.def); if (!ch) return ch === null; // ainda montando: não desenha o boneco antigo
     const s = P2.s, cx = P2.hip[0] - camX, cy = P2.hip[1];
     const x0 = -66 * s, x1 = 66 * s, y0 = -100 * s, y1 = 42 * s; // caixa em volta do quadril (y para baixo)
     const m = ctx.getTransform(), esc = Math.min(2, Math.hypot(m.a, m.b) || 1); // até 2x: bonito e leve
@@ -167,8 +178,10 @@
     return true;
   }
   // deixa todos prontos aos poucos (para não travar a luta)
-  function preparar(lista) { for (const d of lista) obter(d, false); return fila; }
+  function preparar(lista) { for (const d of lista) obter(d, false); L3D.lista = lista;
+    return new Promise(ok => { const ve = () => progresso(lista) >= 1 ? ok() : setTimeout(ve, 100); ve(); }); }
+  function progresso(lista = L3D.lista || []) { if (!lista.length) return 1; let n = 0; for (const d of lista) { const c = CACHE.get(chave(d)); if (c !== null && c !== undefined) n++; } return n / lista.length; }
   const pronto = def => !!CACHE.get(chave(def));
 
-  const L3D = window.L3D = { desenhar, preparar, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena };
+  const L3D = window.L3D = { desenhar, preparar, progresso, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena };
 })();

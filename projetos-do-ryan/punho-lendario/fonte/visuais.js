@@ -175,7 +175,7 @@
     const pai = new Int32Array(n).map((_, i) => i), f = i => { while (pai[i] !== i) { pai[i] = pai[pai[i]]; i = pai[i]; } return i; };
     for (let t = 0; t < I.count; t += 3) { const a = f(I.getX(t)); pai[f(I.getX(t + 1))] = a; pai[f(I.getX(t + 2))] = f(a); }
     const cont = new Map(); for (let i = 0; i < n; i++) { const r = f(i); cont.set(r, (cont.get(r) || 0) + 1); }
-    const fica = new Set([92, 72, 52, 46]), novo = [];
+    const fica = new Set([92]), novo = [];
     for (let t = 0; t < I.count; t += 3) { const c = cont.get(f(I.getX(t))); if (c >= 170 || fica.has(c)) novo.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); }
     const ng = g.clone(); ng.setIndex(novo); m.geometry = ng;
   }
