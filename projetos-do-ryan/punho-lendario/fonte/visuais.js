@@ -471,26 +471,55 @@
   } };
 
   // MIAU: gato lutador — pintura de gato no rosto, orelhas, rabo, kimono verde e patinhas
+  // pelo de gato: laranja com listras (feito uma vez por cor)
+  const PELO = {};
+  function texPelo(h, lis, cabeca) { const k = h + lis + !!cabeca; if (PELO[k]) return PELO[k];
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d'), c = rgb(h);
+    g.fillStyle = h; g.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 900; i++) { const x = Math.random() * 256, y = Math.random() * 128, l = 0.85 + Math.random() * 0.3; g.fillStyle = `rgb(${mul(c, l).map(Math.round)})`; g.fillRect(x, y, 1, 3); }
+    g.fillStyle = lis;
+    if (cabeca) { // listras da testa (na frente, u = 0,25) e dos lados
+      for (const [x, w, h2] of [[64, 6, 30], [54, 5, 22], [74, 5, 22]]) { g.beginPath(); g.ellipse(x, 6, w / 2, h2, 0, 0, 7); g.fill(); }
+      for (const x of [4, 128, 252]) for (const y of [34, 50]) { g.beginPath(); g.ellipse(x, y, 10, 3, 0, 0, 7); g.fill(); }
+    } else for (let y = 6; y < 128; y += 18) { g.beginPath(); for (let x = 0; x <= 256; x += 8) g.lineTo(x, y + Math.sin(x * 0.05) * 4); for (let x = 256; x >= 0; x -= 8) g.lineTo(x, y + 5 + Math.sin(x * 0.05 + 1) * 3); g.fill(); }
+    const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return (PELO[k] = tx); }
+
+  // MIAU: um gato de verdade lutando kung-fu — cabeça de gato com focinho, nariz rosa, bigodes, olhos de gato e orelhas; pelo listrado e patas
   VIS.miau = { base: 'homem', montar(ch, C) {
     homem(ch);
-    const pelo = rgb(C.pele), creme = rgb(C.luva), listra = rgb(C.cabelo);
-    pintarCabeca(ch, C, { pele: '#f0c8a0', estilo: 'franja', rosto: (x, y, z, c, i) => {
-      const fx = Math.abs(x);
-      if (z > 0.1 && Math.hypot(x, (y - 1.69) * 1.3) < 0.014) return [70, 40, 40];
-      if (z > 0.06 && y < 1.69 && y > 1.62 && fx < 0.045) return pano(creme, i, 0.05);
-      if (z > 0.03 && fx > 0.035 && fx < 0.09 && [1.665, 1.677, 1.689].some(yy => Math.abs(y - yy - (fx - 0.035) * 0.25) < 0.0025)) return [50, 40, 40];
-      if (y > 1.76 && z > 0 && [0, 0.03, -0.03].some(xx => Math.abs(x - xx) < 0.008)) return pano(listra, i);
-      if (y < 1.56) return null;
-      return pano(mix(c, pelo, 0.75), i, 0.15); } });
-    const roupa = rgb(C.roupa), roupa2 = rgb(C.roupa2), faixa = rgb(C.faixa);
-    topo(ch, (x, y, z, o, i) => { const b = noBraco(x, y); if (b.braco) return b.t > 1.0 ? pano(pelo, i, 0.2) : pano(roupa, i);
-      if (z > 0.02 && y > 1.3 && Math.abs(x) < 0.07 - (1.52 - y) * 0.25) return pano(creme, i, 0.1);
-      return y < 1.03 ? pano(faixa, i) : pano(roupa, i); }, '#2fa86a');
-    calca(ch, (x, y, z, o, i) => pano(roupa2, i, 0.06), '#1d6e46'); sapato(ch, C.sapato); maos(ch, C.luva, { r: 0.85 });
-    const pm = mat(C.pele, { r: 0.85 }), rosa = mat('#ffb0c0', { r: 0.8 });
-    for (const sx of [-1, 1]) { const o = new THREE.Group(); o.add(malha(new THREE.ConeGeometry(0.04, 0.085, 4), pm)); o.add(em(malha(new THREE.ConeGeometry(0.024, 0.055, 4), rosa), 0, -0.008, 0.012));
-      peca(ch, 'Head', o, [sx * 0.06, 0.2, 0.0], [0, 0, -sx * 0.35]); }
-    rabo(ch, C.pele, { len: 0.6, r0: 0.03, r1: 0.018, sobe: 0.9, ponta: malha(new THREE.SphereGeometry(0.026, 10, 8), mat(C.cabelo, { r: 0.85 })) });
+    for (const n of ['Wolf3D_Head', 'Wolf3D_Teeth', 'Wolf3D_Beard', 'EyeLeft', 'EyeRight']) if (ch.malhas[n]) ch.malhas[n].visible = false;
+    const pelo = rgb(C.pele), listra = rgb(C.cabelo), creme = rgb(C.luva), roupa = rgb(C.roupa), roupa2 = rgb(C.roupa2), faixa = rgb(C.faixa);
+    const peloP = (x, y, i) => (Math.sin(y * 70 + Math.sin(x * 30) * 2) > 0.55 ? listra : mul(pelo, 0.94 + 0.12 * ruido(i)));
+    topo(ch, (x, y, z, o, i) => { const b = noBraco(x, y); if (b.braco) return b.t > 0.9 ? peloP(x, y, i) : pano(roupa, i);
+      if (z > 0.02 && y > 1.36 && Math.abs(x) < 0.06 - (1.52 - y) * 0.2) return pano(creme, i, 0.1); // peito claro na gola
+      return y < 1.03 ? pano(faixa, i) : pano(roupa, i); }, C.roupa);
+    calca(ch, (x, y, z, o, i) => y < 0.3 ? peloP(x, y, i) : pano(roupa2, i, 0.06), C.roupa2); sapato(ch, C.luva); maos(ch, C.luva, { r: 0.9 });
+    const pm = new THREE.MeshStandardMaterial({ map: texPelo(C.pele, C.cabelo, true), roughness: 0.9 }), pc = mat(C.pele, { r: 0.9 }), cr = mat(C.luva, { r: 0.9 }), rosa = mat('#ff8fa8', { r: 0.6 });
+    const esf = (r, sx, sy, sz, m, x, y, z) => { const o = em(malha(new THREE.SphereGeometry(r, 20, 14), m), x, y, z); o.scale.set(sx, sy, sz); return o; };
+    const cab = new THREE.Group();
+    cab.add(esf(0.105, 1.08, 0.95, 1.0, pm, 0, 0.08, 0));                      // cabeça redonda
+    for (const sx of [-1, 1]) cab.add(esf(0.05, 1.1, 0.8, 0.9, pc, sx * 0.05, 0.042, 0.055)); // bochechas fofas
+    for (const sx of [-1, 1]) cab.add(esf(0.03, 1.0, 0.8, 0.9, cr, sx * 0.019, 0.038, 0.1));   // focinho branquinho
+    cab.add(esf(0.022, 1, 0.8, 0.9, cr, 0, 0.018, 0.09));                         // queixo
+    cab.add(esf(0.014, 1.35, 0.8, 0.8, rosa, 0, 0.058, 0.122));                   // nariz rosa
+    for (const sx of [-1, 1]) {
+      const olho = esf(0.027, 1, 1.1, 0.75, mat('#9be04a', { r: 0.15, e: '#4a8a10', ei: 0.3 }), sx * 0.043, 0.097, 0.084); cab.add(olho);
+      const pu = esf(0.011, 0.45, 1.6, 0.5, mat('#0a0a0a', { r: 0.1 }), sx * 0.05, 0.097, 0.103); cab.add(pu);
+      cab.add(esf(0.005, 1, 1, 1, mat('#ffffff', { e: '#ffffff', ei: 0.6 }), sx * 0.052, 0.106, 0.106));
+      // orelhas
+      const o = new THREE.Group(); o.add(malha(new THREE.ConeGeometry(0.048, 0.1, 4), pc)); o.add(em(malha(new THREE.ConeGeometry(0.03, 0.07, 4), rosa), 0, -0.01, 0.014));
+      o.children[0].rotation.y = Math.PI / 4; o.children[1].rotation.y = Math.PI / 4; cab.add(em(o, sx * 0.065, 0.18, -0.005, -0.1, 0, -sx * 0.32));
+      // bigodes
+      for (let k = 0; k < 3; k++) { const b = malha(new THREE.CylinderGeometry(0.0016, 0.0008, 0.13, 4), mat('#ffffff', { r: 0.4 })); b.geometry.translate(0, 0.065, 0);
+        cab.add(em(b, sx * 0.04, 0.043 - k * 0.009, 0.1, 0, 0, -sx * (1.38 + (k - 1) * 0.16))); }
+    }
+    peca(ch, 'Head', cab, [0, -0.01, 0], [0, 0, 0], 1.15);
+    peca(ch, 'Neck', malha(new THREE.CylinderGeometry(0.058, 0.068, 0.15, 14), pc), [0, 0.06, 0.012]);
+    // patinhas: almofadinhas rosa nas mãos
+    for (const lado of ['Right', 'Left']) { const gp = new THREE.Group(); for (let k = -1; k <= 1; k++) gp.add(esf(0.01, 1, 0.7, 1, rosa, k * 0.02, 0.045, 0.035)); pecaMao(ch, lado, gp); }
+    const rm = new THREE.MeshStandardMaterial({ map: texPelo(C.pele, C.cabelo, false), roughness: 0.9 }); rm.map.repeat.set(1, 3);
+    rabo(ch, C.pele, { mat: rm, len: 0.7, r0: 0.04, r1: 0.026, sobe: 0.9, ponta: esf(0.028, 1, 1, 1, mat(C.cabelo, { r: 0.9 }), 0, 0, 0) });
+    ch.anim.push(() => { const f = L3D.f, bravo = f && (f.estado === 'golpe' || f.estado === 'atingido'); cab.children.forEach(o => {}); void bravo; });
   } };
 
   // INVENCÍVEL: corpo do espaço (azul-escuro com estrelas), olhos dourados e auréola

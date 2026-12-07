@@ -11,7 +11,8 @@
   const RADG = Math.PI / 180, TAM = 1024, YAW = 1.22; // YAW: de lado, com o peito um pouco virado para a câmera
   const glc = document.createElement('canvas'); glc.width = glc.height = TAM;
   let R;
-  try { R = new THREE.WebGLRenderer({ canvas: glc, alpha: true, antialias: true, premultipliedAlpha: true }); } catch (e) { return; }
+  try { R = new THREE.WebGLRenderer({ canvas: glc, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); // guarda a imagem: no celular a cópia não sai em branco/transparente
+    glc.addEventListener('webglcontextlost', e => e.preventDefault(), false); } catch (e) { return; }
   if (!R || !R.getContext()) return;
   R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(1); R.setSize(TAM, TAM, false); R.setClearColor(0x000000, 0); R.setScissorTest(true);
   const cena = new THREE.Scene();
@@ -152,9 +153,19 @@
   }
 
   // ---------- desenho ----------
+  // luz que combina com cada cenário: [céu, chão, força, cor do sol, força do sol, posição do sol]
+  const LUZES = [['#ffd0a0', '#6a5040', 0.8, '#ffb070', 1.5, [2.5, 0.9, 1.6]], ['#e8f0ff', '#7a6a58', 0.9, '#fff4e0', 1.3, [-1.4, 2.2, 3]],
+    ['#b8a8d8', '#403848', 0.75, '#fff0d0', 1.2, [-0.6, 1.6, 2.4]], ['#e8ffd8', '#4a5a30', 0.9, '#fff4d0', 1.35, [2, 2.5, 2]],
+    ['#ffd890', '#3a3020', 0.75, '#ffd28a', 1.3, [0, 1.5, 3]], ['#ff9a70', '#401010', 0.7, '#ff8040', 1.4, [1, 0.6, 2.5]]];
+  const LUZ0 = ['#fff4ea', '#5a4a44', 0.85, '#ffffff', 1.35, [-1.4, 2.2, 3]]; let luzAtual = null;
+  function acertaLuz() { const J = window.__jogo, l = J && J.G.tela === 'luta' && J.L ? LUZES[J.L.palco] || LUZ0 : LUZ0; if (l === luzAtual) return; luzAtual = l;
+    hemi.color.set(l[0]); hemi.groundColor.set(l[1]); hemi.intensity = l[2]; sol.color.set(l[3]); sol.intensity = l[4]; sol.position.set(...l[5]); }
   function desenhar(ctx, f, camX, sil, pts) {
     const P2 = pts || f.pts; if (!P2 || !P2.pose) return false;
-    const ch = obter(f.def); if (!ch) return ch === null; // ainda montando: não desenha o boneco antigo
+    let ch = obter(f.def);
+    if (!ch) { // cor diferente ainda montando: usa o mesmo lutador com a cor normal enquanto isso
+      const b = window.__jogo && __jogo.LUTADORES.find(d => d.id === f.def.id && d !== f.def); const cb = b && CACHE.get(chave(b));
+      if (cb) ch = cb; else return false; }
     const s = P2.s, cx = P2.hip[0] - camX, cy = P2.hip[1];
     const x0 = -66 * s, x1 = 66 * s, y0 = -100 * s, y1 = 42 * s; // caixa em volta do quadril (y para baixo)
     const m = ctx.getTransform(), esc = Math.min(2, Math.hypot(m.a, m.b) || 1); // até 2x: bonito e leve
@@ -162,7 +173,7 @@
     const lim = Math.max(wpx, hpx) > TAM ? TAM / Math.max(wpx, hpx) : 1;
     wpx = Math.max(8, Math.floor(wpx * lim)); hpx = Math.max(8, Math.floor(hpx * lim));
     L3D.t = (window.__jogo && __jogo.G.t) || 0; L3D.f = f;
-    posar(ch, P2);
+    posar(ch, P2); acertaLuz();
     cam.left = x0; cam.right = x1; cam.top = -y0; cam.bottom = -y1; cam.updateProjectionMatrix();
     recorte.color.set(f.def.cor.fx || '#ffffff');
     cena.add(ch.esp);
