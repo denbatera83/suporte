@@ -10,6 +10,8 @@ for js in ['three.min.js', 'GLTFLoader.js']:
     tag = f'<script src="{js}"></script>'
     assert tag in s, tag
     s = s.replace(tag, '<script>\n' + ler(js) + '\n</script>')
+capa = 'data:image/jpeg;base64,' + b64('capa.jpg')
+s = s.replace('src="capa.jpg"', 'src="' + capa + '"').replace('href="capa.jpg"', 'href="' + capa + '"')
 roupas = {n[:-4]: b64('roupas/' + n) for n in sorted(os.listdir(os.path.join(aqui, 'roupas'))) if n.endswith('.jpg')}
 dados = ('<script>window.MODELO_B64="' + b64('personagem.glb') + '";\nwindow.ROUPAS=' + json.dumps(roupas)
          + ';\nwindow.CLIPES=' + ler('clipes.json') + ';</script>\n')
