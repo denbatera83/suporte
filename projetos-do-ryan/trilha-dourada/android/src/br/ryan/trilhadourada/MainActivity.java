@@ -3,6 +3,9 @@ package br.ryan.trilhadourada;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.webkit.JavascriptInterface;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -23,6 +26,18 @@ public class MainActivity extends Activity {
     private static final String CASA = "appassets.androidplatform.net";
     private WebView web;
     private boolean pronto = false;
+    private static final String PERM_NOTIF = "android.permission.POST_NOTIFICATIONS";
+
+    /** Ponte com o jogo: guarda recorde e cofre (para as mensagens) e liga/desliga os lembretes. */
+    public class Ponte {
+        @JavascriptInterface public void salva(int recorde, int cofre) { Lembrete.prefs(MainActivity.this).edit().putInt("recorde", recorde).putInt("cofre", cofre).apply(); }
+        @JavascriptInterface public boolean ligados() { return Lembrete.ligado(MainActivity.this); }
+        @JavascriptInterface public void liga(final boolean on) {
+            Lembrete.prefs(MainActivity.this).edit().putBoolean("lembretes", on).apply();
+            Lembrete.agenda(MainActivity.this);
+            if (on) runOnUiThread(new Runnable() { public void run() { pedeNotificacao(true); } });
+        }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -36,6 +51,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportZoom(false);
         s.setTextZoom(100);
+        web.addJavascriptInterface(new Ponte(), "AppTrilha");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return url == null || !url.startsWith("https://" + CASA); }
             @Override public void onPageFinished(WebView v, String url) {
@@ -57,6 +73,25 @@ public class MainActivity extends Activity {
         if (pronto || web == null) return; pronto = true;
         web.setAlpha(0f); web.setVisibility(View.VISIBLE); web.animate().alpha(1f).setDuration(350).start();
         new Handler().postDelayed(new Runnable() { public void run() { getWindow().setBackgroundDrawable(null); } }, 500);
+        new Handler().postDelayed(new Runnable() { public void run() { pedeNotificacao(false); } }, 1500);
+    }
+    /** Pede licença para mandar notificação (Android 13+) e manda uma de boas-vindas na primeira vez. */
+    private void pedeNotificacao(boolean confirma) {
+        if (!Lembrete.ligado(this)) return;
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(PERM_NOTIF) != PackageManager.PERMISSION_GRANTED) {
+            if (confirma || !Lembrete.prefs(this).getBoolean("pediu", false)) { Lembrete.prefs(this).edit().putBoolean("pediu", true).apply(); requestPermissions(new String[] { PERM_NOTIF }, 5); }
+            return;
+        }
+        boasVindas(confirma);
+    }
+    private void boasVindas(boolean sempre) {
+        if (!sempre && Lembrete.prefs(this).getBoolean("boasVindas", false)) return;
+        Lembrete.prefs(this).edit().putBoolean("boasVindas", true).apply();
+        Lembrete.mostra(this, "🔔 Lembretes ligados!", "Todo dia às 17:30 eu te chamo para correr e pegar moedas na Trilha Dourada. 🪙");
+        Lembrete.agenda(this);
+    }
+    @Override public void onRequestPermissionsResult(int cod, String[] perms, int[] res) {
+        if (cod == 5 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) boasVindas(false);
     }
     private void telaCheia() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -84,5 +119,6 @@ public class MainActivity extends Activity {
         if (web != null) { web.evaluateJavascript("window.__trilha && __trilha.pausar()", null); web.onPause(); web.pauseTimers(); }
     }
     @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); web.resumeTimers(); } telaCheia(); }
+    @Override protected void onStop() { super.onStop(); Lembrete.agenda(this); }
     @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
 }

@@ -43,6 +43,7 @@ button.peq{font-size:17px;padding:9px 20px;background:#ffffff26;color:#fff;box-s
     <div class="dica">👆 Deslize ⬅️ ➡️ para trocar de caminho<br>⬆️ pula os troncos · ⬇️ escorrega nos galhos<br>🧲 ímã · 🛡️ escudo · ⭐ moedas em dobro</div>
     <button id="bJogar">▶ Correr!</button>
     <button class="peq bSom" id="bSom1"></button>
+    <button class="peq" id="bLembrete" style="display:none"></button>
   </div>
 </div>
 <div class="tela" id="fim" style="display:none">
@@ -3933,6 +3934,7 @@ function bater() {
   const pontos = Math.floor(EST.dist) + EST.moedas * 10, novo = pontos > recorde;
   cofre += EST.moedas; if (novo) recorde = pontos;
   try { localStorage.setItem('trilha-recorde', recorde); localStorage.setItem('trilha-cofre', cofre); } catch (e) { }
+  avisaApp();
   $('bPausa').style.display = 'none';
   setTimeout(() => {
     if (EST.modo !== 'batida') return;
@@ -3970,6 +3972,11 @@ function som(f, d, tipo, v, f2) { if (!AC || !somLigado) return; const t = AC.cu
 function alternaSom() { somLigado = !somLigado; try { localStorage.setItem('trilha-som', somLigado ? '1' : '0'); } catch (e) { } audio(); botoesSom(); }
 function botoesSom() { for (const b of document.querySelectorAll('.bSom')) b.textContent = somLigado ? '🔊 Som ligado' : '🔇 Som desligado'; }
 botoesSom();
+// ---------- lembretes no celular (só no app de Android) ----------
+function avisaApp() { try { if (window.AppTrilha) AppTrilha.salva(recorde, cofre); } catch (e) { } }
+function botaoLembrete() { try { if (!window.AppTrilha) return; const b = $('bLembrete'); b.style.display = ''; b.textContent = AppTrilha.ligados() ? '🔔 Lembretes ligados' : '🔕 Lembretes desligados'; } catch (e) { } }
+$('bLembrete').onclick = () => { try { const on = !AppTrilha.ligados(); AppTrilha.liga(on); aviso(on ? '🔔 Vou te chamar todo dia às 17:30!' : '🔕 Lembretes desligados'); } catch (e) { } botaoLembrete(); };
+botaoLembrete(); avisaApp();
 const MUSICA = [523, 659, 784, 1047, 784, 659, 587, 698, 880, 698, 587, 494]; let tNota = 0, iNota = 0;
 
 // ---------- laço principal ----------
