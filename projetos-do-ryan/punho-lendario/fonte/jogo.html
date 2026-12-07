@@ -1380,10 +1380,10 @@ function desenharProj(p, camX) {
   const x = p.x - camX, y = p.y, t = p.t;
   if (p.espera > 0) return;
   if (p.dragaoG) return desenharDragao(p, camX);
-  if (p.forma === 'casco') { const d = Math.sign(p.vx) || 1; ctx.globalAlpha = 0.3; bola([x - d * 8, y], p.r * 0.9, '#ffd890', false); ctx.globalAlpha = 1; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5 * d); ctx.scale(1, 0.62);
-    ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(0, 0, p.r * 1.25, 0, 7); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = CONTORNO; ctx.stroke(); ctx.fillStyle = '#a06a32'; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 1; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * p.r * 0.35, Math.sin(a) * p.r * 0.35); ctx.lineTo(Math.cos(a) * p.r, Math.sin(a) * p.r); ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(0, 0, p.r * 0.35, 0, 7); ctx.stroke(); ctx.restore(); return; }
+  if (p.forma === 'casco') { const d = Math.sign(p.vx) || 1; ctx.globalAlpha = 0.3; bola([x - d * 8, y], p.r * 0.9, '#ffd890', false); ctx.globalAlpha = 1; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5 * d); // tatu enrolado em bola
+    ctx.fillStyle = '#94744e'; ctx.beginPath(); ctx.arc(0, 0, p.r * 1.15, 0, 7); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = CONTORNO; ctx.stroke();
+    ctx.fillStyle = '#c4a27a'; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(k * p.r * 0.42, 0, p.r * 0.17, p.r * Math.sqrt(Math.max(0.05, 1.3 - (k * 0.42) ** 2)) * 0.95, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(-p.r * 0.3, -p.r * 0.5, p.r * 0.4, p.r * 0.18, -0.4, 0, 7); ctx.fill(); ctx.restore(); return; }
   if (p.forma === 'palavra') { const tam = p.big ? 15 : 11; ctx.font = `900 ${tam}px ${FONTE}`; const lw = ctx.measureText(p.txt).width;
     ctx.globalAlpha = 0.3 + 0.1 * Math.sin(t * 0.5); ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.ellipse(x, y, lw / 2 + 8, tam * 0.95, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y, lw / 2 + 2, tam * 0.55, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = t * 0.15 + i * 1.05, r1 = lw / 2 + 6, r2 = lw / 2 + 12; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * tam * 0.9); ctx.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * tam * 1.3); ctx.stroke(); } ctx.globalAlpha = 1;
@@ -1721,7 +1721,7 @@ function navLista(n, M) { if (M.cima) { G.sel = (G.sel + n - 1) % n; SFX.cursor(
 function lutadorPose(def, x, y, dir, escala, pose, sil) {
   const f = novoLutador(def, dir > 0 ? 0 : 1, false); f.s = escala * def.esc; f.dir = dir; f.x = x; f.y = y - CHAO; f.estado = 'livre';
   f.pose = Object.assign({}, POSES[pose] || POSES.guarda); if (pose === 'guarda') { const r = Math.sin(G.t * 0.09); f.pose.t += r * 1.5; f.pose.fa1 += r * 3; }
-  f.hipY = undefined; f.menu = true; esqueleto(f); if (def.trio && !sil) desenharIrmaos(f, 0, escala); desenharLutador(f, 0, sil); return f; }
+  f.hipY = undefined; f.menu = !!window.L3D_RETRATO; esqueleto(f); if (def.trio && !sil) desenharIrmaos(f, 0, escala); desenharLutador(f, 0, sil); return f; }
 
 const TELAS = {
   titulo() {
@@ -1756,7 +1756,7 @@ const TELAS = {
     lista.forEach((def, i) => { const lin = i < nCol ? 0 : 1, col = lin ? i - nCol : i, nL = lin ? lista.length - nCol : nCol, x = W / 2 - nL * (cw + 4) / 2 + 2 + col * (cw + 4), y = 143 + lin * (ch + 3); cliques.push({ x, y, w: cw, h: ch, i });
       ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, cw + 2, ch + 2); ctx.fillStyle = grad(y, y + ch, '#3a2a6a', '#140c28'); ctx.fillRect(x, y, cw, ch);
       ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip();
-      if (def.bloqueado) texto('?', x + cw / 2, y + ch / 2, 20, '#555', 'center', null); else lutadorPose(def, x + cw / 2 + 2, y + 98, 1, 1.5, 'guarda');
+      if (def.bloqueado) texto('?', x + cw / 2, y + ch / 2, 20, '#555', 'center', null); else { window.L3D_RETRATO = 1; lutadorPose(def, x + cw / 2 + 2, y + 98, 1, 1.5, 'guarda'); window.L3D_RETRATO = 0; }
       ctx.restore();
       for (let j = 0; j < 2; j++) { const c = S.cur[j]; if (c && c.i === i && (j === 0 || S.dois || S.passo === 1)) { ctx.strokeStyle = j === 0 ? '#ff4a3a' : '#3a9aff'; ctx.lineWidth = c.ok ? 3 : 2; ctx.strokeRect(x - 1 + j, y - 1 + j, cw + 2 - j * 2, ch + 2 - j * 2); texto(j === 0 ? '1P' : S.dois ? '2P' : 'CPU', x + (j ? cw - 8 : 8), y + ch - 5, 7, j === 0 ? '#ff7a6a' : '#7ab8ff', 'center', '#000', 2); } } });
     // lutadores grandes + ficha
@@ -1965,7 +1965,7 @@ cv.addEventListener('pointerdown', e => { audio(); const r = cv.getBoundingClien
   if (G.tela === 'luta' && !G.pausa) return; for (const c of cliques) if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { G.clique = c.i; break; } });
 document.getElementById('t-p').addEventListener('click', () => { if (G.tela === 'luta' && !G.pausa && L && L.fase !== 'ko') { G.pausa = true; G.pausaSel = 0; G.pausaT = 0; mostrarToque(); } });
 G.trem = 0; irTela('titulo'); requestAnimationFrame(quadro);
-if (window.L3D) { const tr = LUTADORES.find(d => d.irmaos); L3D.preparar([LUTADORES[0], LUTADORES[2], ...LUTADORES, ...(tr ? [irmaoDef(tr, 1), irmaoDef(tr, 2)] : [])]); }
+if (window.L3D) { const tr = LUTADORES.find(d => d.irmaos); L3D.preparar([LUTADORES[0], LUTADORES[2], ...LUTADORES.slice(0, LUTADORES.indexOf(tr) + 1), ...(tr ? [irmaoDef(tr, 1), irmaoDef(tr, 2)] : []), ...LUTADORES]); }
 window.__jogo = { G, get L() { return L; }, comecarLuta, LUTADORES, ENT };
 
 </script>

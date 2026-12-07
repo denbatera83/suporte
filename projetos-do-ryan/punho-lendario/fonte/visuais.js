@@ -601,7 +601,7 @@
     const cm = mat(C.casco || '#b08a60', { r: 0.55 }), cm2 = mat(C.casco2 || '#8a6a40', { r: 0.6 }), casco = new THREE.Group();
     for (let k = 0; k < 7; k++) { const fa = malha(new THREE.CylinderGeometry(0.2 - Math.abs(k - 3) * 0.01, 0.2 - Math.abs(k - 3) * 0.01, 0.075, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), k % 2 ? cm2 : cm);
       fa.material.side = THREE.DoubleSide; fa.position.set(0, 0.24 - k * 0.07, 0); fa.rotation.y = 0; casco.add(fa); }
-    peca(ch, 'Spine1', casco, [0, 0.0, 0.0], [0, Math.PI, 0]);
+    peca(ch, 'Spine1', casco, [0, 0.0, 0.0]);
     for (const sx of [-1, 1]) { const om = malha(new THREE.SphereGeometry(0.075, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cm); om.scale.set(1, 0.6, 1); peca(ch, sx > 0 ? 'LeftArm' : 'RightArm', om, [0, 0.02, 0]); }
     const cab = mat(C.chapeu || '#2a2a3a', { r: 0.7 });
     if (irm === 0) { // capuz ninja com a faixa colorida
