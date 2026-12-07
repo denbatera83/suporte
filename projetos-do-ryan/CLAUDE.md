@@ -15,7 +15,7 @@ Exemplo pronto em `trilha-dourada/fonte/`:
 - `clipes.json`: animações **Run** e **Idle**, convertidas para o esqueleto dela. Elas vieram do Soldier.glb dos exemplos do three.js. A conversão foi feita em espaço de mundo, usando os clipes `TPose` como referência; o Soldier foi girado 180° porque fica de costas.
 - `GLTFLoader.js` (three r128, versão sem módulo) e `three.min.js`.
 - `monta.py`: junta tudo em `../index.html`, com o GLB em base64 em `window.MODELO_B64` e os clipes em `window.CLIPES`.
-- No código, o mapa de textura precisa de `encoding = THREE.LinearEncoding`, porque o renderer usa saída linear. Use também `frustumCulled = false` e uma luz de frente para iluminar o boneco de costas.
+- No código, o mapa de textura precisa de `encoding = THREE.LinearEncoding`, porque o renderer usa saída linear. Exceção: em `bairro-pre-historico` o renderer usa saída sRGB (com cores mais bonitas), então lá a textura usa `THREE.sRGBEncoding`. Use também `frustumCulled = false` e uma luz de frente para iluminar o boneco de costas.
 
 Se o Ryan mandar um modelo próprio (Mixamo, .glb), use esse modelo no lugar.
 
@@ -31,3 +31,4 @@ Exemplo em `bairro-pre-historico/fonte/jogo.html`: `fazPeleTubo` + `atualizaPele
 - Botão VOLTAR chama `__trilha.voltar()`: pausa, continua ou volta ao menu. No menu, pergunta "Sair?".
 - `onPause` chama a pausa do jogo.
 - Para montar: `./android/build.sh <keystore> <senha>`. O keystore NÃO vai para o git.
+- `bairro-pre-historico/android/` segue o mesmo modelo (sem lembretes), deitado (paisagem), e espera `window.__pronto` antes de tirar a abertura.
