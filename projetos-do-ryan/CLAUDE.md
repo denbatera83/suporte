@@ -19,6 +19,10 @@ Exemplo pronto em `trilha-dourada/fonte/`:
 
 Se o Ryan mandar um modelo próprio (Mixamo, .glb), use esse modelo no lugar.
 
+## Animais e dinossauros lisos (pedido do Ryan: "triangulados, não quadradinhos")
+
+Exemplo em `bairro-pre-historico/fonte/jogo.html`: `fazPeleTubo` + `atualizaPele` criam uma pele contínua (um tubo com milhares de triângulos) que passa pelas juntas do rabo, do corpo e do pescoço e se dobra a cada quadro. Pernas, cabeça e braços são elipsoides bem redondos. Nada de caixas.
+
 ## APK profissional (modelo em `trilha-dourada/android/`)
 
 - Tela de abertura (`res/drawable/abertura.xml` com o tema `Abertura`). O WebView fica escondido até o jogo desenhar e aparece suavemente.
