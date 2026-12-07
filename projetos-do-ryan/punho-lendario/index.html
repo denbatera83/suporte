@@ -3696,10 +3696,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
   const buf = nome => BUF[nome] || (BUF[nome] = Uint8Array.from(atob(MOD[nome]), c => c.charCodeAt(0)).buffer);
   const CACHE = new Map();
   const chave = def => def.id + ':' + (def.irmao || 0) + ':' + JSON.stringify(def.cor);
-  let fila = Promise.resolve();
-  function obter(def) {
+  // fila com prioridade: o que aparece na tela agora vem primeiro; o resto só carrega fora da luta, com folga entre um e outro
+  const espera = []; let ocupado = false, fila = Promise.resolve();
+  const emLuta = () => !!(window.__jogo && __jogo.G && __jogo.G.tela === 'luta');
+  function bombear() {
+    if (ocupado || !espera.length) return;
+    let i = espera.findIndex(e => e.urg); if (i < 0) { if (emLuta()) { setTimeout(bombear, 500); return; } i = 0; }
+    const [e] = espera.splice(i, 1); ocupado = true;
+    montar(e.def, e.k).then(() => { ocupado = false; setTimeout(bombear, espera.some(x => x.urg) ? 0 : 120); });
+  }
+  function obter(def, urg = true) {
     const k = chave(def); const ch = CACHE.get(k);
-    if (ch === undefined) { CACHE.set(k, null); fila = fila.then(() => montar(def, k)); return null; }
+    if (ch === undefined) { CACHE.set(k, null); espera.push({ def, k, urg }); setTimeout(bombear, 0); return null; }
+    if (ch === null && urg) { const e = espera.find(x => x.k === k); if (e) e.urg = true; }
     return ch;
   }
   function montar(def, k) {
@@ -3707,13 +3716,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
       const vis = L3D.VISUAL[def.id] || L3D.VISUAL.padrao;
       try {
         new THREE.GLTFLoader().parse(buf(vis.base || 'homem'), '', g => {
-          try { CACHE.set(k, construir(g, def, vis)); } catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); }
+          try { const ch = construir(g, def, vis); aquecer(ch); CACHE.set(k, ch); } catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); }
           setTimeout(ok, 0);
         }, e => { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); ok(); });
       } catch (e) { console.warn('lutador 3D', def.id, e); CACHE.set(k, false); ok(); }
     });
   }
 
+  function aquecer(ch) { // manda as texturas para a placa de vídeo agora, e não no meio da luta
+    try { cena.add(ch.esp); R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.render(cena, cam); cena.remove(ch.esp); } catch (e) { cena.remove(ch.esp); }
+  }
   function construir(g, def, vis) {
     const mod = g.scene, ossos = {}, malhas = {};
     mod.traverse(o => {
@@ -3804,7 +3816,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
     const ch = obter(f.def); if (!ch) return false;
     const s = P2.s, cx = P2.hip[0] - camX, cy = P2.hip[1];
     const x0 = -66 * s, x1 = 66 * s, y0 = -100 * s, y1 = 42 * s; // caixa em volta do quadril (y para baixo)
-    const m = ctx.getTransform(), esc = Math.hypot(m.a, m.b) || 1;
+    const m = ctx.getTransform(), esc = Math.min(2, Math.hypot(m.a, m.b) || 1); // até 2x: bonito e leve
     let wpx = Math.ceil((x1 - x0) * esc), hpx = Math.ceil((y1 - y0) * esc);
     const lim = Math.max(wpx, hpx) > TAM ? TAM / Math.max(wpx, hpx) : 1;
     wpx = Math.max(8, Math.floor(wpx * lim)); hpx = Math.max(8, Math.floor(hpx * lim));
@@ -3825,7 +3837,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
     return true;
   }
   // deixa todos prontos aos poucos (para não travar a luta)
-  function preparar(lista) { for (const d of lista) obter(d); return fila; }
+  function preparar(lista) { for (const d of lista) obter(d, false); return fila; }
   const pronto = def => !!CACHE.get(chave(def));
 
   const L3D = window.L3D = { desenhar, preparar, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena };
@@ -4062,21 +4074,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
     return g;
   }
   // rabo comprido (gato, dragão): tubo que balança
+  // rabo: um tubo liso que balança; a malha é feita uma vez só e só os pontos mudam (leve no celular)
   function rabo(ch, h, o = {}) {
-    const n = 10, len = o.len || 0.7, r0 = o.r0 || 0.035, r1 = o.r1 || 0.012, m = mat(h, { r: 0.8 });
-    const pts = []; for (let i = 0; i <= n; i++) pts.push(V3());
+    const n = 12, rad = 9, len = o.len || 0.7, r0 = o.r0 || 0.035, r1 = o.r1 || 0.012, m = o.mat || mat(h, { r: 0.8 });
     const g = new THREE.Group(); peca(ch, 'Hips', g, [0, -0.05, -0.12]);
-    let tubo = null, ponta = null;
-    if (o.ponta) { ponta = o.ponta; g.add(ponta); }
+    const pos = new Float32Array((n + 1) * (rad + 1) * 3), idx = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < rad; j++) { const a = i * (rad + 1) + j, b = a + rad + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+    const tubo = malha(geo, m); tubo.frustumCulled = false; g.add(tubo);
+    const pts = [], tg = [], nr = [], bn = []; for (let i = 0; i <= n; i++) { pts.push(V3()); tg.push(V3()); nr.push(V3()); bn.push(V3()); }
+    const ponta = o.ponta || null; if (ponta) g.add(ponta);
+    const esp = []; if (o.espinhos) for (let i = 2; i < n; i += 2) { const c = malha(new THREE.ConeGeometry(1, 2.2, 5), o.espinhos); g.add(c); esp.push([c, i]); }
+    const X = V3(1, 0, 0), Y = V3(0, 1, 0), Zm = V3(0, 0, -1), raio = q => r0 + (r1 - r0) * q;
     ch.anim.push(() => { const t = T();
-      for (let i = 0; i <= n; i++) { const q = i / n; pts[i].set(Math.sin(t * 0.12 + q * 3) * 0.12 * q, (o.sobe ?? 0.25) * q * q * len + Math.sin(t * 0.1 + q * 2) * 0.05 * q - 0.05 * q, -q * len); }
-      const cur = new THREE.CatmullRomCurve3(pts);
-      const geo = new THREE.TubeGeometry(cur, 24, 1, 8);
-      const P = geo.attributes.position, nor = geo.attributes.normal;
-      for (let i = 0; i < P.count; i++) { const seg = Math.floor(i / 9), q = seg / 24, r = r0 + (r1 - r0) * q, c = cur.getPointAt(q);
-        P.setXYZ(i, c.x + (P.getX(i) - c.x) * r, c.y + (P.getY(i) - c.y) * r, c.z + (P.getZ(i) - c.z) * r); void nor; }
-      if (tubo) { tubo.geometry.dispose(); tubo.geometry = geo; } else { tubo = malha(geo, m); tubo.frustumCulled = false; g.add(tubo); }
-      if (ponta) { ponta.position.copy(pts[n]); }
+      for (let i = 0; i <= n; i++) { const q = i / n; pts[i].set(Math.sin(t * 0.12 + q * 3) * 0.12 * q, ((o.sobe ?? 0.25) * q * q - (o.cai || 0) * q) * len + Math.sin(t * 0.1 + q * 2) * 0.05 * q - 0.05 * q, -q * len); }
+      for (let i = 0; i <= n; i++) { tg[i].subVectors(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)]).normalize(); nr[i].crossVectors(tg[i], X).normalize(); bn[i].crossVectors(tg[i], nr[i]); }
+      let k = 0; for (let i = 0; i <= n; i++) { const r = raio(i / n); for (let j = 0; j <= rad; j++) { const a = j / rad * Math.PI * 2, c = Math.cos(a) * r, sn = Math.sin(a) * r;
+        pos[k++] = pts[i].x + nr[i].x * c + bn[i].x * sn; pos[k++] = pts[i].y + nr[i].y * c + bn[i].y * sn; pos[k++] = pts[i].z + nr[i].z * c + bn[i].z * sn; } }
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+      for (const [c, i] of esp) { const r = raio(i / n); c.scale.setScalar(r * 0.45); c.position.copy(pts[i]).addScaledVector(nr[i], -r * 1.3); c.quaternion.setFromUnitVectors(Y, V3().copy(nr[i]).negate()); }
+      if (ponta) { ponta.position.copy(pts[n]); ponta.quaternion.setFromUnitVectors(Zm, tg[n]); }
     });
     return g;
   }
@@ -4368,27 +4385,64 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
   } };
 
   // DRAKO: menino-dragão — escamas verdes, barriga dourada, chifres, asas e rabo
+  // textura de escamas (feita uma vez por cor)
+  const ESC = {};
+  function texEscamas(h) { if (ESC[h]) return ESC[h];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), c = rgb(h);
+    g.fillStyle = h; g.fillRect(0, 0, 128, 128); g.strokeStyle = `rgb(${mul(c, 0.62).map(Math.round)})`; g.lineWidth = 2.2;
+    for (let y = 0; y < 9; y++) for (let x = -1; x < 9; x++) { const cx = x * 16 + (y % 2) * 8, cy = y * 16; g.beginPath(); g.arc(cx, cy, 9, 0.15, Math.PI - 0.15); g.stroke(); }
+    const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3); return (ESC[h] = tx); }
+
+  // DRAKO: dragão de verdade — cabeça de dragão com focinho, dentes e chifres, escamas, garras, espinhos nas costas, asas e rabo
   VIS.drako = { base: 'homem', montar(ch, C) {
     homem(ch);
-    const pele = rgb(C.pele), esc = mul(pele, 0.72), barriga = [255, 224, 138];
-    const escama = (x, y, z, i) => { const u = x * 90 + (Math.floor(y * 90) % 2) * 0.5, v = y * 90; const d = Math.hypot(u - Math.round(u), v - Math.round(v)); return d > 0.42 ? esc : mul(pele, 0.95 + 0.1 * ruido(i)); };
-    pintarCabeca(ch, C, { semCabelo: true, rosto: (x, y, z, c, i) => { if (y < 1.56) return null; const e = escama(x * 1.3, y * 1.3, z, i); return [c[0] * 0.35 + e[0] * 0.65, c[1] * 0.35 + e[1] * 0.65, c[2] * 0.35 + e[2] * 0.65]; } });
+    for (const n of ['Wolf3D_Head', 'Wolf3D_Teeth', 'Wolf3D_Beard', 'EyeLeft', 'EyeRight']) if (ch.malhas[n]) ch.malhas[n].visible = false;
+    const pele = rgb(C.pele), esc = mul(pele, 0.62), barriga = rgb('#ffe08a');
+    const escama = (x, y, z, i) => { const u = x * 70 + (Math.floor(y * 70) % 2) * 0.5, v = y * 70; const d = Math.hypot(u - Math.round(u), (v - Math.round(v)) * 1.3); return d > 0.42 ? esc : mul(pele, 0.92 + 0.12 * ruido(i)); };
     topo(ch, (x, y, z, o, i) => { const b = noBraco(x, y);
-      if (!b.braco && z > 0.02 && Math.abs(x) < 0.075 && y > 1.05 && y < 1.4) return Math.abs(((y * 40) % 1) - 0.5) < 0.06 ? mul(barriga, 0.8) : barriga;
-      return escama(x, y, z, i); }, '#5cc45a');
-    calca(ch, (x, y, z, o, i) => y > 1.0 ? pano(rgb(C.faixa), i) : pano(rgb(C.roupa2), i, 0.06), '#7a3aa0'); sapato(ch, C.sapato); maos(ch, C.luva, { r: 0.6 });
-    const chm = mat('#f4e4c0', { r: 0.5 });
-    for (const sx of [-1, 1]) { const c = malha(new THREE.ConeGeometry(0.022, 0.1, 8), chm); peca(ch, 'Head', c, [sx * 0.055, 0.19, -0.03], [-0.6, 0, -sx * 0.35]); }
-    const asaM = mat(C.asa || '#ffa040', { r: 0.7, lado: THREE.DoubleSide }), ossoM = mat(C.pele, { r: 0.6 });
-    const asas = [];
+      if (!b.braco && z > 0.02 && Math.abs(x) < 0.085 && y > 1.0 && y < 1.5) return Math.abs(((y * 30) % 1) - 0.5) < 0.07 ? mul(barriga, 0.78) : barriga;
+      return escama(x, y, z, i); }, C.pele);
+    calca(ch, (x, y, z, o, i) => y > 0.98 ? pano(rgb(C.faixa), i) : y > 0.66 ? pano(rgb(C.roupa2), i, 0.06) : escama(x, y, z, i), C.pele);
+    sapato(ch, C.pele); maos(ch, C.luva, { r: 0.6 });
+    const pm = new THREE.MeshStandardMaterial({ map: texEscamas(C.pele), roughness: 0.55 }), claro = mat('#c8f07a', { r: 0.6 }), osso = mat('#f6e8c6', { r: 0.45 });
+    const crista = mat(C.asa || '#ffa040', { r: 0.6 }), esf = (r, sx, sy, sz, m, x, y, z) => { const o = em(malha(new THREE.SphereGeometry(r, 18, 12), m), x, y, z); o.scale.set(sx, sy, sz); return o; };
+    // cabeça
+    const cab = new THREE.Group();
+    cab.add(esf(0.1, 0.95, 0.86, 1.05, pm, 0, 0.075, -0.01));                 // crânio
+    cab.add(esf(0.075, 0.8, 0.6, 1.5, pm, 0, 0.06, 0.115));                   // focinho
+    const qx = new THREE.Group(); qx.position.set(0, 0.03, 0.04); cab.add(qx);  // queixo (abre)
+    qx.add(esf(0.066, 0.72, 0.3, 1.45, claro, 0, -0.008, 0.085));
+    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) cab.add(em(malha(new THREE.ConeGeometry(0.007, 0.024, 5), osso), sx * (0.038 - k * 0.003), 0.028, 0.12 + k * 0.03, Math.PI, 0, 0));
     for (const sx of [-1, 1]) {
-      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.55, 0.25); sh.quadraticCurveTo(0.5, 0.05, 0.6, -0.15); sh.quadraticCurveTo(0.42, -0.08, 0.4, -0.3); sh.quadraticCurveTo(0.25, -0.15, 0.15, -0.3); sh.quadraticCurveTo(0.1, -0.12, 0, -0.1); sh.lineTo(0, 0);
-      const geo = new THREE.ShapeGeometry(sh, 6); const asa = malha(geo, asaM); asa.scale.x = sx;
-      const piv = new THREE.Group(); piv.add(asa); piv.add(em(malha(new THREE.CylinderGeometry(0.012, 0.008, 0.6, 6), ossoM), sx * 0.27, 0.12, 0, 0, 0, -sx * 1.14));
-      peca(ch, 'Spine2', piv, [sx * 0.06, 0.05, -0.12], [0, sx * 0.5, 0]); asas.push([piv, sx]);
+      cab.add(esf(0.009, 1, 0.7, 1, mat('#1a2a10'), sx * 0.024, 0.088, 0.218));   // narinas
+      const olho = esf(0.025, 1, 1, 1, mat('#ffd23f', { r: 0.2, e: '#ffb000', ei: 0.5 }), sx * 0.056, 0.105, 0.07); cab.add(olho);
+      const pu = malha(new THREE.BoxGeometry(0.006, 0.032, 0.006), mat('#120a00')); pu.position.set(sx * (0.056 + 0.6 * 0.022), 0.105, 0.07 + 0.8 * 0.022); pu.rotation.y = sx * 0.64; cab.add(pu);
+      cab.add(esf(0.032, 1, 0.38, 1.25, pm, sx * 0.055, 0.133, 0.075));          // sobrancelha
+      const ch2 = malha(new THREE.ConeGeometry(0.028, 0.17, 10), osso); ch2.geometry.translate(0, 0.085, 0); cab.add(em(ch2, sx * 0.055, 0.15, -0.03, -0.65, 0, -sx * 0.35)); // chifres
+      cab.add(em(malha(new THREE.ConeGeometry(0.018, 0.07, 6), crista), sx * 0.09, 0.08, -0.03, 0, 0, -sx * 1.5)); // orelhinhas
     }
-    rabo(ch, C.pele, { len: 0.75, r0: 0.05, r1: 0.012, sobe: 0.15, ponta: malha(new THREE.ConeGeometry(0.04, 0.08, 4).rotateX(-Math.PI / 2), mat(C.asa || '#ffa040', { r: 0.6 })) });
-    ch.anim.push(() => { const f = L3D.f, voa = f && (f.estado === 'pulo' || f.y < -2), w = voa ? 0.35 : 0.06; asas.forEach(([p, sx]) => { p.rotation.y = sx * (0.5 + Math.sin(L3D.t * w) * (voa ? 0.6 : 0.12)); }); });
+    for (let k = 0; k < 4; k++) cab.add(em(malha(new THREE.ConeGeometry(0.02 - k * 0.003, 0.07 - k * 0.01, 6), crista), 0, 0.17 - k * 0.045, -0.065 - k * 0.03, -1.0 - k * 0.15, 0, 0));
+    peca(ch, 'Head', cab, [0, -0.01, 0], [0, 0, 0], 1.2);
+    peca(ch, 'Neck', malha(new THREE.CylinderGeometry(0.06, 0.072, 0.17, 14), pm), [0, 0.06, 0.012]);
+    // espinhos nas costas, garras nas mãos e nos pés
+    [['Neck', 0.04, -0.07, 0.05], ['Spine2', 0.12, -0.13, 0.07], ['Spine2', 0.0, -0.14, 0.08], ['Spine1', 0.02, -0.14, 0.075], ['Spine', 0.02, -0.13, 0.065]].forEach(([b, y, z, h]) => {
+      peca(ch, b, em(malha(new THREE.ConeGeometry(h * 0.4, h, 6), crista), 0, 0, 0, -Math.PI / 2 + 0.5, 0, 0), [0, y, z]); });
+    for (const lado of ['Right', 'Left']) { const gr = new THREE.Group(); for (let k = -1; k <= 1; k++) gr.add(em(malha(new THREE.ConeGeometry(0.01, 0.06, 6), osso), k * 0.022, 0.07, 0.025, 0.5, 0, 0)); pecaMao(ch, lado, gr); }
+    for (const lado of ['Right', 'Left']) if (ch.ossos[lado + 'ToeBase']) { const gp = new THREE.Group(); for (let k = -1; k <= 1; k++) gp.add(em(malha(new THREE.ConeGeometry(0.014, 0.06, 6), osso), k * 0.032, -0.01, 0.07, Math.PI / 2, 0, 0)); peca(ch, lado + 'ToeBase', gp, [0, 0, 0]); }
+    // asas grandes com dedos
+    const asaM = mat(C.asa || '#ffa040', { r: 0.7, lado: THREE.DoubleSide }), asas = [];
+    for (const sx of [-1, 1]) {
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.7, 0.34); sh.quadraticCurveTo(0.62, 0.05, 0.76, -0.2); sh.quadraticCurveTo(0.55, -0.1, 0.52, -0.4); sh.quadraticCurveTo(0.34, -0.2, 0.2, -0.4); sh.quadraticCurveTo(0.14, -0.16, 0, -0.12); sh.lineTo(0, 0);
+      const asa = malha(new THREE.ShapeGeometry(sh, 8), asaM); asa.scale.x = sx;
+      const piv = new THREE.Group(); piv.add(asa);
+      for (const [x, y] of [[0.7, 0.34], [0.76, -0.2], [0.52, -0.4], [0.2, -0.4]]) { const l = Math.hypot(x, y), d = malha(new THREE.CylinderGeometry(0.012, 0.006, l, 6), pm); d.geometry.translate(0, l / 2, 0); d.rotation.z = -sx * Math.atan2(x, y); piv.add(d); }
+      peca(ch, 'Spine2', piv, [sx * 0.06, 0.08, -0.13], [0, sx * 0.55, 0]); asas.push([piv, sx]);
+    }
+    rabo(ch, C.pele, { mat: pm, len: 0.95, r0: 0.075, r1: 0.014, sobe: 0.55, cai: 0.9, espinhos: crista, ponta: malha(new THREE.ConeGeometry(0.05, 0.11, 4).rotateX(-Math.PI / 2), crista) });
+    ch.anim.push(() => { const f = L3D.f, voa = f && (f.estado === 'pulo' || f.y < -2), w = voa ? 0.35 : 0.06;
+      asas.forEach(([p, sx]) => { p.rotation.y = sx * (0.55 + Math.sin(L3D.t * w) * (voa ? 0.6 : 0.12)); });
+      const bravo = f && (f.estado === 'golpe' || f.estado === 'atingido' || f.estado === 'vitoria');
+      qx.rotation.x = bravo ? 0.45 : 0.05 + Math.sin(L3D.t * 0.05) * 0.04; });
   } };
 
   // ORIGEM: o centro dos poderes — pele clara que brilha, cabelo dourado, roupa de estrelas e o relógio de luz nas costas
@@ -4461,7 +4515,7 @@ const cv = document.getElementById('tela'), ctx = cv.getContext('2d'); ctx.image
 // a tela desenha em alta resolução (RES pixels de verdade para cada pixel do jogo): os lutadores 3D ficam nítidos
 let RES = 1;
 function ajustar() { const r = Math.min(innerWidth / W, innerHeight / H); cv.style.width = Math.floor(W * r) + 'px'; cv.style.height = Math.floor(H * r) + 'px';
-  const nr = Math.max(1, Math.min(4, Math.ceil(r * (window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
+  const nr = Math.max(1, Math.min(3, Math.ceil(r * Math.min(2, window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
 ajustar(); addEventListener('resize', ajustar);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), escolha = l => l[(Math.random() * l.length) | 0];
 const RAD = Math.PI / 180;
