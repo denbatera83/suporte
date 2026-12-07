@@ -1,13 +1,12 @@
 #!/bin/sh
-# Monta o APK do Faxina na Lua sem Android Studio. Uso: ./build.sh pasta_libs(three/) chave.keystore senha
+# Monta o APK do Faxina na Lua sem Android Studio. Uso: ./build.sh chave.keystore senha
+# O jogo (../index.html) já traz a biblioteca 3D, o astronauta e as animações dentro dele.
 set -e
 cd "$(dirname "$0")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-L=$1; KS=$2; PW=${3:-ryanvr123}
-rm -rf assets build && mkdir -p assets/lib build/gen build/obj build/dex
-sed -e 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#/lib/three.min.js#' ../index.html | \
-  { printf '<!doctype html>\n<html lang="pt-BR">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'; cat; } > assets/index.html
-cp "$L/three/three.min.js" assets/lib/
+KS=$1; PW=${2:-ryanvr123}
+rm -rf assets build && mkdir -p assets build/gen build/obj build/dex
+{ printf '<!doctype html>\n<html lang="pt-BR">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'; cat ../index.html; } > assets/index.html
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$JAR" -F build/app.unsigned.apk
 javac --release 8 -nowarn -classpath "$JAR" -d build/obj src/br/ryan/faxinalunar/*.java build/gen/br/ryan/faxinalunar/R.java
 dalvik-exchange --dex --output=build/dex/classes.dex build/obj
