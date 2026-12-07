@@ -32,3 +32,9 @@ Exemplo em `bairro-pre-historico/fonte/jogo.html`: `fazPeleTubo` + `atualizaPele
 - `onPause` chama a pausa do jogo.
 - Para montar: `./android/build.sh <keystore> <senha>`. O keystore NÃO vai para o git.
 - `bairro-pre-historico/android/` segue o mesmo modelo (sem lembretes), deitado (paisagem), e espera `window.__pronto` antes de tirar a abertura.
+
+## Controle de videogame (RYAN STATION)
+
+- Jogos que só têm teclado e mouse ganham controle com `ryan-station/controle/rs-pad.js`, que transforma o controle em teclado e mouse e faz uma trava de mouse "de mentira" para olhar. Os botões de cada jogo ficam em `ryan-station/controle/jogos/<Jogo>.js`.
+- Para montar: `python3 ryan-station/controle/monta-controle.py`. Ele escreve `docs/<Jogo>.html` e `ryan-station/jogos/<Jogo>.html` (com o menu do console).
+- Jogo novo: inclua o jogo em `FONTES` no montador e crie o arquivo de botões dele.
