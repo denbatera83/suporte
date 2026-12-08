@@ -198,18 +198,18 @@
 
   // ---------- desenhar no canvas do jogo ----------
   function criar() { if (D !== null) return D; try { D = montar(); aquecer(); } catch (e) { console.warn('dragão 3D', e); D = false; } return D; }
-  function aquecer() { try { posar({ fase: 0, y: 100 }, 1, 0); R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.render(D.cena, D.cam); } catch (e) {} }
+  function aquecer() { try { posar({ fase: 0, y: 100 }, 1, 0); const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.render(D.cena, D.cam); R.toneMapping = tm; } catch (e) {} }
   const _w = V3();
   function desenhar(ctx, p, camX) {
     if (!criar()) return null;
     const d = p.dir > 0 ? 1 : -1, hx = p.x - camX, hy = p.y, t = p.t;
     posar(p, d, t);
     const x0 = d > 0 ? -215 : -66, x1 = d > 0 ? 66 : 215, y0 = -72, y1 = 122;
-    const m = ctx.getTransform(), esc = Math.min(window.PL_LEVE ? 1.25 : 2, Math.hypot(m.a, m.b) || 1);
+    const m = ctx.getTransform(), esc = Math.min(window.PL_LEVE ? 1.5 : 4, Math.hypot(m.a, m.b) || 1);
     let wpx = Math.ceil((x1 - x0) * esc), hpx = Math.ceil((y1 - y0) * esc); const lim = Math.max(wpx, hpx) > TAM ? TAM / Math.max(wpx, hpx) : 1;
     wpx = Math.max(8, Math.floor(wpx * lim)); hpx = Math.max(8, Math.floor(hpx * lim));
     const C = D.cam; C.left = x0; C.right = x1; C.top = y1; C.bottom = y0; C.updateProjectionMatrix();
-    R.setViewport(0, 0, wpx, hpx); R.setScissor(0, 0, wpx, hpx); R.clear(); R.render(D.cena, C);
+    const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; R.setViewport(0, 0, wpx, hpx); R.setScissor(0, 0, wpx, hpx); R.clear(); R.render(D.cena, C); R.toneMapping = tm;
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     ctx.drawImage(glc, 0, TAM - hpx, wpx, hpx, hx + x0, hy - y1, x1 - x0, y1 - y0); ctx.imageSmoothingEnabled = sm;
     // onde ficam a boca, a ponta do rabo e o corpo na tela (para o fogo 2D)

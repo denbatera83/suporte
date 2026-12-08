@@ -733,6 +733,7 @@
   // mulheres: roupa de treino de verdade, cabelo preso, pele com a sombra original
   function mulherReal(ch, o) {
     const m = ch.malhas.Ch03 || Object.values(ch.malhas).find(q => q.isSkinnedMesh); ch.malhas.Ch03 = m;
+    semCoques(ch, 0.118); // cabelo preso rente à cabeça, como atleta de verdade (sem os coques gigantes de desenho)
     const pele = rgb(o.pele), cab = rgb(o.cabelo), top = rgb(o.top), cal = rgb(o.calca), pe = rgb(o.sapato), det = o.detalhe ? rgb(o.detalhe) : null;
     const pelePx = q => { const l = (q[0] + q[1] + q[2]) / 3 / 85; return mul(pele, Math.max(0.6, Math.min(1.25, l))); };
     pintar(ch, 'Ch03', 1024, (x, y, z, q, i) => { const ax = Math.abs(x), l = (q[0] + q[1] + q[2]) / 3, sat = Math.max(...q) - Math.min(...q);
