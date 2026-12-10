@@ -94,6 +94,13 @@
   #b-cancelar { width: 64px; height: 64px; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 186px); font-size: 10px; border-color: var(--perigo); }
   body:not(.construindo) #b-girar, body:not(.construindo) #b-cancelar { display: none !important; }
   body.dentro #b-esfregar, body.dentro #b-carro, body.construindo #b-esfregar, body.construindo #b-carro { display: none !important; }
+  .estrela { color: var(--ouro); font-size: 24px; line-height: 1; text-shadow: 0 0 10px rgba(255,207,74,.6); }
+  #pontos { font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+  #quads { color: var(--suave); font-size: 12px; font-weight: 700; }
+  #pops { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+  .pop { position: absolute; left: 0; top: 0; font: 800 19px var(--display); color: #fff3b0; white-space: nowrap; text-shadow: 0 2px 0 #6a4200, 0 0 12px rgba(255,200,60,.75); }
+  #capa { display: block; width: min(100%, 640px); height: auto; border-radius: 18px; box-shadow: 0 16px 44px rgba(0,0,0,.55); }
+  .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #fade { position: fixed; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
   #fade.ver { opacity: 1; }
   @media (max-height: 520px) { #mapa { width: 96px; height: 96px; } .mochila { width: 160px; } #moedas { font-size: 20px; } h1 { font-size: 56px; } .bloco p { font-size: 14px; } #b-base { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 146px); } }
@@ -103,6 +110,7 @@
 <canvas id="cena" aria-label="A Lua"></canvas>
 <div class="hud" id="hud-esq" hidden>
   <div class="pilula"><span class="moeda"></span><span id="moedas">0</span></div>
+  <div class="pilula"><span class="estrela" aria-hidden="true">★</span><span id="pontos">0</span><small id="quads"></small></div>
   <div class="pilula mochila" id="mochila"><div style="flex:1;min-width:0"><small>Mochila de poeira</small><b id="kg">0 / 20 kg</b><div class="barra"><i id="barra"></i></div></div></div>
   <div class="pilula ferr"><div><small>Ferramenta</small><b id="ferr">Escova de dentes</b></div></div>
 </div>
@@ -110,6 +118,7 @@
   <div class="pilula"><span id="pct">0% limpa</span></div>
   <canvas id="mapa" width="132" height="132"></canvas>
 </div>
+<div id="pops" aria-hidden="true"></div>
 <div id="aviso" hidden></div>
 <div id="mira" hidden></div>
 <div id="prompt" hidden><kbd>E</kbd><span id="prompt-txt"></span></div>
@@ -125,6 +134,7 @@
 
 <div class="tela" id="menu">
   <div class="bloco">
+    <img id="capa" src="capa.jpg" alt="Faxina na Lua" width="920" height="430">
     <h1>Faxina<br>na <span>Lua</span></h1>
     <p>A Lua está coberta de poeira. Pegue a sua escova de dentes, esfregue, encha a mochila, venda a poeira na base e compre ferramentas cada vez maiores. Embaixo dos montes tem baús, ovos misteriosos e coisas perdidas. Entre na base para falar com a ORBI, comprar melhorias e construir casas. Deixe a Lua brilhando!</p>
     <div class="teclas" id="teclas">
@@ -301,8 +311,14 @@ function prepararPoeira() {
     const dk = Math.hypot(x, z); LIMPAVEL[k] = dk >= BASE_R && dk < RAIO_JOGO + 1 ? 1 : 0; if (dk < BASE_R) { RESTO[k] = 0; } else { RESTO[k] = ESP[k]; if (LIMPAVEL[k]) TOTAL++; } ESP8[k] = Math.round(ESP[k] / 3.2 * 255); }
 }
 prepararPoeira();
+// quadradinhos de 2,5 m no chão: quando você limpa um inteiro, ele acende e dá pontos e moedas
+const NC = 64, CEL = new Uint8Array(NC * NC), CSUJ = new Uint16Array(NC * NC), CLIM = new Uint16Array(NC * NC), CTOT = new Uint16Array(NC * NC);
+const texCel = new THREE.DataTexture(CEL, NC, NC, THREE.LuminanceFormat, THREE.UnsignedByteType); texCel.magFilter = texCel.minFilter = THREE.NearestFilter;
+let QTOT = 0, QFEITOS = 0;
+function recontarCelas() { CSUJ.fill(0); CTOT.fill(0); for (let k = 0; k < N * N; k++) { if (!LIMPAVEL[k]) continue; const q = ((k / N | 0) >> 3) * NC + ((k % N) >> 3); CTOT[q]++; if (MASC[k] > SUJO) CSUJ[q]++; }
+  QTOT = 0; QFEITOS = 0; for (let q = 0; q < NC * NC; q++) { CLIM[q] = Math.floor(CTOT[q] * 0.05); if (CTOT[q] >= 8) { QTOT++; CEL[q] = CSUJ[q] <= CLIM[q] ? 255 : 0; if (CEL[q]) QFEITOS++; } else CEL[q] = 0; } texCel.needsUpdate = true; }
 function atualizarMascaraTudo() { sujos = 0; for (let k = 0; k < N * N; k++) { const m = ESP[k] > 0 ? Math.round(RESTO[k] / ESP[k] * 255) : 0; MASC[k] = m; if (m > SUJO && LIMPAVEL[k]) sujos++; } }
-atualizarMascaraTudo();
+atualizarMascaraTudo(); recontarCelas();
 const texMasc = new THREE.DataTexture(MASC, N, N, THREE.LuminanceFormat, THREE.UnsignedByteType); texMasc.magFilter = texMasc.minFilter = THREE.LinearFilter; texMasc.needsUpdate = true;
 const texEsp = new THREE.DataTexture(ESP8, N, N, THREE.LuminanceFormat, THREE.UnsignedByteType); texEsp.magFilter = texEsp.minFilter = THREE.LinearFilter; texEsp.needsUpdate = true;
 const poeiraEm = (x, z) => { const k = idx(x, z); return RESTO[k]; };
@@ -315,7 +331,7 @@ const tLimpo = tex(512, 512, g => { const gr = g.createLinearGradient(0, 0, 512,
   ruidoCanvas(g, 512, ['rgba(255,255,255,.35)', 'rgba(170,180,200,.3)', 'rgba(140,150,170,.22)'], 16000, 1.8);
   g.strokeStyle = 'rgba(150,170,210,.35)'; g.lineWidth = 1.2; for (let i = 0; i < 40; i++) { let x = R() * 512, y = R() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); } });
 [tSujo, tLimpo].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
-const uChao = { uSuj: { value: texMasc }, uEsp: { value: texEsp }, uTam: { value: TAM }, uTexSujo: { value: tSujo }, uTexLimpo: { value: tLimpo }, uTempo: { value: 0 } };
+const uChao = { uCel: { value: texCel }, uSuj: { value: texMasc }, uEsp: { value: texEsp }, uTam: { value: TAM }, uTexSujo: { value: tSujo }, uTexLimpo: { value: tLimpo }, uTempo: { value: 0 } };
 const TI = FASE.tintas.map(c => `vec3(${c.map(v => v.toFixed(3)).join(', ')})`);
 const matChao = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
 matChao.onBeforeCompile = sh => {
@@ -327,7 +343,7 @@ matChao.onBeforeCompile = sh => {
       float hz = (poAlt(position.xz + vec2(0.0, ePo)) - poAlt(position.xz - vec2(0.0, ePo))) / (2.0 * ePo);
       vec3 nb = objectNormal; float ny = max(nb.y, 0.25); objectNormal = normalize(vec3(nb.x / ny - hx, 1.0, nb.z / ny - hz));`)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n      transformed.y += hC; vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = 'uniform sampler2D uSuj; uniform sampler2D uTexSujo; uniform sampler2D uTexLimpo; uniform float uTam; uniform float uTempo; varying vec3 vMundo;\nfloat h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' + sh.fragmentShader
+  sh.fragmentShader = 'uniform sampler2D uCel; uniform sampler2D uSuj; uniform sampler2D uTexSujo; uniform sampler2D uTexLimpo; uniform float uTam; uniform float uTempo; varying vec3 vMundo;\nfloat h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' + sh.fragmentShader
     .replace('#include <map_fragment>', `
       vec2 uvm = vMundo.xz / uTam + 0.5; float suj = texture2D(uSuj, uvm).r; float dPo = smoothstep(0.05, 0.32, suj);
       float dist = length(vMundo.xz);
@@ -336,11 +352,15 @@ matChao.onBeforeCompile = sh => {
       vec3 cs = sRGBToLinear(texture2D(uTexSujo, vMundo.xz * 0.21)).rgb * tinta * (0.85 + 0.15 * texture2D(uTexSujo, vMundo.xz * 0.031).r);
       vec3 cl = sRGBToLinear(texture2D(uTexLimpo, vMundo.xz * 0.17)).rgb;
       float borda = smoothstep(0.03, 0.12, suj) * (1.0 - smoothstep(0.12, 0.4, suj));
-      diffuseColor.rgb *= mix(cl, cs, dPo) * (1.0 - 0.35 * borda);`)
+      diffuseColor.rgb *= mix(cl, cs, dPo) * (1.0 - 0.35 * borda);
+      vec2 gq = (vMundo.xz + uTam * 0.5) / 2.5; vec2 fq = abs(fract(gq) - 0.5); float perto = 1.0 - smoothstep(14.0, 38.0, distance(vMundo, cameraPosition));
+      float lq = smoothstep(0.468, 0.492, max(fq.x, fq.y)) * step(12.0, dist) * (1.0 - step(74.5, dist)) * perto;
+      float celOk = texture2D(uCel, (floor(gq) + 0.5) / 64.0).r;
+      diffuseColor.rgb *= 1.0 - lq * mix(0.3, 0.05, celOk);`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.32, 0.97, dPo);')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec2 cel = floor(vMundo.xz * 9.0); float bri = step(0.985, h21(cel)) * (0.5 + 0.5 * sin(uTempo * 3.0 + h21(cel + 7.0) * 30.0));
-      totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * bri * (1.0 - dPo) * 0.9;`);
+      totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * bri * (1.0 - dPo) * 0.9 + vec3(0.2, 0.8, 1.0) * lq * celOk * 0.6;`);
 };
 const geoChao = new THREE.PlaneGeometry(TAM, TAM, G, G); geoChao.rotateX(-Math.PI / 2);
 { const p = geoChao.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hBase(p.getX(i), p.getZ(i))); geoChao.computeVertexNormals(); }
@@ -701,7 +721,7 @@ const somRuim = () => tom(220, 140, 0.25, 'square', 0.05);
 
 // ===================== ESTADO, LOJA E SALVAR =====================
 const LOCAIS = ['achados', 'meteoros', 'venceu', 'casas'];
-const est = { fases: ['lua'], moedas: 0, kg: 0, ferr: 'escova', temFerr: ['escova'], moch: 0, extras: [], achados: [], pets: [], meteoros: [], venceu: false, total: 0, veics: [], veic: null, melh: {}, casas: [], cor: 0, conheceuOrbi: false };
+const est = { fases: ['lua'], moedas: 0, kg: 0, ferr: 'escova', temFerr: ['escova'], moch: 0, extras: [], achados: [], pets: [], meteoros: [], venceu: false, total: 0, veics: [], veic: null, melh: {}, casas: [], cor: 0, conheceuOrbi: false, pontos: 0, quadros: 0, viuAsp: false };
 const ferrAtual = () => FERR.find(f => f.id === est.ferr), capacidade = () => Math.round(MOCH[est.moch].cap * (1 + 0.25 * nv('moch'))) + (carro.dentro ? (vAtual().tanque || 0) : 0);
 function salvar() { try {
   const pares = []; let v = MASC[0] >> 3, n = 0; for (let k = 0; k < N * N; k++) { const q = MASC[k] >> 3; if (q === v && n < 255) n++; else { pares.push(v, n); v = q; n = 1; } } pares.push(v, n);
@@ -714,7 +734,7 @@ function carregar() { try { const d = JSON.parse(localStorage.getItem(CHAVE) || 
   for (const k of Object.keys(est)) { const o = LOCAIS.includes(k) ? loc : d; if (o[k] !== undefined) est[k] = o[k]; }
   (est.meteoros || []).forEach(m => somarMonte(m)); for (let k = 0; k < N * N; k++) ESP8[k] = Math.round(ESP[k] / 3.2 * 255);
   if (loc.masc) { const b = atob(loc.masc); let k = 0; for (let i = 0; i + 1 < b.length; i += 2) { const q = b.charCodeAt(i), n = b.charCodeAt(i + 1); for (let j = 0; j < n && k < N * N; j++, k++) { const m = q === 0 ? 0 : Math.min(255, (q << 3) + 4); RESTO[k] = ESP[k] * m / 255; } } }
-  atualizarMascaraTudo(); texMasc.needsUpdate = true; texEsp.needsUpdate = true;
+  atualizarMascaraTudo(); recontarCelas(); texMasc.needsUpdate = true; texEsp.needsUpdate = true;
   ITENS.forEach((o, i) => { if (est.achados.includes(i)) { o.estado = 'coletado'; o.g.visible = false; } });
   est.pets.forEach(c => criarPet(c)); return true; } catch (e) { return false; } }
 const temSalvo = (() => { try { return !!localStorage.getItem(CHAVE); } catch (e) { return false; } })();
@@ -725,6 +745,7 @@ function aviso(txt, tipo = '', seg = 2.6) { if (txt === ultimoAviso && performan
 let mostrados = { moedas: -1, kg: -1 };
 function hud() { if (mostrados.moedas !== est.moedas) { mostrados.moedas = est.moedas; $('moedas').textContent = Math.floor(est.moedas).toLocaleString('pt-BR'); $('loja-moedas').textContent = Math.floor(est.moedas).toLocaleString('pt-BR'); }
   const cap = capacidade(), kg = est.kg; { const t = carro.dentro ? 'Tanque do carro' : 'Mochila de poeira', el = $('mochila').querySelector('small'); if (el.textContent !== t) el.textContent = t; } $('kg').textContent = `${kg.toFixed(kg < 10 ? 1 : 0)} / ${cap.toLocaleString('pt-BR')} kg`; $('barra').style.width = (kg / cap * 100).toFixed(1) + '%'; $('mochila').classList.toggle('cheia', kg >= cap - 0.01);
+  if (mostrados.pts !== est.pontos || mostrados.q !== QFEITOS) { mostrados.pts = est.pontos; mostrados.q = QFEITOS; $('pontos').textContent = Math.floor(est.pontos).toLocaleString('pt-BR') + ' pontos'; $('quads').textContent = `${QFEITOS.toLocaleString('pt-BR')} de ${QTOT.toLocaleString('pt-BR')} quadradinhos`; }
   $('ferr').textContent = ferrAtual().nome; $('pct').textContent = `${FASE.nome} · ${(100 * (1 - sujos / TOTAL)).toFixed(1)}% limpa`;
   enchido.scale.y = clamp(kg / cap, 0.02, 1); $('b-base').hidden = !est.extras.includes('tele'); $('b-carro').hidden = !est.veic; }
 // mapa
@@ -741,7 +762,7 @@ function desenharMapa() { const d = mapaImg.data; for (let y = 0; y < 132; y++) 
 let mascaraMudou = false, mudouT = 0;
 function limpar(cx, cz, raio, rem) { const i0 = idx(cx - raio, cz - raio), i1 = idx(cx + raio, cz + raio), c0 = i0 % N, c1 = i1 % N, l0 = (i0 / N) | 0, l1 = (i1 / N) | 0, r2 = raio * raio; let kg = 0;
   for (let l = l0; l <= l1; l++) for (let c = c0; c <= c1; c++) { const x = (c + 0.5) * TX - TAM / 2, z = (l + 0.5) * TX - TAM / 2, d2 = (x - cx) ** 2 + (z - cz) ** 2; if (d2 > r2) continue; const k = l * N + c, t = RESTO[k]; if (t <= 0 || !LIMPAVEL[k]) continue;
-    const nt = Math.max(0, t - rem * (1 - 0.55 * d2 / r2)), tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) sujos--; MASC[k] = m; if (m === 0) RESTO[k] = 0; }
+    const nt = Math.max(0, t - rem * (1 - 0.55 * d2 / r2)), tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) { sujos--; const q = (l >> 3) * NC + (c >> 3); if (CSUJ[q] > 0) CSUJ[q]--; if (CSUJ[q] <= CLIM[q] && !CEL[q] && CTOT[q] >= 8) completar(q); } MASC[k] = m; if (m === 0) RESTO[k] = 0; }
   if (kg > 0) mascaraMudou = true; return kg; }
 function espacoMochila() { return Math.max(0, capacidade() - est.kg); }
 function pontoFerr() { const f = ferrAtual(), fr = 0.75 + f.r * 0.45; return [astro.x + Math.sin(astro.rot) * fr, astro.z + Math.cos(astro.rot) * fr]; }
@@ -827,7 +848,7 @@ function chuva() { aviso('Chuva de meteoros! Caiu poeira nova na Lua!', 'ruim', 
 function atualizarMeteoros(dt) { for (let i = voando.length - 1; i >= 0; i--) { const m = voando[i]; m.t += dt / 2.2; if (m.t < 0) { m.s.visible = false; continue; } m.s.visible = true; m.s.position.lerpVectors(m.de, m.para, Math.min(1, m.t));
   if (m.t >= 1) { cena.remove(m.s); voando.splice(i, 1); const monte = { x: m.x, z: m.z, h: rr(1.0, 1.6), r: rr(2.5, 3.5) }; est.meteoros.push(monte); somarMonte(monte);
     const r3 = monte.r * 2.6; for (let l = idx(0, m.z - r3) / N | 0; l <= (idx(0, m.z + r3) / N | 0); l++) for (let c = idx(m.x - r3, 0) % N; c <= idx(m.x + r3, 0) % N; c++) { const k = l * N + c, x = (c + 0.5) * TX - TAM / 2, z = (l + 0.5) * TX - TAM / 2; if (Math.hypot(x - m.x, z - m.z) < monte.r * 1.6 && LIMPAVEL[k]) { if (MASC[k] <= SUJO) sujos++; RESTO[k] = ESP[k]; MASC[k] = 255; } ESP8[k] = Math.round(ESP[k] / 3.2 * 255); }
-    texEsp.needsUpdate = true; mascaraMudou = true; for (let k = 0; k < 30; k++) soltarPo(m.x, hBase(m.x, m.z), m.z, 3, 0xffa060); tom(90, 40, 0.6, 'sawtooth', 0.12); } } }
+    texEsp.needsUpdate = true; mascaraMudou = true; recontarCelas(); for (let k = 0; k < 30; k++) soltarPo(m.x, hBase(m.x, m.z), m.z, 3, 0xffa060); tom(90, 40, 0.6, 'sawtooth', 0.12); } } }
 
 // ===================== BASE POR DENTRO, MELHORIAS, IA E CONSTRUÇÕES =====================
 function nv(id) { return (est.melh && est.melh[id]) || 0; }
@@ -986,7 +1007,7 @@ function sair() { if (!INT.dentro) return; $('fade').classList.add('ver'); tom(7
   setTimeout(() => { SALAS[INT.dentro].g.visible = false; FORA.forEach(o => { o.visible = true; }); FORA = []; cena.background = fundoFora;
     hemi.color.set(FASE.hemi); hemi.groundColor.setHex(0x0d0d10); hemi.intensity = 0.42; sol.intensity = 3.1; sol.color.setHex(0xffffff); terraLuz.intensity = 0.18;
     const v = INT.volta; INT.dentro = null; astro.x = v.x; astro.z = v.z; astro.y = altura(v.x, v.z); astro.vy = 0; astro.rot = v.rot; J.yaw = v.rot + Math.PI; J.pitch = -0.25; cam.dist = 4.6;
-    pets.forEach(p => p.g.position.set(v.x, astro.y + 2, v.z)); if (FAXI) FAXI.g.position.set(v.x, astro.y + 1.6, v.z);
+    pets.forEach(p => p.g.position.set(v.x, astro.y + 2, v.z)); if (FAXI) FAXI.g.position.set(v.x, astro.y + 1.6, v.z); if (ASP) ASP.g.position.set(v.x + 0.8, altura(v.x + 0.8, v.z), v.z);
     document.body.classList.remove('dentro'); $('fade').classList.remove('ver'); salvar(); }, 430); }
 function moverDentro(x, z) { const S = SALAS[INT.dentro], m = S.margem; x = clamp(x, -S.w / 2 + m[2], S.w / 2 - m[3] - (INT.dentro === 'base' ? 0.5 : 0)); z = clamp(z, -S.d / 2 + m[0], S.d / 2 - m[1]);
   for (const [bx, bz, r] of S.blocos) { const dx = x - bx, dz = z - bz, d = Math.hypot(dx, dz), rr2 = r + 0.35; if (d < rr2 && d > 1e-4) { x = bx + dx / d * rr2; z = bz + dz / d * rr2; } } return [x, z]; }
@@ -1139,6 +1160,47 @@ function colocarObra() { const D = OBRA.mod; if (!D) return; if (!OBRA.ok) { avi
   est.moedas -= D.preco; const c = { t: D.id, x: +OBRA.x.toFixed(2), z: +OBRA.z.toFixed(2), rot: +OBRA.rot.toFixed(3) }; est.casas.push(c); erguer(c, true); cancelarObra(true);
   [262, 330, 392, 523].forEach((f, i) => tom(f, f, 0.25, 'triangle', 0.1, i * 0.1)); aviso(`${D.nome} construída!${D.entra ? ' Chegue na porta para entrar.' : ''}`, 'ouro', 4); salvar(); }
 
+// ---------- prêmio dos quadradinhos ----------
+const PREMIO = { pts: 0, moedas: 0, n: 0, x: 0, z: 0, t: 0 }, FLASH = [], POPS = [], _vp = V3(); let flashI = 0;
+for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7ff3ff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.visible = false; m.renderOrder = 4; cena.add(m); FLASH.push({ m, t: 1 }); }
+function completar(q) { CEL[q] = 255; texCel.needsUpdate = true; QFEITOS++;
+  const x = -TAM / 2 + ((q % NC) + 0.5) * 2.5, z = -TAM / 2 + (((q / NC) | 0) + 0.5) * 2.5, lv = nivelEm(x, z), pts = 10 * lv, md = Math.max(1, Math.round((1 + lv) * FASE.valor * valorK()));
+  est.pontos += pts; est.moedas += md; est.total += md; est.quadros++; PREMIO.pts += pts; PREMIO.moedas += md; PREMIO.n++; PREMIO.x = x; PREMIO.z = z;
+  const f = FLASH[flashI++ % FLASH.length]; f.t = 0; f.m.visible = true; f.m.position.set(x, hBase(x, z) + 0.1, z); }
+function pop(x, y, z, txt) { const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; $('pops').appendChild(el); POPS.push({ el, p: V3(x, y, z), t: 0 }); }
+function atualizarPremios(dt) { PREMIO.t += dt;
+  if (PREMIO.n && PREMIO.t > 0.25) { pop(PREMIO.x, hBase(PREMIO.x, PREMIO.z) + 0.7, PREMIO.z, `+${PREMIO.moedas} moedas  +${PREMIO.pts} pontos`); const n = Math.min(6, PREMIO.n);
+    tom(988 + n * 70, 1480 + n * 70, 0.12, 'triangle', 0.08); tom(1318 + n * 70, 1318 + n * 70, 0.12, 'sine', 0.06, 0.07); PREMIO.n = PREMIO.pts = PREMIO.moedas = 0; PREMIO.t = 0; }
+  for (const f of FLASH) if (f.t < 1) { f.t += dt / 0.8; f.m.material.opacity = 0.5 * (1 - f.t); if (f.t >= 1) f.m.visible = false; }
+  for (let i = POPS.length - 1; i >= 0; i--) { const o = POPS[i]; o.t += dt; o.p.y += dt * 0.9; _vp.copy(o.p).project(camera);
+    if (o.t > 1.5 || _vp.z > 1 || INT.dentro) { o.el.remove(); POPS.splice(i, 1); continue; }
+    o.el.style.transform = `translate(${((_vp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_vp.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -50%)`; o.el.style.opacity = String(Math.min(1, (1.5 - o.t) * 2.5)); } }
+
+// ---------- mini aspirador ASPIRINHO (anda no chão e limpa perto de você) ----------
+let ASP = null;
+function fazAspirador() { const g = new THREE.Group();
+  add(new THREE.CylinderGeometry(0.34, 0.35, 0.12, 36), std({ color: 0xf5f7f9, roughness: 0.3, metalness: 0.1 }), 0, 0.09, 0, g); add(new THREE.CylinderGeometry(0.356, 0.356, 0.05, 36), M.escuro, 0, 0.045, 0, g, false);
+  add(new THREE.TorusGeometry(0.24, 0.013, 6, 48).rotateX(Math.PI / 2), MT.teal, 0, 0.152, 0, g, false); add(new THREE.CylinderGeometry(0.07, 0.08, 0.045, 20), M.escuro, 0, 0.17, -0.08, g, false);
+  add(new THREE.BoxGeometry(0.17, 0.016, 0.05), MT.luz, 0, 0.152, 0.27, g, false); add(new THREE.SphereGeometry(0.018, 8, 6), MT.luz, 0.06, 0.2, -0.08, g, false);
+  const cerda = std({ color: 0xff9a3a, roughness: 0.8 }), escovas = [-1, 1].map(s => { const e = new THREE.Group(); e.position.set(s * 0.24, 0.025, 0.25); g.add(e);
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.006, 0.014).translate(0.08, 0, 0), cerda); b.rotation.y = i * Math.PI / 2; e.add(b); } return e; });
+  return { g, escovas }; }
+function criarAspirador() { if (ASP) return; const a = fazAspirador(), x = astro.x + 1.2, z = astro.z + 0.5; a.g.position.set(x, altura(x, z), z); cena.add(a.g); ASP = Object.assign(a, { rot: 0, alvo: null, t: 0 }); }
+function atualizarAspirador(dt) { if (!ASP || INT.dentro || window.__capa) return; const p = ASP.g.position, forte = ferrAtual().nivel, cheio = espacoMochila() <= 0.001; ASP.t -= dt;
+  if (ASP.t <= 0) { ASP.t = 0.8; if (cheio) ASP.alvo = null; else { let melhor = null, mv = 0.015;
+    for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, d = 1.2 + Math.random() * 5.5, x = astro.x + Math.cos(a) * d, z = astro.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) < BASE_R || Math.hypot(x, z) > RAIO_JOGO - 1 || nivelEm(x, z) > forte || BLOQ.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r + 0.5)) continue; const v = poeiraEm(x, z); if (v > mv) { mv = v; melhor = [x, z]; } }
+    if (ASP.alvo && poeiraEm(ASP.alvo[0], ASP.alvo[1]) > 0.01 && Math.hypot(ASP.alvo[0] - astro.x, ASP.alvo[1] - astro.z) < 8) melhor = ASP.alvo; ASP.alvo = melhor; } }
+  const segue = !ASP.alvo, alvo = segue ? [astro.x - Math.sin(astro.rot) * 1.5 + Math.cos(astro.rot) * 0.9, astro.z - Math.cos(astro.rot) * 1.5 - Math.sin(astro.rot) * 0.9] : ASP.alvo;
+  const dx = alvo[0] - p.x, dz = alvo[1] - p.z, d = Math.hypot(dx, dz), vel = (segue && d > 3 ? 4.8 : 1.5) + 0.15 * nv('forca');
+  if (d > 25) { p.x = alvo[0]; p.z = alvo[1]; } else if (d > 0.25) { const quer = Math.atan2(dx, dz); ASP.rot += angDif(ASP.rot, quer) * Math.min(1, dt * 4); const k = Math.min(d, vel * dt) * Math.max(0, Math.cos(angDif(ASP.rot, quer))), nx = p.x + Math.sin(ASP.rot) * k, nz = p.z + Math.cos(ASP.rot) * k;
+    if (!BLOQ.some(([bx, bz, r]) => { const dn = Math.hypot(nx - bx, nz - bz); return dn < r + 0.35 && dn < Math.hypot(p.x - bx, p.z - bz); }) && Math.hypot(nx, nz) < RAIO_JOGO) { p.x = nx; p.z = nz; } else ASP.alvo = null; }
+  p.y = altura(p.x, p.z); ASP.g.rotation.y = ASP.rot; ASP.escovas.forEach((e, i) => { e.rotation.y += dt * (i ? -16 : 16); });
+  if (!cheio && Math.hypot(p.x, p.z) > BASE_R) { const fx = p.x + Math.sin(ASP.rot) * 0.2, fz = p.z + Math.cos(ASP.rot) * 0.2;
+    if (nivelEm(fx, fz) <= forte) { const k = Math.min(espacoMochila(), limpar(fx, fz, 0.45 + 0.04 * nv('ima'), (0.09 + 0.025 * nv('forca')) * dt)); est.kg += k;
+      if (k > 0 && Math.random() < 0.3) sugarPo(fx + (Math.random() - 0.5) * 0.9, p.y + 0.04, fz + (Math.random() - 0.5) * 0.9, fx, p.y + 0.12, fz, FASE.po); } }
+  if (!est.viuAsp && jogando && tempoTotal > 6) { est.viuAsp = true; aviso('O mini aspirador ASPIRINHO vai te ajudar a limpar! Ele anda sozinho atrás da poeira.', 'ouro', 5); } }
+
 // ---------- teclas e botões novos ----------
 addEventListener('keydown', e => { if (!jogando) return; const k = e.key.toLowerCase();
   if (k === 'escape') { for (const id of ['melh', 'ia', 'construir']) if (!$(id).hidden) { if (id === 'ia') $('ia-fechar').click(); else fecharTela(id); return; } if (OBRA.mod) cancelarObra(); }
@@ -1165,7 +1227,7 @@ function atualizarExtras(dt) {
     if (INT.dentro === 'base') { S.holoMat.uniforms.uT.value = tempoTotal; S.globo.rotation.y += dt * 0.35; S.feixe.material.opacity = 0.07 + 0.03 * Math.sin(tempoTotal * 5);
       const o = S.orbi, falando = !$('ia').hidden; o.g.position.y = 2.0 + Math.sin(tempoTotal * 1.6) * 0.1; o.aro.rotation.z += dt * (falando ? 6 : 2); o.g.rotation.y += angDif(o.g.rotation.y, Math.atan2(astro.x - o.g.position.x, astro.z - o.g.position.z)) * Math.min(1, dt * 3);
       const pisca = Math.sin(tempoTotal * 0.9) > 0.97 ? 0.15 : 1; o.olhos.forEach(e => { e.scale.y = pisca; e.scale.x = falando ? 1 + 0.25 * Math.abs(Math.sin(tempoTotal * 14)) : 1; }); } }
-  atualizarFaxi(dt); atualizarObra();
+  atualizarFaxi(dt); atualizarAspirador(dt); atualizarObra(); atualizarPremios(dt);
   // raio de luz azul em cima do tesouro
   if (feixeT > 0 && tesAlvo) { feixeT -= dt; raioTes.position.set(tesAlvo.x, hBase(tesAlvo.x, tesAlvo.z) + 40, tesAlvo.z); raioTes.material.opacity = Math.min(1, feixeT / 3) * (0.3 + 0.12 * Math.sin(tempoTotal * 5)); if (tesAlvo.estado === 'coletado') feixeT = 0; raioTes.visible = !INT.dentro; } else raioTes.position.y = -500;
   // construções que dão moedas sozinhas
@@ -1183,7 +1245,8 @@ function comecar() { iniciarAudio(); $('menu').hidden = true; jogando = true; do
   aviso(toque ? 'Segure ESFREGAR para limpar a poeira!' : 'Segure o botão do mouse para esfregar a poeira!', '', 4); }
 $('b-jogar').addEventListener('click', comecar);
 $('vit-ok').addEventListener('click', () => { $('vitoria').hidden = true; jogando = true; prender(); });
-carregar(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); if (nv('robo')) criarFaxi();
+carregar(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); if (nv('robo')) criarFaxi(); criarAspirador();
+if (FI) $('capa').hidden = true; else $('menu').querySelector('h1').classList.add('sr');
 if (FI) { $('menu').querySelector('h1').innerHTML = `Faxina<br>${FASE.prep} <span>${FASE.nome}</span>`; document.title = `Faxina ${FASE.prep} ${FASE.nome}`; }
 $('vitoria').querySelector('h1').innerHTML = `${NOME_FASE} está <span>brilhando!</span>`;
 try { if (sessionStorage.getItem('faxina-auto')) { sessionStorage.removeItem('faxina-auto'); setTimeout(() => { comecar(); aviso(`Bem-vindo ${FASE.prep === 'em' ? 'a' : FASE.prep === 'no' ? 'ao' : 'à'} ${FASE.nome}!`, 'ouro', 4); }, 200); } } catch (e) {} astro.y = altura(astro.x, astro.z);
@@ -1259,6 +1322,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
   const alvoY = H_.y + 0.35; cam.dist += ((carro.dentro ? vAtual().cam : INT.dentro ? 2.9 : 4.6) - cam.dist) * Math.min(1, dt * 3); let dd = cam.dist; camera.position.set(H_.x - dX * dd + Math.cos(J.yaw) * 0.45, alvoY - dY * dd, H_.z - dZ * dd - Math.sin(J.yaw) * 0.45);
   if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
   camera.rotation.set(J.pitch, J.yaw, 0);
+  if (window.__capa) { camera.position.fromArray(window.__capa.pos); camera.lookAt(...window.__capa.alvo); }
   // sol e sombra seguem você
   sol.position.set(astro.x, astro.y, astro.z).addScaledVector(INT.dentro ? SOL_IN : SOL_DIR, INT.dentro ? 30 : 70); sol.target.position.set(astro.x, astro.y, astro.z);
   // HUD
@@ -1269,6 +1333,6 @@ function quadro(agora) { requestAnimationFrame(quadro);
   Rd.render(cena, camera);
 }
 requestAnimationFrame(quadro);
-window.__lua = { INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
+window.__lua = { cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
 })();
 </script>

@@ -16,6 +16,8 @@ dados = ('<script>window.MODELO_B64="' + b64('personagem.glb') + '";\nwindow.TRA
 marca = "<script>\n(() => {\n'use strict';"
 assert marca in s
 s = s.replace(marca, dados + marca, 1)
+if os.path.exists(os.path.join(aqui, 'capa.jpg')):
+    s = s.replace('src="capa.jpg"', 'src="data:image/jpeg;base64,' + b64('capa.jpg') + '"', 1)
 cab = ('<!doctype html>\n<html lang="pt-BR">\n<meta charset="utf-8">\n'
        '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n')
 open(os.path.join(aqui, '..', 'index.html'), 'w', encoding='utf-8').write(s)
