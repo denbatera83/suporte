@@ -94,3 +94,49 @@ async function propriedades(it, pai) {
   })();
   return dialogo({ titulo: 'Propriedades', icone: 'info', conteudo: linhas, botoes: [{ t: 'OK', v: true, pri: true }] });
 }
+
+// ---------- Wi-Fi (tem internet?) e Bluetooth (o computador tem?) na barra ----------
+const REDE = { net: navigator.onLine, bt: false, checado: false };
+const icWifi = on => `<svg class="si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><g opacity="${on ? 1 : 0.35}"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.8 16a5 5 0 0 1 6.4 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></g>${on ? '' : '<path d="M4 4l16 16" stroke="#ff5b5b"/>'}</svg>`;
+const icBt = '<svg class="si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>';
+async function checarNet() {
+  let ok = navigator.onLine;
+  if (ok) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    try { await fetch('https://www.gstatic.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: c.signal }); } catch (e) { ok = false; }
+    clearTimeout(t);
+  }
+  REDE.net = ok; REDE.checado = true; marcaRede();
+}
+async function checarBt() {
+  try { REDE.bt = !!(navigator.bluetooth && navigator.bluetooth.getAvailability && await navigator.bluetooth.getAvailability()); } catch (e) { REDE.bt = false; }
+  marcaRede();
+}
+function marcaRede() {
+  const w = $('#b-wifi'), b = $('#b-bt'); if (!w) return;
+  w.innerHTML = icWifi(REDE.net); w.classList.toggle('sem', !REDE.net);
+  w.title = REDE.net ? 'Internet: conectado' : (REDE.checado ? 'Sem internet' : 'Vendo se tem internet...'); w.setAttribute('aria-label', w.title);
+  b.hidden = !REDE.bt;
+  if (!$('#rede').hidden) desenharRede();
+}
+function desenharRede() {
+  const p = $('#rede');
+  p.innerHTML = `<div class="rede-l ${REDE.net ? 'ok' : 'erro'}">${icWifi(REDE.net)}<div><b>Internet</b><span>${REDE.net ? 'Conectado! O Ryan Navegador e o YouTube funcionam.' : 'Sem internet. O Ryan Navegador e o YouTube precisam de internet.'}</span></div></div>` +
+    `<div class="rede-l ${REDE.bt ? 'ok' : 'nao'}">${icBt}<div><b>Bluetooth</b><span>${REDE.bt ? 'Este computador tem Bluetooth.' : 'Este computador não tem Bluetooth (ou ele está desligado).'}</span></div></div>`;
+  p.append(bt('atualizar', 'Ver de novo', () => { REDE.checado = false; marcaRede(); checarNet(); checarBt(); }));
+}
+function montarRede() {
+  if ($('#b-wifi')) return;
+  const w = h('button', { class: 'bt-bandeja', id: 'b-wifi', type: 'button' }), b = h('button', { class: 'bt-bandeja', id: 'b-bt', type: 'button', title: 'Bluetooth: este computador tem', 'aria-label': 'Bluetooth', html: icBt, hidden: true });
+  const p = h('div', { id: 'rede', hidden: true, role: 'dialog', 'aria-label': 'Internet e Bluetooth' });
+  const abre = e => { e.stopPropagation(); if (p.hidden) { fecharMenu(); alternarNotif(false); desenharRede(); p.hidden = false; } else p.hidden = true; };
+  w.onclick = abre; b.onclick = abre;
+  ($('#b-sino') || $('#b-drive')).before(w, b);
+  document.body.append(p);
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#rede, #b-wifi, #b-bt')) p.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !p.hidden) { p.hidden = true; e.stopPropagation(); } }, true);
+  addEventListener('online', checarNet); addEventListener('offline', checarNet);
+  marcaRede(); checarNet(); checarBt();
+  setInterval(checarNet, CFG.batata ? 300000 : 120000);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montarRede); else montarRede();

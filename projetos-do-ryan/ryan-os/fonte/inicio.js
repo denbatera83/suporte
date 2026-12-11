@@ -25,8 +25,10 @@
   await desenharFundo();
   const r = await lembrarPendrive();
   await espera(CFG.batata ? 150 : 700);
+  const entrada = typeof telaEntrada === 'function' ? telaEntrada() : null; // logo RD, musiquinha e senha
   const boot = $('#boot'); boot.classList.add('some'); setTimeout(() => boot.remove(), 450);
-  aviso(`Olá, ${CFG.nome || 'Ryan'}! Bem-vindo ao Ryan OS.`, 'ok', 3500);
+  if (entrada) await entrada;
+  else aviso(`Olá, ${CFG.nome || 'Ryan'}! Bem-vindo ao Ryan OS.`, 'ok', 3500);
   if (!FS.api) setTimeout(avisoNavegador, 600);
   else if (r === 'pedir') aviso(`Quer continuar com o pendrive "${FS.salvo.name}"?`, 'info', 15000, [['Continuar', () => continuarPendrive(), 'pri'], ['Agora não', () => {}]]);
   else if (r === 'nada') aviso('Dica: abra "Meu Pendrive" para ver os seus arquivos de verdade.', 'info', 6000);
