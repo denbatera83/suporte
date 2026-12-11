@@ -32,6 +32,11 @@
   #hud-dir { top: max(10px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #pct { font-family: var(--display); font-weight: 800; font-size: 22px; }
   #mapa { width: 132px; height: 132px; border-radius: 50%; border: 2px solid var(--linha); background: #111; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  #cam { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); pointer-events: auto; gap: 4px; padding: 4px 5px 4px 12px; }
+  #cam small { font-size: 12px; color: var(--suave); font-weight: 800; margin-right: 3px; }
+  #cam button { font-family: var(--display); font-weight: 800; font-size: 15px; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; min-width: 42px; min-height: 34px; padding: 0 8px; cursor: pointer; touch-action: manipulation; }
+  #cam button[aria-pressed="true"] { background: var(--ouro); border-color: var(--ouro); color: #1a1406; }
+  @media (max-width: 720px) { #cam { position: static; transform: none; } #b-base { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 240px) !important; } }
   #aviso { position: fixed; z-index: 6; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 64px); left: 50%; transform: translateX(-50%); max-width: min(86vw, 560px); text-align: center; font-family: var(--display); font-weight: 700; font-size: 20px; padding: 8px 18px; border-radius: 16px; background: var(--vidro); border: 1px solid var(--linha); pointer-events: none; transition: opacity .3s; }
   #aviso.ouro { border-color: var(--ouro); color: var(--ouro); } #aviso.ruim { border-color: var(--perigo); color: #ffd2cc; }
   #mira { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.7); z-index: 3; pointer-events: none; }
@@ -121,6 +126,7 @@
 <div class="hud" id="hud-dir" hidden>
   <div class="pilula"><span id="pct">0% limpa</span></div>
   <canvas id="mapa" width="132" height="132"></canvas>
+  <div class="pilula" id="cam" role="group" aria-label="Câmera"><small>Câmera</small><button type="button" data-cam="3" title="3ª pessoa: atrás de você">3ª</button><button type="button" data-cam="2" title="2ª pessoa: de frente para você">2ª</button><button type="button" data-cam="1" title="1ª pessoa: pelos seus olhos">1ª</button></div>
 </div>
 <div id="pops" aria-hidden="true"></div>
 <div id="aviso" hidden></div>
@@ -147,6 +153,7 @@
       <kbd>E</kbd><span>vender, abrir a loja, pegar o que achar e entrar na base (porta com luz azul) · <kbd>B</kbd> voltar para a base</span>
       <kbd>R</kbd><span>girar a construção · <kbd>X</kbd> cancelar</span>
       <kbd>C</kbd><span>entrar e sair do carro (compre na loja, aba Carros)</span>
+      <kbd>V</kbd><span>trocar a câmera: 3ª pessoa (atrás), 2ª pessoa (de frente) e 1ª pessoa (a escova na sua mão)</span>
     </div>
     <div class="linha"><span>Gráficos</span><div class="linha" id="qual" role="group" aria-label="Gráficos"><button type="button" data-q="0">Leve</button><button type="button" data-q="1">Normal</button><button type="button" data-q="2">Ultra</button></div></div>
     <div class="linha"><button class="principal" id="b-jogar" type="button">Jogar</button><button id="b-novo" type="button" hidden>Começar de novo</button><button id="b-tela" type="button">Tela cheia</button></div>
@@ -3856,7 +3863,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const angDif = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (toque) { document.body.classList.add('toque'); $('teclas').innerHTML = '<kbd>ESQUERDA</kbd><span>arraste para andar (até fora do círculo para correr)</span><kbd>DIREITA</kbd><span>arraste para virar a câmera</span><kbd>BOTÕES</kbd><span>segure ESFREGAR · PULAR · AÇÃO para vender, comprar e pegar</span>'; }
+if (toque) { document.body.classList.add('toque'); $('teclas').innerHTML = '<kbd>ESQUERDA</kbd><span>arraste para andar (até fora do círculo para correr)</span><kbd>DIREITA</kbd><span>arraste para virar a câmera</span><kbd>BOTÕES</kbd><span>segure ESFREGAR · PULAR · AÇÃO para vender, comprar e pegar</span><kbd>3ª 2ª 1ª</kbd><span>no alto da tela: troca a câmera (1ª pessoa mostra a escova na sua mão)</span>'; }
 function semente(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // ===================== FASES (planetas) =====================
 const FASES = [
@@ -3967,6 +3974,23 @@ function atualizarMascaraTudo() { sujos = 0; for (let k = 0; k < N * N; k++) { c
 atualizarMascaraTudo(); recontarCelas();
 const texMasc = new THREE.DataTexture(MASC, N, N, THREE.LuminanceFormat, THREE.UnsignedByteType); texMasc.magFilter = texMasc.minFilter = THREE.LinearFilter; texMasc.needsUpdate = true;
 const texEsp = new THREE.DataTexture(ESP8, N, N, THREE.LuminanceFormat, THREE.UnsignedByteType); texEsp.magFilter = texEsp.minFilter = THREE.LinearFilter; texEsp.needsUpdate = true;
+// mapa fininho da poeira (8 cm, 4x4 para cada quadradinho do jogo): é ele que desenha o chão perto de você, então o buraco sai redondinho
+const NF = N * 4, TXF = TAM / NF, FINA = new Uint8Array(NF * NF);
+const texFina = new THREE.DataTexture(FINA, NF, NF, THREE.LuminanceFormat, THREE.UnsignedByteType); texFina.magFilter = texFina.minFilter = THREE.LinearFilter; texFina.needsUpdate = true;
+const fidx = (x, z) => clamp(Math.floor((z + TAM / 2) / TXF), 0, NF - 1) * NF + clamp(Math.floor((x + TAM / 2) / TXF), 0, NF - 1);
+let FR = null; // pedaço do mapa fininho que mudou e ainda não foi para a placa de vídeo
+function marcarFina(x0, y0, x1, y1) { if (!FR) FR = [x0, y0, x1, y1]; else { if (x0 < FR[0]) FR[0] = x0; if (y0 < FR[1]) FR[1] = y0; if (x1 > FR[2]) FR[2] = x1; if (y1 > FR[3]) FR[3] = y1; } }
+function enviarFina() { if (!FR) return; const x0 = Math.max(0, FR[0] & ~3), y0 = Math.max(0, FR[1]), x1 = Math.min(NF - 1, FR[2] | 3), y1 = Math.min(NF - 1, FR[3]), w = x1 - x0 + 1, h = y1 - y0 + 1; FR = null;
+  if (w <= 0 || h <= 0) return; if (w * h > NF * NF / 6) { texFina.needsUpdate = true; return; }
+  const sub = new Uint8Array(w * h); for (let y = 0; y < h; y++) sub.set(FINA.subarray((y0 + y) * NF + x0, (y0 + y) * NF + x0 + w), y * w);
+  Rd.copyTextureToTexture(new THREE.Vector2(x0, y0), new THREE.DataTexture(sub, w, h, THREE.LuminanceFormat, THREE.UnsignedByteType), texFina); }
+// refaz o mapa fininho a partir do mapa do jogo (bem suave); a borda da base fica redondinha
+function finaDoJogo() { for (let fl = 0; fl < NF; fl++) { const z = (fl + 0.5) * TXF - TAM / 2, gz = clamp((z + TAM / 2) / TX - 0.5, 0, N - 1.001), l = gz | 0, v = gz - l;
+    for (let fc = 0; fc < NF; fc++) { const x = (fc + 0.5) * TXF - TAM / 2; if (x * x + z * z < BASE_R * BASE_R) { FINA[fl * NF + fc] = 0; continue; }
+      const gx = clamp((x + TAM / 2) / TX - 0.5, 0, N - 1.001), c = gx | 0, u = gx - c, k = l * N + c;
+      FINA[fl * NF + fc] = (MASC[k] * (1 - u) + MASC[k + 1] * u) * (1 - v) + (MASC[k + N] * (1 - u) + MASC[k + N + 1] * u) * v; } }
+  texFina.needsUpdate = true; FR = null; }
+function finaEnche(k) { const c = (k % N) * 4, l = ((k / N) | 0) * 4; for (let y = l; y < l + 4; y++) FINA.fill(255, y * NF + c, y * NF + c + 4); marcarFina(c, l, c + 3, l + 3); }
 const poeiraEm = (x, z) => { const k = idx(x, z); return RESTO[k]; };
 const altura = (x, z) => Math.hypot(x, z) < 9.2 ? 0.3 : hBase(x, z) + poeiraEm(x, z); // dentro da base, em cima do piso
 // texturas do chão: poeira (sujo) e rocha lunar limpa e brilhante
@@ -3977,28 +4001,65 @@ const tLimpo = tex(512, 512, g => { const gr = g.createLinearGradient(0, 0, 512,
   ruidoCanvas(g, 512, ['rgba(255,255,255,.35)', 'rgba(170,180,200,.3)', 'rgba(140,150,170,.22)'], 16000, 1.8);
   g.strokeStyle = 'rgba(150,170,210,.35)'; g.lineWidth = 1.2; for (let i = 0; i < 40; i++) { let x = R() * 512, y = R() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rr(-30, 30); y += rr(-30, 30); g.lineTo(x, y); } g.stroke(); } });
 [tSujo, tLimpo].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
-const uChao = { uCel: { value: texCel }, uSuj: { value: texMasc }, uEsp: { value: texEsp }, uTam: { value: TAM }, uTexSujo: { value: tSujo }, uTexLimpo: { value: tLimpo }, uTempo: { value: 0 } };
+const uChao = { uCel: { value: texCel }, uSuj: { value: texMasc }, uEsp: { value: texEsp }, uTam: { value: TAM }, uTexSujo: { value: tSujo }, uTexLimpo: { value: tLimpo }, uTempo: { value: 0 }, uPerto: { value: new THREE.Vector4(0, 0, 0, 0) }, uFina: { value: texFina } };
 const TI = FASE.tintas.map(c => `vec3(${c.map(v => v.toFixed(3)).join(', ')})`);
 const matChao = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
-matChao.onBeforeCompile = sh => {
+// o mesmo desenho serve para o chão inteiro (longe) e para o pedaço de chão bem detalhado perto de você
+// perto de você o chão lê o mapa fininho (8 cm): a borda do buraco fica redondinha, sem dentes
+const poGlsl = perto => (perto ? '#define PERTO\n' : '') + `uniform sampler2D uSuj; uniform sampler2D uEsp; uniform float uTam; varying vec3 vMundo;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec2 poT(vec2 uv) { return vec2(texture2D(uSuj, uv).r, texture2D(uEsp, uv).r); }
+#ifdef PERTO
+uniform sampler2D uFina;
+float fina4(vec2 uv, float o) { return 0.25 * (texture2D(uFina, uv + vec2(o, o)).r + texture2D(uFina, uv + vec2(-o, o)).r + texture2D(uFina, uv + vec2(o, -o)).r + texture2D(uFina, uv - vec2(o, o)).r); }
+#ifdef VERT
+vec2 poS(vec2 uv) { return vec2(fina4(uv, ${(2.2 / NF).toFixed(7)}), texture2D(uEsp, uv).r); } // a parede é um tiquinho suave para não fazer dentes
+float ruido(vec2 p) { return 0.0; }
+#else
+vec2 poS(vec2 uv) { return vec2(texture2D(uFina, uv).r, texture2D(uEsp, uv).r); }
+float ruido(vec2 p) { return (vn(p * 7.0) - 0.5) * 0.07; }
+#endif
+float poM(vec2 uv) { return texture2D(uFina, uv).r; }
+#else
+vec2 poS(vec2 uv) { return poT(uv); }
+float poM(vec2 uv) { return texture2D(uSuj, uv).r; }
+float ruido(vec2 p) { return 0.0; }
+#endif
+float sujV(vec2 p) { return clamp(poM(p / uTam + 0.5) + ruido(p), 0.0, 1.0); }
+`;
+function chaoShader(perto) { return sh => {
   Object.assign(sh.uniforms, uChao);
-  sh.vertexShader = 'uniform sampler2D uSuj; uniform sampler2D uEsp; uniform float uTam; varying vec3 vMundo;\nfloat poAlt(vec2 p) { vec2 uv = p / uTam + 0.5; return texture2D(uEsp, uv).r * 3.2 * texture2D(uSuj, uv).r; }\n' + sh.vertexShader
+  // a parede da poeira fica bem reta onde você limpou (como um buraco de verdade) e a poeira fininha fica mais grossinha de ver
+  sh.vertexShader = '#define VERT\nuniform vec4 uPerto;\n' + poGlsl(perto) +
+    `float poAlt(vec2 p) { vec2 m = poS(p / uTam + 0.5); float s = clamp(m.x + ruido(p), 0.0, 1.0); float h = m.y * 3.2 * mix(s, ${perto ? 'smoothstep(0.03, 0.5, s), 0.85' : 'smoothstep(0.04, 0.38, s), 0.4'}); return h + min(h, 0.12) * 0.8; }\n` + sh.vertexShader
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      float ePo = uTam / 512.0; float hC = poAlt(position.xz);
-      float hx = (poAlt(position.xz + vec2(ePo, 0.0)) - poAlt(position.xz - vec2(ePo, 0.0))) / (2.0 * ePo);
-      float hz = (poAlt(position.xz + vec2(0.0, ePo)) - poAlt(position.xz - vec2(0.0, ePo))) / (2.0 * ePo);
+      vec2 wq = (modelMatrix * vec4(position, 1.0)).xz;
+      float ePo = ${perto ? '0.07' : 'uTam / 512.0'}; float hC = poAlt(wq);
+      #ifdef PERTO
+      float hx = (poAlt(wq + vec2(ePo, 0.0)) - hC) / ePo, hz = (poAlt(wq + vec2(0.0, ePo)) - hC) / ePo;
+      #else
+      float hx = (poAlt(wq + vec2(ePo, 0.0)) - poAlt(wq - vec2(ePo, 0.0))) / (2.0 * ePo);
+      float hz = (poAlt(wq + vec2(0.0, ePo)) - poAlt(wq - vec2(0.0, ePo))) / (2.0 * ePo);
+      #endif
       vec3 nb = objectNormal; float ny = max(nb.y, 0.25); objectNormal = normalize(vec3(nb.x / ny - hx, 1.0, nb.z / ny - hz));`)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n      transformed.y += hC; vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = 'uniform sampler2D uCel; uniform sampler2D uSuj; uniform sampler2D uTexSujo; uniform sampler2D uTexLimpo; uniform float uTam; uniform float uTempo; varying vec3 vMundo;\nfloat h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' + sh.fragmentShader
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.y += hC;${perto ? '' : ' vec2 dq = abs(wq - uPerto.xy); if (uPerto.w > 0.5 && max(dq.x, dq.y) < uPerto.z) transformed.y -= 0.6;'} vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+  sh.fragmentShader = 'uniform sampler2D uCel; uniform sampler2D uTexSujo; uniform sampler2D uTexLimpo; uniform float uTempo;\n' + poGlsl(perto) + sh.fragmentShader
     .replace('#include <map_fragment>', `
-      vec2 uvm = vMundo.xz / uTam + 0.5; float suj = texture2D(uSuj, uvm).r; float dPo = smoothstep(0.05, 0.32, suj);
+      vec2 uvm = vMundo.xz / uTam + 0.5; float suj = sujV(vMundo.xz); float dPo = smoothstep(0.03, 0.1, suj); // a parede do buraco tem cor de poeira, o fundo é a rocha limpa
       float dist = length(vMundo.xz);
       float lv = 1.0 + smoothstep(29.0, 31.0, dist) + smoothstep(43.0, 45.0, dist) + smoothstep(55.0, 57.0, dist) + smoothstep(65.0, 67.0, dist);
       vec3 tinta = lv < 2.0 ? mix(${TI[0]}, ${TI[1]}, lv - 1.0) : lv < 3.0 ? mix(${TI[1]}, ${TI[2]}, lv - 2.0) : lv < 4.0 ? mix(${TI[2]}, ${TI[3]}, lv - 3.0) : mix(${TI[3]}, ${TI[4]}, lv - 4.0);
       vec3 cs = sRGBToLinear(texture2D(uTexSujo, vMundo.xz * 0.21)).rgb * tinta * (0.85 + 0.15 * texture2D(uTexSujo, vMundo.xz * 0.031).r);
       vec3 cl = sRGBToLinear(texture2D(uTexLimpo, vMundo.xz * 0.17)).rgb;
-      float borda = smoothstep(0.03, 0.12, suj) * (1.0 - smoothstep(0.12, 0.4, suj));
-      diffuseColor.rgb *= mix(cl, cs, dPo) * (1.0 - 0.35 * borda);
+      float borda = smoothstep(0.03, 0.08, suj) * (1.0 - smoothstep(0.1, 0.32, suj));
+      #ifdef PERTO
+      float fundo = smoothstep(0.0, 0.3, fina4(uvm, ${(3.0 / NF).toFixed(7)})) * (1.0 - dPo); // sombrinha no fundo do buraco, encostado na parede
+      #else
+      float fundo = smoothstep(0.0, 0.04, suj) * (1.0 - dPo);
+      #endif
+      diffuseColor.rgb *= mix(cl, cs, dPo) * (1.0 - 0.32 * borda) * (1.0 - 0.28 * fundo);
       vec2 gq = (vMundo.xz + uTam * 0.5) / 2.5; vec2 fq = abs(fract(gq) - 0.5); float perto = 1.0 - smoothstep(14.0, 38.0, distance(vMundo, cameraPosition));
       float lq = smoothstep(0.468, 0.492, max(fq.x, fq.y)) * step(12.0, dist) * (1.0 - step(74.5, dist)) * perto;
       float celOk = texture2D(uCel, (floor(gq) + 0.5) / 64.0).r;
@@ -4007,10 +4068,44 @@ matChao.onBeforeCompile = sh => {
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec2 cel = floor(vMundo.xz * 9.0); float bri = step(0.985, h21(cel)) * (0.5 + 0.5 * sin(uTempo * 3.0 + h21(cel + 7.0) * 30.0));
       totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * bri * (1.0 - dPo) * 0.9 + vec3(0.2, 0.8, 1.0) * lq * celOk * 0.6;`);
-};
+}; };
+matChao.onBeforeCompile = chaoShader(false); matChao.customProgramCacheKey = () => 'chao-longe';
 const geoChao = new THREE.PlaneGeometry(TAM, TAM, G, G); geoChao.rotateX(-Math.PI / 2);
 { const p = geoChao.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hBase(p.getX(i), p.getZ(i))); geoChao.computeVertexNormals(); }
 const chao = new THREE.Mesh(geoChao, matChao); chao.receiveShadow = true; cena.add(chao);
+// perto de você o chão tem muito mais pontinhos: a parede da poeira fica nítida onde você esfregou
+const poVis = h => h + Math.min(h, 0.12) * 0.8; // a poeira fininha aparece um pouco mais grossa (igual ao desenho do chão)
+const altVis = (x, z) => { if (Math.hypot(x, z) < 9.2) return 0.3; const s = FINA[fidx(x, z)] / 255; return hBase(x, z) + poVis(ESP[idx(x, z)] * (0.2 * s + 0.8 * suave(0.04, 0.38, s))); };
+const PS = [13, 18, 22][qual], PN = [80, 128, 180][qual], PC = PS / PN;
+const geoPerto = new THREE.PlaneGeometry(PS, PS, PN, PN); geoPerto.rotateX(-Math.PI / 2); geoPerto.attributes.position.setUsage(THREE.DynamicDrawUsage); geoPerto.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+const matPerto = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+matPerto.onBeforeCompile = chaoShader(true); matPerto.customProgramCacheKey = () => 'chao-perto';
+const pertoM = new THREE.Mesh(geoPerto, matPerto); pertoM.receiveShadow = true; pertoM.frustumCulled = false; cena.add(pertoM);
+const PERTO = { x: 1e9, z: 1e9 }, HP = new Float32Array((PN + 1) * (PN + 1));
+function moverPerto(x, z) { x = Math.round(x / PC) * PC; z = Math.round(z / PC) * PC; PERTO.x = x; PERTO.z = z; pertoM.position.set(x, 0, z);
+  const p = geoPerto.attributes.position, n = geoPerto.attributes.normal, W = PN + 1;
+  for (let i = 0; i < p.count; i++) { const y = hBase(x + p.getX(i), z + p.getZ(i)); HP[i] = y; p.setY(i, y); }
+  for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) { const hx = (HP[r * W + Math.min(W - 1, c + 1)] - HP[r * W + Math.max(0, c - 1)]) / (2 * PC), hz = (HP[Math.min(W - 1, r + 1) * W + c] - HP[Math.max(0, r - 1) * W + c]) / (2 * PC), l = Math.hypot(hx, 1, hz); n.setXYZ(r * W + c, -hx / l, 1 / l, -hz / l); }
+  p.needsUpdate = n.needsUpdate = true; uChao.uPerto.value.set(x, z, PS / 2 - GS * 1.05, 1); }
+// pedrinhas soltas em cima da poeira (somem quando você limpa)
+const NPED = [350, 500, 650][qual], RPED = [7, 8.5, 10][qual], CPED = 0.55;
+const pedrinhas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), NPED);
+pedrinhas.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pedrinhas.receiveShadow = true; pedrinhas.frustumCulled = false; cena.add(pedrinhas);
+{ const c = new THREE.Color(1, 1, 1); for (let i = 0; i < NPED; i++) pedrinhas.setColorAt(i, c); pedrinhas.count = 0; }
+const hashI = (a, b) => { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const _po = new THREE.Object3D(), _pcor = new THREE.Color(), corPed = new THREE.Color(FASE.sujo);
+function atualizarPedrinhas(cx, cz) { const x0 = Math.floor((cx - RPED) / CPED), x1 = Math.floor((cx + RPED) / CPED), z0 = Math.floor((cz - RPED) / CPED), z1 = Math.floor((cz + RPED) / CPED); let k = 0;
+  for (let gz = z0; gz <= z1; gz++) for (let gx = x0; gx <= x1; gx++) { const h = hashI(gx, gz); if (h > 0.45 || k >= NPED) continue;
+    const x = (gx + hashI(gx + 17, gz)) * CPED, z = (gz + hashI(gx, gz + 31)) * CPED; if ((x - cx) ** 2 + (z - cz) ** 2 > RPED * RPED) continue;
+    const dc = Math.hypot(x, z); if (dc < BASE_R || dc > RAIO_JOGO || FINA[fidx(x, z)] < 170) continue;
+    const sz = 0.016 + hashI(gx + 5, gz + 9) ** 3 * 0.075; _po.position.set(x, altVis(x, z) + sz * 0.12, z); _po.scale.set(sz * (0.8 + h), sz * 0.62, sz * (1.25 - h)); _po.rotation.set(h * 9, hashI(gx + 3, gz + 1) * 6.3, h * 4); _po.updateMatrix(); pedrinhas.setMatrixAt(k, _po.matrix);
+    _pcor.copy(corPed).multiplyScalar(0.42 + hashI(gx + 11, gz + 7) * 0.3); pedrinhas.setColorAt(k, _pcor); k++; }
+  pedrinhas.count = k; pedrinhas.instanceMatrix.needsUpdate = true; pedrinhas.instanceColor.needsUpdate = true; }
+let pedrinhasT = 0; const _pd = V3();
+function atualizarPerto(dt) { const fora = !INT.dentro; pertoM.visible = pedrinhas.visible = fora; if (!fora) return;
+  camera.getWorldDirection(_pd); const fl = Math.hypot(_pd.x, _pd.z) || 1, cx = astro.x + _pd.x / fl * PS * 0.22, cz = astro.z + _pd.z / fl * PS * 0.22;
+  if (Math.hypot(cx - PERTO.x, cz - PERTO.z) > PS * 0.18) moverPerto(cx, cz);
+  pedrinhasT -= dt; if (pedrinhasT <= 0) { pedrinhasT = 0.25; atualizarPedrinhas(astro.x, astro.z); } }
 // borda: mais Lua até o horizonte
 { const g = new THREE.RingGeometry(78, 900, 128, 16); g.rotateX(-Math.PI / 2); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z); p.setY(i, alturaBruta(x * 78 / d, z * 78 / d) + Math.max(0, fbm(x * 0.012, z * 0.012, 4) - 0.3) * 40 * suave(78, 140, d) + (d - 78) * 0.03); uv.setXY(i, x * 0.22, z * 0.22); } g.computeVertexNormals();
   const t2 = tSujo.clone(); t2.needsUpdate = true; const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t2, color: FASE.borda, roughness: 1 })); m.receiveShadow = true; cena.add(m); }
@@ -4162,7 +4257,7 @@ const _a = V3(), _b = V3(), _d = V3(), _q = new THREE.Quaternion(), _qo = new TH
 function mirar(osso, filho, dir, k) { osso.getWorldPosition(_a); filho.getWorldPosition(_b); _b.sub(_a).normalize();
   _q.setFromUnitVectors(_b, dir); osso.getWorldQuaternion(_qo); _q.multiply(_qo); osso.parent.getWorldQuaternion(_qp); _qp.invert().multiply(_q); osso.quaternion.slerp(_qp, k); osso.updateMatrixWorld(true); }
 function atualizarPecas() {
-  extras.visible = astro.g.visible && !!ASTRO;
+  extras.visible = astro.g.visible && !!ASTRO && !fpAtivo();
   if (!ASTRO) { capacete.matrix.makeTranslation(astro.x, astro.y + 1.6, astro.z); return; }
   const sk = ASTRO.malha;
   for (const p of PECAS) { _m4.multiplyMatrices(sk.matrixWorld, sk.bindMatrixInverse).multiply(p.osso.matrixWorld).multiply(sk.skeleton.boneInverses[p.i]).multiply(sk.bindMatrix).multiply(p.rest); p.obj.matrix.copy(_m4); p.obj.matrixWorldNeedsUpdate = true; }
@@ -4178,7 +4273,17 @@ const FERR = [
   { id: 'furacao', nome: 'Furacão Galáctico', desc: 'Um tornado de bolso que limpa tudo em volta.', r: 4.8, p: 5.5, nivel: 5, preco: 90000 }];
 const MOCH = [{ cap: 20, preco: 0, nome: 'Mochila pequena' },  { cap: 60, preco: 100, nome: 'Mochila média' }, { cap: 160, preco: 500, nome: 'Mochila grande' }, { cap: 450, preco: 2200, nome: 'Tanque de poeira' }, { cap: 1200, preco: 8000, nome: 'Tanque duplo' }, { cap: 4000, preco: 26000, nome: 'Contêiner espacial' }, { cap: 15000, preco: 80000, nome: 'Mega Contêiner' }];
 const EXTRA = [{ id: 'voo', nome: 'Mochila a Jato', desc: 'Pule e segure o PULAR no ar para voar um pouquinho.', preco: 2500 }, { id: 'radar', nome: 'Radar de Tesouros', desc: 'Mostra no mapa (pontinhos amarelos) onde estão as coisas escondidas.', preco: 1500 }, { id: 'botas', nome: 'Botas Saltadoras', desc: 'Pulos mais altos e corrida mais rápida.', preco: 300 }, { id: 'tele', nome: 'Volta Rápida', desc: 'Botão BASE (ou tecla B) leva você para a base na hora.', preco: 150 }];
-function montarFerramenta(id) { while (mao.children.length) mao.remove(mao.children[0]); const g = new THREE.Group(); mao.add(g);
+// 1ª pessoa: a ferramenta, a luva e a manga do traje aparecem na frente da câmera
+const FP = { g: new THREE.Group(), ferr: new THREE.Group(), L: 0.4, mira: [0, 0], cabecas: [] };
+cena.add(FP.g); FP.g.add(FP.ferr); FP.g.visible = false;
+FP.braco = add(new THREE.CylinderGeometry(0.042, 0.062, 1, 16).translate(0, 0.5, 0), traje, 0, 0, 0, FP.g);
+FP.punho = add(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 18), trajeEsc, 0, 0, 0, FP.g);
+FP.luva = add(new THREE.SphereGeometry(0.038, 18, 12), trajeEsc, 0, 0, 0, FP.g); FP.luva.scale.set(1.2, 1.6, 1.05);
+function montarFerramenta(id) { while (mao.children.length) mao.remove(mao.children[0]); const g = new THREE.Group(); mao.add(g); fazFerr(id, g); montarFP(id); }
+function montarFP(id) { while (FP.ferr.children.length) FP.ferr.remove(FP.ferr.children[0]); fazFerr(id, FP.ferr); let lo = 0;
+  FP.ferr.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); lo = Math.min(lo, o.position.y + o.geometry.boundingBox.min.y); } }); FP.L = Math.max(0.3, -lo);
+  FP.cabecas = ['escova', 'escovao', 'aspirador'].includes(id) ? FP.ferr.children.filter(o => o.isMesh && o.geometry.type === 'BoxGeometry' && o.position.y < -FP.L * 0.6) : []; }
+function fazFerr(id, g) {
   const cabo = (L, r, cor) => add(new THREE.CylinderGeometry(r, r, L, 10), std({ color: cor, roughness: 0.5 }), 0, -L / 2, 0, g);
   if (id === 'escova') { cabo(0.32, 0.018, 0x47b3ff); add(new THREE.BoxGeometry(0.05, 0.05, 0.1), std({ color: 0xffffff, roughness: 0.9 }), 0, -0.33, 0.04, g); }
   if (id === 'escovao') { cabo(0.9, 0.025, 0xc9864a); add(new THREE.BoxGeometry(0.35, 0.06, 0.12), std({ color: 0x8a5a2a }), 0, -0.9, 0, g); add(new THREE.BoxGeometry(0.33, 0.07, 0.1), std({ color: 0xf2d38a, roughness: 1 }), 0, -0.96, 0, g); }
@@ -4406,12 +4511,17 @@ function desenharMapa() { const d = mapaImg.data; for (let y = 0; y < 132; y++) 
 
 // ===================== LIMPAR =====================
 let mascaraMudou = false, mudouT = 0;
-function limpar(cx, cz, raio, rem) { const i0 = idx(cx - raio, cz - raio), i1 = idx(cx + raio, cz + raio), c0 = i0 % N, c1 = i1 % N, l0 = (i0 / N) | 0, l1 = (i1 / N) | 0, r2 = raio * raio; let kg = 0;
-  for (let l = l0; l <= l1; l++) for (let c = c0; c <= c1; c++) { const x = (c + 0.5) * TX - TAM / 2, z = (l + 0.5) * TX - TAM / 2, d2 = (x - cx) ** 2 + (z - cz) ** 2; if (d2 > r2) continue; const k = l * N + c, t = RESTO[k]; if (t <= 0 || !LIMPAVEL[k]) continue;
-    const nt = Math.max(0, t - rem * (1 - 0.55 * d2 / r2)), tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) { sujos--; const q = (l >> 3) * NC + (c >> 3); if (CSUJ[q] > 0) CSUJ[q]--; if (CSUJ[q] <= CLIM[q] && !CEL[q] && CTOT[q] >= 8) completar(q); } MASC[k] = m; if (m === 0) RESTO[k] = 0; }
-  if (kg > 0) mascaraMudou = true; return kg; }
+function limpar(cx, cz, raio, rem) { const i0 = idx(cx - raio, cz - raio), i1 = idx(cx + raio, cz + raio), c0 = i0 % N, c1 = i1 % N, l0 = (i0 / N) | 0, l1 = (i1 / N) | 0, r2 = raio * raio; let kg = 0, mexeuF = false;
+  for (let l = l0; l <= l1; l++) for (let c = c0; c <= c1; c++) { const k = l * N + c, t = RESTO[k]; if (t <= 0 || !LIMPAVEL[k]) continue;
+    // cada quadradinho do jogo tem 16 fininhos de 8 cm: a ferramenta limpa os fininhos que estão dentro do círculo
+    const e = ESP[k], dose = rem * 255 / e; let soma = 0, mexeu = false;
+    for (let fl = l * 4; fl < l * 4 + 4; fl++) { const dz2 = ((fl + 0.5) * TXF - TAM / 2 - cz) ** 2; for (let fc = c * 4; fc < c * 4 + 4; fc++) { const f = fl * NF + fc; let v = FINA[f];
+      if (v > 0) { const d2 = ((fc + 0.5) * TXF - TAM / 2 - cx) ** 2 + dz2; if (d2 <= r2) { v = Math.floor(v - dose * (1 - 0.55 * d2 / r2) + Math.random()); if (v < 3) v = 0; FINA[f] = v; mexeu = true; } } soma += v; } }
+    if (!mexeu) continue; mexeuF = true;
+    const nt = Math.min(t, e * soma / 4080), tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) { sujos--; const q = (l >> 3) * NC + (c >> 3); if (CSUJ[q] > 0) CSUJ[q]--; if (CSUJ[q] <= CLIM[q] && !CEL[q] && CTOT[q] >= 8) completar(q); } MASC[k] = m; if (m === 0) RESTO[k] = 0; }
+  if (mexeuF) { marcarFina(c0 * 4, l0 * 4, c1 * 4 + 3, l1 * 4 + 3); mascaraMudou = true; } return kg; }
 function espacoMochila() { return Math.max(0, capacidade() - est.kg); }
-function pontoFerr() { const f = ferrAtual(), fr = 0.75 + f.r * 0.45; return [astro.x + Math.sin(astro.rot) * fr, astro.z + Math.cos(astro.rot) * fr]; }
+function pontoFerr() { if (fpAtivo()) return FP.mira; const f = ferrAtual(), fr = 0.75 + f.r * 0.45; return [astro.x + Math.sin(astro.rot) * fr, astro.z + Math.cos(astro.rot) * fr]; }
 const marca = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthTest: false, depthWrite: false, toneMapped: false })); marca.renderOrder = 5; cena.add(marca);
 let bloqueado = false;
 function esfregar(dt) { const f = ferrAtual(), [cx, cz] = pontoFerr(), nv = nivelEm(cx, cz);
@@ -4427,6 +4537,16 @@ function esfregar(dt) { const f = ferrAtual(), [cx, cz] = pontoFerr(), nv = nive
 let puloToque = false;
 const J = { yaw: Math.PI, pitch: -0.28 }, teclas = new Set(); let travado = false, jogando = false, mouseEsq = false, esfToque = false, pedirAcao = false, pedirPulo = false, ultimoOlhar = 0;
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); teclas.add(k); if (!jogando) return; if (k === 'e') pedirAcao = true; if (k === ' ') { pedirPulo = true; e.preventDefault(); } if (k === 'b') voltarBase(); if (k === 'c' && $('loja').hidden && $('viagem').hidden) entrarSair(); if (k === 'escape' && !$('loja').hidden) fecharLoja(); if (k === 'escape' && !$('viagem').hidden) fecharViagem(); });
+// câmera: 3ª pessoa (atrás de você), 2ª pessoa (de frente para você) e 1ª pessoa (pelos seus olhos, com a escova na mão)
+let camModo = 3; try { camModo = +localStorage.getItem('faxina-cam') || 3; } catch (e) {} if (![1, 2, 3].includes(camModo)) camModo = 3;
+const NOME_CAM = { 3: '3ª pessoa: a câmera fica atrás de você', 2: '2ª pessoa: a câmera fica de frente para você', 1: '1ª pessoa: você vê pelos seus olhos, com a escova na mão!' };
+const fpAtivo = () => camModo === 1 && !carro.dentro && jogando && !window.__capa;
+function trocarCam(m, quieto) { camModo = m; try { localStorage.setItem('faxina-cam', String(m)); } catch (e) {}
+  document.querySelectorAll('#cam button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.cam === m)));
+  if (!quieto) { aviso(NOME_CAM[m] + (carro.dentro && m !== 3 ? ' (quando sair do carro)' : ''), '', 2.4); tom(520, 780, 0.08, 'sine', 0.04); } }
+document.querySelectorAll('#cam button').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); trocarCam(+b.dataset.cam); }); b.addEventListener('click', e => e.preventDefault()); });
+trocarCam(camModo, true);
+addEventListener('keydown', e => { if (!jogando || e.repeat || e.key.toLowerCase() !== 'v' || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return; trocarCam(camModo === 3 ? 2 : camModo === 2 ? 1 : 3); });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => { teclas.clear(); mouseEsq = false; });
 function prender() { if (toque || travado || !canvas.requestPointerLock) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 function soltarMouse() { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
@@ -4493,7 +4613,7 @@ function chuva() { aviso('Chuva de meteoros! Caiu poeira nova na Lua!', 'ruim', 
   voando.push({ s, de: V3(x + rr(-80, 80), 120, z - 140), para: V3(x, hBase(x, z), z), t: -i * 0.8, x, z }); } }
 function atualizarMeteoros(dt) { for (let i = voando.length - 1; i >= 0; i--) { const m = voando[i]; m.t += dt / 2.2; if (m.t < 0) { m.s.visible = false; continue; } m.s.visible = true; m.s.position.lerpVectors(m.de, m.para, Math.min(1, m.t));
   if (m.t >= 1) { cena.remove(m.s); voando.splice(i, 1); const monte = { x: m.x, z: m.z, h: rr(1.0, 1.6), r: rr(2.5, 3.5) }; est.meteoros.push(monte); somarMonte(monte);
-    const r3 = monte.r * 2.6; for (let l = idx(0, m.z - r3) / N | 0; l <= (idx(0, m.z + r3) / N | 0); l++) for (let c = idx(m.x - r3, 0) % N; c <= idx(m.x + r3, 0) % N; c++) { const k = l * N + c, x = (c + 0.5) * TX - TAM / 2, z = (l + 0.5) * TX - TAM / 2; if (Math.hypot(x - m.x, z - m.z) < monte.r * 1.6 && LIMPAVEL[k]) { if (MASC[k] <= SUJO) sujos++; RESTO[k] = ESP[k]; MASC[k] = 255; } ESP8[k] = Math.round(ESP[k] / 3.2 * 255); }
+    const r3 = monte.r * 2.6; for (let l = idx(0, m.z - r3) / N | 0; l <= (idx(0, m.z + r3) / N | 0); l++) for (let c = idx(m.x - r3, 0) % N; c <= idx(m.x + r3, 0) % N; c++) { const k = l * N + c, x = (c + 0.5) * TX - TAM / 2, z = (l + 0.5) * TX - TAM / 2; if (Math.hypot(x - m.x, z - m.z) < monte.r * 1.6 && LIMPAVEL[k]) { if (MASC[k] <= SUJO) sujos++; RESTO[k] = ESP[k]; MASC[k] = 255; finaEnche(k); } ESP8[k] = Math.round(ESP[k] / 3.2 * 255); }
     texEsp.needsUpdate = true; mascaraMudou = true; recontarCelas(); for (let k = 0; k < 30; k++) soltarPo(m.x, hBase(m.x, m.z), m.z, 3, 0xffa060); tom(90, 40, 0.6, 'sawtooth', 0.12); } } }
 
 // ===================== BASE POR DENTRO, MELHORIAS, IA E CONSTRUÇÕES =====================
@@ -4639,7 +4759,7 @@ function fazRobo(esc, olhoCor = 0x59e6ff) { const g = new THREE.Group();
     spots: [{ x: 0, z: D / 2 - 1.0, r: 1.0, txt: 'Sair da casa', curto: 'SAIR', fn: () => sair() }, { x: -W / 2 + 2.6, z: -D / 2 + 1.7, r: 1.2, txt: 'Dormir na cama', curto: 'DORMIR', fn: () => dormir() }] }; }
 
 // ---------- entrar e sair ----------
-const MANTER = new Set([astro.g, extras, sol, sol.target, hemi, terraLuz, ...Object.values(SALAS).map(s => s.g)]), SOL_IN = V3(0.3, 1, 0.42).normalize();
+const MANTER = new Set([astro.g, extras, sol, sol.target, hemi, terraLuz, FP.g, pertoM, pedrinhas, ...Object.values(SALAS).map(s => s.g)]), SOL_IN = V3(0.3, 1, 0.42).normalize();
 let FORA = [], fundoFora = null;
 function entrar(qual, volta) { if (INT.dentro || !jogando) return; if (carro.dentro) { aviso('Saia do carro primeiro.'); return; }
   $('fade').classList.add('ver'); tom(500, 900, 0.25, 'sine', 0.07); tom(900, 600, 0.3, 'sine', 0.05, 0.2);
@@ -4891,11 +5011,46 @@ function comecar() { iniciarAudio(); $('menu').hidden = true; jogando = true; do
   aviso(toque ? 'Segure ESFREGAR para limpar a poeira!' : 'Segure o botão do mouse para esfregar a poeira!', '', 4); }
 $('b-jogar').addEventListener('click', comecar);
 $('vit-ok').addEventListener('click', () => { $('vitoria').hidden = true; jogando = true; prender(); });
-carregar(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); if (nv('robo')) criarFaxi(); criarAspirador();
+carregar(); finaDoJogo(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); if (nv('robo')) criarFaxi(); criarAspirador();
 if (FI) $('capa').hidden = true; else $('menu').querySelector('h1').classList.add('sr');
 if (FI) { $('menu').querySelector('h1').innerHTML = `Faxina<br>${FASE.prep} <span>${FASE.nome}</span>`; document.title = `Faxina ${FASE.prep} ${FASE.nome}`; }
 $('vitoria').querySelector('h1').innerHTML = `${NOME_FASE} está <span>brilhando!</span>`;
 try { if (sessionStorage.getItem('faxina-auto')) { sessionStorage.removeItem('faxina-auto'); setTimeout(() => { comecar(); aviso(`Bem-vindo ${FASE.prep === 'em' ? 'a' : FASE.prep === 'no' ? 'ao' : 'à'} ${FASE.nome}!`, 'ouro', 4); }, 200); } } catch (e) {} astro.y = altura(astro.x, astro.z);
+
+// ===================== 1ª PESSOA =====================
+// altura dos olhos: agacha quando a ferramenta é curtinha (a escova de dentes) e balança um pouco ao andar
+function olhoFP() { return 1.58 - astro.esfregando * clamp(1.2 - FP.L, 0, 0.84) + (astro.chao ? astro.andar * Math.abs(Math.sin(astro.fase)) * 0.04 : 0); }
+// onde a ferramenta encosta no chão: no meio da tela, mas só até onde o braço alcança (é ali que limpa)
+const OMB = { f: 0.22, d: 0.24, y: 0.36 }, alcance = L => L * 0.82 + 0.7; // ombro: um pouco à frente, à direita e abaixo dos olhos
+function calcMira() { const f = ferrAtual(), cp = Math.cos(J.pitch), sp = Math.sin(J.pitch), fx = -Math.sin(J.yaw), fz = -Math.cos(J.yaw), olho = Math.max(0.3, astro.y + olhoFP() - altura(astro.x, astro.z));
+  const Lr = alcance(FP.L), dy = Math.max(0.1, olho - OMB.y - 0.06), hm2 = Math.max(OMB.d * OMB.d + 0.01, Lr * Lr - dy * dy), max = Math.min(0.75 + f.r * 0.45 + 0.6, OMB.f + Math.sqrt(hm2 - OMB.d * OMB.d));
+  const d = clamp((sp < -0.06 ? olho * cp / -sp : max) + 0.1, 0.45, Math.max(0.45, max)); FP.mira[0] = astro.x + fx * d; FP.mira[1] = astro.z + fz * d; }
+const Y_UP = V3(0, 1, 0), _fc = V3(), _fr = V3(), _fu = V3(), _ff = V3(), _hd = V3(), _hr = V3(), _ss = V3(), _uu = V3(), _ur = V3(), _gp = V3(), _ox = V3(), _oz = V3(), _mb = new THREE.Matrix4();
+function atualizarFP() { const on = fpAtivo(); FP.g.visible = on; if (!on) return;
+  camera.updateMatrixWorld(); const e = camera.matrixWorld.elements; _fr.set(e[0], e[1], e[2]); _fu.set(e[4], e[5], e[6]); _ff.set(-e[8], -e[9], -e[10]); _fc.setFromMatrixPosition(camera.matrixWorld);
+  const k = astro.esfregando, L = FP.L, w = tempoTotal * 13, bob = astro.chao ? astro.andar * Math.sin(astro.fase * 2) : 0;
+  // parada: na mão, embaixo à direita, apontando para a frente e para baixo
+  const tL = clamp((L - 0.4) / 0.9, 0, 1);
+  _gp.copy(_fc).addScaledVector(_fr, 0.25 + bob * 0.012).addScaledVector(_fu, -0.25 + Math.abs(bob) * 0.02).addScaledVector(_ff, 0.5);
+  _ur.copy(_ff).multiplyScalar(-(0.9 - 0.1 * tL)).addScaledVector(_fu, 0.3 + 0.22 * tL).addScaledVector(_fr, 0.24).normalize(); _hr.copy(_gp).addScaledVector(_ur, -L * 0.95);
+  // esfregando: a ponta da ferramenta encosta no chão e vai e volta
+  const [mx, mz] = FP.mira, fx = -Math.sin(J.yaw), fz = -Math.cos(J.yaw); _ss.set(astro.x + fx * OMB.f + Math.cos(J.yaw) * OMB.d, _fc.y - OMB.y, astro.z + fz * OMB.f - Math.sin(J.yaw) * OMB.d);
+  const Lr = alcance(L), dy = Math.max(0.1, _ss.y - altVis(mx, mz)), hm = Math.sqrt(Math.max(0.04, Lr * Lr - dy * dy));
+  let hx = mx - _ss.x, hz = mz - _ss.z; const hh = Math.hypot(hx, hz); if (hh > hm) { hx *= hm / hh; hz *= hm / hh; }
+  const vai = Math.sin(w) * 0.12, lado = Math.cos(w) * 0.05; _hd.x = _ss.x + hx + fx * vai + fz * lado; _hd.z = _ss.z + hz + fz * vai - fx * lado; _hd.y = altVis(_hd.x, _hd.z) + 0.03;
+  _uu.copy(_ss).sub(_hd); const dS = _uu.length(); _uu.divideScalar(dS); _uu.x += Math.cos(J.yaw) * 0.55; _uu.z -= Math.sin(J.yaw) * 0.55; _uu.normalize(); // cabo inclinado para a direita: dá para ver a escova do lado da mão
+  _hd.lerpVectors(_hr, _hd, k); _uu.lerpVectors(_ur, _uu, k).normalize();
+  const gd = L * 0.95 + (Math.min(L * 0.82, Math.max(0.15, dS - 0.1)) - L * 0.95) * k;
+  // a ferramenta (a cabeça embaixo, o cabo subindo para a mão)
+  _ox.copy(_fr).addScaledVector(_uu, -_fr.dot(_uu)).normalize(); _oz.crossVectors(_ox, _uu); _mb.makeBasis(_ox, _uu, _oz);
+  FP.ferr.quaternion.setFromRotationMatrix(_mb); FP.ferr.position.copy(_hd).addScaledVector(_uu, L);
+  const incl = Math.acos(clamp(_uu.y, -1, 1)) * k; for (const c of FP.cabecas) c.rotation.x = -incl;
+  // luva segurando o cabo e a manga do traje vindo do ombro (fora da tela)
+  _gp.copy(_hd).addScaledVector(_uu, gd); FP.luva.position.copy(_gp); FP.luva.quaternion.copy(FP.ferr.quaternion);
+  _ss.copy(_fc).addScaledVector(_fr, 0.48).addScaledVector(_fu, -0.44).addScaledVector(_ff, -0.1);
+  _uu.copy(_gp).sub(_ss); const lb = _uu.length(); _uu.divideScalar(lb);
+  FP.braco.position.copy(_ss); FP.braco.quaternion.setFromUnitVectors(Y_UP, _uu); FP.braco.scale.set(1, Math.max(0.1, lb - 0.05), 1);
+  FP.punho.position.copy(_gp).addScaledVector(_uu, -0.1); FP.punho.quaternion.copy(FP.braco.quaternion); }
 
 // ===================== LAÇO =====================
 const H_ = V3(); let antes = performance.now(), salvarT = 0, mapaT = 0, revelarT = 0, perto = null, tempoTotal = 0, cam = { dist: 4.6 };
@@ -4904,7 +5059,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
   const w = innerWidth, h = innerHeight; if (canvas.width !== Math.floor(w * Rd.getPixelRatio()) || canvas.height !== Math.floor(h * Rd.getPixelRatio())) { Rd.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   const ativo = jogando && semTela();
   // andar
-  let f = 0, s = 0; if (ativo) { if (teclas.has('w') || teclas.has('arrowup')) f++; if (teclas.has('s') || teclas.has('arrowdown')) f--; if (teclas.has('d') || teclas.has('arrowright')) s++; if (teclas.has('a') || teclas.has('arrowleft')) s--; f -= joy.dy; s += joy.dx; }
+  let f = 0, s = 0; if (ativo) { if (teclas.has('w') || teclas.has('arrowup')) f++; if (teclas.has('s') || teclas.has('arrowdown')) f--; if (teclas.has('d') || teclas.has('arrowright')) s++; if (teclas.has('a') || teclas.has('arrowleft')) s--; f -= joy.dy; s += joy.dx; if (camModo === 2 && !carro.dentro) s = -s; } // em 2ª pessoa a câmera olha para você, então direita e esquerda trocam
   let mag = Math.hypot(f, s); if (mag > 1) { f /= mag; s /= mag; mag = 1; }
   const botas = est.extras.includes('botas'), esfAtivo = ativo && !carro.dentro && !INT.dentro && !OBRA.mod && (mouseEsq || esfToque || teclas.has('f')), corre = (teclas.has('shift') || joy.correr) && !esfAtivo;
   const vel = (corre ? 5.5 : 3.0) * (botas ? 1.3 : 1) * botasK() * (esfAtivo ? 0.55 : 1), sy = Math.sin(J.yaw), cy = Math.cos(J.yaw);
@@ -4914,6 +5069,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
   let nx = astro.x + dx, nz = astro.z + dz; if (INT.dentro) { [nx, nz] = moverDentro(nx, nz); astro.x = nx; astro.z = nz; } else { const dn = Math.hypot(nx, nz); if (dn > RAIO_JOGO) { nx *= RAIO_JOGO / dn; nz *= RAIO_JOGO / dn; if (carro.dentro) carro.vel *= 0.9; }
   if (!BLOQ.some(([bx, bz, r]) => Math.hypot(nx - bx, nz - bz) < r + (carro.dentro ? vAtual().col : 0.35))) { astro.x = nx; astro.z = nz; } else if (carro.dentro) { carro.vel *= -0.3; tom(120, 60, 0.2, 'square', 0.05); } }
   if (carro.dentro) { carro.x = astro.x; carro.z = astro.z; astro.rot = carro.rot; } else if (esfAtivo) astro.rot += angDif(astro.rot, Math.atan2(-sy, -cy)) * Math.min(1, dt * 10); else if (mag > 0.1) astro.rot += angDif(astro.rot, Math.atan2(dx, dz)) * Math.min(1, dt * 10);
+  if (fpAtivo()) astro.rot = J.yaw + Math.PI; // em 1ª pessoa você sempre olha para onde a câmera olha
   const chaoY = INT.dentro ? SALAS[INT.dentro].y0 : altura(astro.x, astro.z);
   if (pedirPulo && astro.chao && ativo && !carro.dentro) { astro.vy = botas ? 4.3 : 3.1; astro.chao = false; tom(180, 260, 0.15, 'sine', 0.05); } pedirPulo = false;
   if (astro.chao) astro.combust = 2.5; else if (ativo && !carro.dentro && est.extras.includes('voo') && (teclas.has(' ') || puloToque) && (astro.combust || 0) > 0) { astro.combust -= dt; astro.vy = Math.min(3.2, astro.vy + 5.2 * dt); if (Math.random() < 0.7) soltarPo(astro.x - Math.sin(astro.rot) * 0.4, astro.y + 0.7, astro.z - Math.cos(astro.rot) * 0.4, 0.3, 0x6ad1ff); }
@@ -4921,17 +5077,18 @@ function quadro(agora) { requestAnimationFrame(quadro);
   if (astro.chao && astro.y < chaoY + 0.4) astro.y = chaoY; if (INT.dentro && astro.y > SALAS[INT.dentro].y0 + SALAS[INT.dentro].h - 1.85) { astro.y = SALAS[INT.dentro].y0 + SALAS[INT.dentro].h - 1.85; astro.vy = Math.min(0, astro.vy); }
   astro.andar += ((mag > 0.1 ? 1 : 0) - astro.andar) * Math.min(1, dt * 8); astro.fase += dt * vel * mag * 1.6;
   astro.esfregando += ((esfAtivo ? 1 : 0) - astro.esfregando) * Math.min(1, dt * 10);
+  if (fpAtivo()) calcMira();
   // limpar
   let kgAgora = 0; if (esfAtivo) kgAgora = esfregar(dt); else if (ativo && carro.dentro && Math.abs(carro.vel) > 0.3) kgAgora = varrer(dt); else bloqueado = false;
   { const varre = carro.dentro, [mx, mz, fr] = varre ? pontoVarre() : [...pontoFerr(), ferrAtual().r * imaK()], foraBase = Math.hypot(mx, mz) > BASE_R; marca.visible = jogando && foraBase && !INT.dentro && !OBRA.mod && (!carro.dentro || varre); marca.position.set(mx, altura(mx, mz) + 0.08, mz); marca.scale.setScalar(fr);
     marca.material.color.setHex(bloqueado ? 0xff6b5e : 0xffffff); marca.material.opacity = esfAtivo || kgAgora > 0 ? 0.55 + 0.2 * Math.sin(tempoTotal * 12) : 0.18; }
   for (const p of pets) { if (espacoMochila() > 0.001 && Math.hypot(p.g.position.x, p.g.position.z) > BASE_R && nivelEm(p.g.position.x, p.g.position.z) <= 3) { const k = Math.min(espacoMochila(), limpar(p.g.position.x, p.g.position.z, 1.0, 0.12 * dt)); est.kg += k; if (k > 0 && Math.random() < 0.15) soltarPo(p.g.position.x, p.g.position.y - 0.6, p.g.position.z, 0.5); } }
   if (somEsf) { somEsf.g.gain.setTargetAtTime(kgAgora > 0 ? 0.08 + ferrAtual().r * 0.02 : 0.0001, AC.currentTime, 0.05); somEsf.f.frequency.value = carro.dentro && vAtual().bocais ? 520 : est.ferr === 'aspirador' || est.ferr === 'jato' ? 700 : 2400 + Math.sin(tempoTotal * 18) * 600; }
-  mudouT += dt; if (mascaraMudou && mudouT > 0.05) { texMasc.needsUpdate = true; mascaraMudou = false; mudouT = 0; }
+  mudouT += dt; if (mascaraMudou && mudouT > 0.05) { texMasc.needsUpdate = true; enviarFina(); mascaraMudou = false; mudouT = 0; }
   // corpo do astronauta (animação de gente de verdade; no ar fica flutuando devagar, como na Lua)
   astro.g.position.set(astro.x, astro.y, astro.z); astro.g.rotation.y = astro.rot;
   const esf = astro.esfregando;
-  corpo.rotation.x = 0.12 * esf;
+  corpo.rotation.x = 0.12 * esf; corpo.visible = !fpAtivo();
   if (ASTRO) {
     const v = vel * mag * (astro.andar > 0.3 ? 1 : 0);
     if (!astro.chao) ASTRO.ac[ASTRO.atual].timeScale = 0.35; else if (v < 0.25) animAstro('Idle', 1); else if (v < 3.6) animAstro('Walk', clamp(v / 1.6, 0.6, 2)); else animAstro('Run', clamp(v / 4.6, 0.8, 1.6));
@@ -4965,10 +5122,18 @@ function quadro(agora) { requestAnimationFrame(quadro);
   atualizarExtras(dt); atualizarPo(dt);
   // câmera atrás do astronauta
   astro.g.updateMatrixWorld(true); capacete.getWorldPosition(H_); const cpt = Math.cos(J.pitch), dX = -Math.sin(J.yaw) * cpt, dY = Math.sin(J.pitch), dZ = -Math.cos(J.yaw) * cpt;
-  const alvoY = H_.y + 0.35; cam.dist += ((carro.dentro ? vAtual().cam : INT.dentro ? 2.9 : 4.6) - cam.dist) * Math.min(1, dt * 3); let dd = cam.dist; camera.position.set(H_.x - dX * dd + Math.cos(J.yaw) * 0.45, alvoY - dY * dd, H_.z - dZ * dd - Math.sin(J.yaw) * 0.45);
-  if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
-  camera.rotation.set(J.pitch, J.yaw, 0);
+  const alvoY = H_.y + 0.35, modoCam = carro.dentro ? 3 : camModo; cam.dist += ((carro.dentro ? vAtual().cam : INT.dentro ? 2.9 : 4.6) - cam.dist) * Math.min(1, dt * 3);
+  if (modoCam === 1) { // 1ª pessoa: a câmera é o seu capacete
+    camera.position.set(astro.x - Math.sin(J.yaw) * 0.1, astro.y + olhoFP(), astro.z - Math.cos(J.yaw) * 0.1); if (INT.dentro) camDentro(); camera.rotation.set(J.pitch, J.yaw, 0); }
+  else if (modoCam === 2) { // 2ª pessoa: a câmera fica na sua frente, olhando para você
+    const d2 = INT.dentro ? 2.4 : 3.4; camera.position.set(H_.x + dX * d2, alvoY - dY * d2, H_.z + dZ * d2);
+    if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
+    camera.lookAt(H_.x, H_.y + 0.05, H_.z); }
+  else { let dd = cam.dist; camera.position.set(H_.x - dX * dd + Math.cos(J.yaw) * 0.45, alvoY - dY * dd, H_.z - dZ * dd - Math.sin(J.yaw) * 0.45);
+    if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
+    camera.rotation.set(J.pitch, J.yaw, 0); }
   if (window.__capa) { camera.position.fromArray(window.__capa.pos); camera.lookAt(...window.__capa.alvo); }
+  atualizarFP(); atualizarPerto(dt);
   // sol e sombra seguem você
   sol.position.set(astro.x, astro.y, astro.z).addScaledVector(INT.dentro ? SOL_IN : SOL_DIR, INT.dentro ? 30 : 70); sol.target.position.set(astro.x, astro.y, astro.z);
   // HUD
@@ -4979,6 +5144,6 @@ function quadro(agora) { requestAnimationFrame(quadro);
   Rd.render(cena, camera);
 }
 requestAnimationFrame(quadro);
-window.__lua = { cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
+window.__lua = { finaDoJogo, FINA, fidx, trocarCam, get camModo() { return camModo; }, FP, pertoM, pedrinhas, altVis, cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
 })();
 </script>
