@@ -169,6 +169,7 @@ function aviso(texto, tipo = 'info', ms = 4000, botoes) {
   return { el: a, texto: s => { t.textContent = s; }, fechar };
 }
 function msgErro(e) {
+  if (e && e.ryan) return e.message; // mensagem que já veio pronta do programa Ryan OS
   const n = e && e.name;
   if (n === 'NotAllowedError' || n === 'SecurityError') return 'O navegador não deu permissão. Abra o pendrive de novo (botão "Abrir meu pendrive").';
   if (n === 'NotFoundError') return 'Não achei o arquivo ou a pasta. O pendrive foi tirado? Clique em Atualizar.';
@@ -467,7 +468,7 @@ function alternarTelaCheia() {
   else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => aviso('O navegador não deixou entrar em tela cheia. Aperte a tecla F11.', 'info', 5000));
 }
 document.addEventListener('fullscreenchange', () => {
-  const b = $('#b-cheia'), c = !!document.fullscreenElement;
+  const b = $('#b-cheia'), c = !!document.fullscreenElement || !!window.__cheiaNativa;
   b.innerHTML = si(c ? 'sairCheia' : 'cheia'); b.title = c ? 'Sair da tela cheia' : 'Tela cheia'; b.setAttribute('aria-label', b.title);
 });
 
@@ -592,6 +593,7 @@ function desligar() {
   const sujos = [...JANS].filter(j => j.o.sujo && j.o.sujo());
   const fim = () => {
     for (const j of [...JANS]) j.fechar(true);
+    if (window.ryanNativo) { window.ryanNativo.sair(); return; } // programa Ryan OS: fecha de verdade
     const d = h('div', { id: 'desligado' }, h('div', null, h('span', { html: ic('logo') }), h('h1', { text: `Até logo, ${CFG.nome || 'Ryan'}!` }), h('p', { text: 'Pode desligar o computador. Para fechar o navegador, aperte Alt + F4.' }), bt('desligar', 'Ligar de novo', () => location.reload(), 'pri grande')));
     d.querySelector('svg').style.cssText = 'width:90px;height:90px';
     document.body.append(d);
