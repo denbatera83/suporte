@@ -173,6 +173,37 @@ const gravarSalvo = t => { if (typeof t === 'string' && t.length < 64 * 1024 * 1
 ipcMain.on('salvo-gravar', (ev, t) => { try { gravarSalvo(t); } catch (e) {} });
 ipcMain.on('salvo-gravar-ja', (ev, t) => { try { gravarSalvo(t); } catch (e) {} ev.returnValue = true; });
 
+// ---------- Ryan Navegador (sites dentro do Ryan OS; login guardado no pendrive) ----------
+const NETFLIX = /netflix|nflx/i;
+function navegadorSeguro() {
+  const sn = session.fromPartition('persist:navegador'); // fica em RyanOS/dados (pendrive)
+  sn.setUserAgent(sn.getUserAgent().replace(/\s(Electron|ryanos|ryan-os)\/\S+/gi, ''));
+  sn.setPermissionRequestHandler((wc, perm, ok) => ok(['fullscreen', 'clipboard-sanitized-write'].includes(perm)));
+  sn.on('will-download', e => e.preventDefault()); // nada é baixado para o computador
+  // Netflix bloqueada; Google sempre com Busca Segura
+  sn.webRequest.onBeforeRequest({ urls: ['*://*.netflix.com/*', '*://netflix.com/*', '*://*.nflxvideo.net/*', '*://*.google.com/search*', '*://*.google.com.br/search*'] }, (d, cb) => {
+    if (NETFLIX.test(new URL(d.url).hostname)) return cb({ cancel: true });
+    if (/\/search\?/.test(d.url) && !/[?&]safe=active/.test(d.url)) return cb({ redirectURL: d.url + '&safe=active' });
+    cb({});
+  });
+  // YouTube com Modo Restrito
+  sn.webRequest.onBeforeSendHeaders({ urls: ['*://*.youtube.com/*', '*://youtube.com/*', '*://*.youtube-nocookie.com/*', '*://youtubei.googleapis.com/*'] }, (d, cb) => {
+    d.requestHeaders['YouTube-Restrict'] = 'Moderate'; cb({ requestHeaders: d.requestHeaders });
+  });
+}
+app.on('web-contents-created', (ev, wc) => {
+  // a página do Ryan OS só pode criar <webview> do navegador, sem poderes especiais
+  wc.on('will-attach-webview', (e, prefs, params) => {
+    delete prefs.preload; prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webviewTag = false;
+    if (params.partition !== 'persist:navegador' || !/^(https?:|about:blank)/i.test(params.src || 'about:blank')) e.preventDefault();
+  });
+  if (wc.getType() !== 'webview') return;
+  const bloqueia = (e, url) => { if (!/^https?:/i.test(url) || NETFLIX.test(url)) e.preventDefault(); };
+  wc.on('will-navigate', bloqueia); wc.on('will-redirect', bloqueia);
+  // "abrir em nova janela" abre na mesma página do navegador
+  wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url) && !NETFLIX.test(url)) wc.loadURL(url).catch(() => {}); return { action: 'deny' }; });
+});
+
 // ---------- a janela ----------
 let jan = null, podeFechar = false, pedidoEm = 0;
 const ICONE = path.join(__dirname, 'icone.png');
@@ -181,10 +212,11 @@ function abrir() {
   const ses = session.fromPartition('persist:ryanos');
   ses.setPermissionRequestHandler((wc, perm, ok) => ok(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'clipboard-read', 'keyboardLock'].includes(perm)));
   ses.on('will-download', (e, item) => { item.setSavePath(path.join(TEMP, 'baixado-' + Date.now())); }); // nunca no computador
+  navegadorSeguro();
   jan = new BrowserWindow({
     width: 1280, height: 760, fullscreen: true, show: false, backgroundColor: '#05060f', autoHideMenuBar: true, title: 'Ryan OS',
     icon: fs.existsSync(ICONE) ? ICONE : undefined,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, partition: 'persist:ryanos', backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, partition: 'persist:ryanos', backgroundThrottling: false, webviewTag: true },
   });
   const pagina = [path.join(PASTA_RYAN, 'RyanOS.html'), path.join(__dirname, 'RyanOS.html')].find(p => fs.existsSync(p));
   jan.loadFile(pagina);

@@ -70,6 +70,7 @@ function ajustarRange(r) {
 function apertar() {
   const a = alvoEm(); if (!a) return;
   if (a.tagName === 'IFRAME') { entrarNoJogo(a); return; }
+  if (a.tagName === 'WEBVIEW') { PAD.wv = a; PAD.segurando = true; a.focus(); mouseWebview(a, 'mouseDown'); return; }
   if (a.closest('#teclado')) { const k = a.closest('button'); if (k) k.click(); return; }
   const r = a.closest('input[type=range]');
   if (r) { PAD.range = r; PAD.segurando = true; ajustarRange(r); return; }
@@ -82,6 +83,7 @@ function apertar() {
 function soltar() {
   if (!PAD.segurando) return;
   PAD.segurando = false;
+  if (PAD.wv) { mouseWebview(PAD.wv, 'mouseUp'); PAD.wv = null; return; }
   if (PAD.range) { PAD.range.dispatchEvent(new Event('change', { bubbles: true })); PAD.range = null; return; }
   const a = alvoEm() || document.body, a0 = PAD.alvo; PAD.alvo = null;
   evento('pointerup', a); evento('mouseup', a);
@@ -92,7 +94,12 @@ function soltar() {
 }
 function duploClique() { const a = alvoEm(); if (!a) return; evento('click', a); evento('dblclick', a, 0, { detail: 2 }); }
 function cliqueDireito() { const a = alvoEm(); if (!a) return; evento('contextmenu', a, 2); }
+function mouseWebview(w, tipo, extra) {
+  const r = w.getBoundingClientRect();
+  try { w.sendInputEvent(Object.assign({ type: tipo, x: Math.round(PAD.x - r.left), y: Math.round(PAD.y - r.top), button: 'left', clickCount: 1 }, extra || {})); } catch (e) {}
+}
 function rolar(dx, dy) {
+  { const a = alvoEm(); if (a && a.tagName === 'WEBVIEW') { mouseWebview(a, 'mouseWheel', { deltaX: -dx, deltaY: -dy, canScroll: true }); return; } }
   let el = alvoEm();
   while (el && el !== document.body) {
     const s = getComputedStyle(el);

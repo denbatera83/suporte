@@ -88,6 +88,7 @@ const IC = {
   calc: '<rect x="9" y="4" width="30" height="40" rx="6" fill="#2b3550"/><rect x="13" y="8" width="22" height="9" rx="2.5" fill="#9ef0c4"/><g fill="#6a7aa3"><rect x="13" y="21" width="6" height="5" rx="1.5"/><rect x="21" y="21" width="6" height="5" rx="1.5"/><rect x="13" y="28" width="6" height="5" rx="1.5"/><rect x="21" y="28" width="6" height="5" rx="1.5"/><rect x="13" y="35" width="6" height="5" rx="1.5"/><rect x="21" y="35" width="6" height="5" rx="1.5"/></g><rect x="29" y="21" width="6" height="19" rx="1.5" fill="#ff9f43"/>',
   musica: '<circle cx="24" cy="24" r="20" fill="#7c4dff"/><path d="M20 32V14l13-3.5v17" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="16.5" cy="32" r="4.2" fill="#fff"/><circle cx="29.5" cy="27.5" r="4.2" fill="#fff"/>',
   memoria: '<rect x="4" y="8" width="40" height="32" rx="8" fill="#22304f"/><path d="M11 31a13 13 0 0 1 26 0" stroke="#3a4a70" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M11 31a13 13 0 0 1 7-11.5" stroke="#43d17a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M24 31l-6.5-8" stroke="#ffc83d" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="31" r="3.2" fill="#ffc83d"/>',
+  navegador: '<circle cx="24" cy="24" r="19" fill="#2f6fe0"/><path d="M9 20c6 3 11-3 17 1s8 9 14 6M12 34c5-4 10 1 15-2s6-8 11-6" stroke="#5fd18b" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="24" cy="24" rx="23" ry="8" transform="rotate(-25 24 24)" fill="none" stroke="#ffc83d" stroke-width="2.6"/><path d="M38 6l1.6 3.6L43 11l-3.4 1.4L38 16l-1.6-3.6L33 11l3.4-1.4z" fill="#fff"/>',
   lixeira: '<path d="M12 15h24l-2.2 25.5a3 3 0 0 1-3 2.5H17.2a3 3 0 0 1-3-2.5z" fill="#7fa3d6"/><path d="M12 15h24l-.4 4.5H12.4z" fill="#5f84bd"/><rect x="8" y="9" width="32" height="6" rx="3" fill="#a9c4ec"/><rect x="19" y="5" width="10" height="5" rx="2.5" fill="#a9c4ec"/><g stroke="#4f72a8" stroke-width="2.4" stroke-linecap="round"><path d="M19 22v15"/><path d="M24 22v15"/><path d="M29 22v15"/></g>',
   lixeiraCheia: '<path d="M12 15h24l-2.2 25.5a3 3 0 0 1-3 2.5H17.2a3 3 0 0 1-3-2.5z" fill="#7fa3d6"/><path d="M14 13l6-7 5 4 4-5 6 8z" fill="#ffd36b"/><path d="M15 12.5l9-4.5 7 4.5z" fill="#f4f4f4"/><rect x="8" y="12" width="32" height="5" rx="2.5" fill="#a9c4ec"/><g stroke="#4f72a8" stroke-width="2.4" stroke-linecap="round"><path d="M19 22v15"/><path d="M24 22v15"/><path d="M29 22v15"/></g>',
   ajuda: '<circle cx="24" cy="24" r="20" fill="#2f9bff"/><path d="M18.5 18.5a5.6 5.6 0 1 1 7.8 5.2c-1.5.7-2.3 1.7-2.3 3.4v1.4" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="35" r="2.4" fill="#fff"/>',
@@ -402,6 +403,7 @@ const APPS = {
   desenho: { nome: 'Desenho', icone: 'desenho', abrir: a => abrirDesenho(a) },
   calc: { nome: 'Calculadora', icone: 'calc', abrir: () => abrirCalc() },
   musica: { nome: 'Música', icone: 'musica', abrir: a => abrirMusica(a) },
+  navegador: { nome: 'Ryan Navegador', icone: 'navegador', abrir: a => abrirNavegador(a) },
   lixeira: { nome: 'Lixeira', icone: 'lixeira', abrir: () => abrirLixeira() },
   memoria: { nome: 'Memória do Pendrive', icone: 'memoria', abrir: () => abrirMemoria() },
   config: { nome: 'Configurações', icone: 'config', abrir: () => abrirConfig() },
@@ -422,6 +424,7 @@ function montarMenu() {
   const grade = h('div', { class: 'menu-apps' });
   for (const id of Object.keys(APPS)) grade.append(h('button', { class: 'menu-app', type: 'button', html: ic(APPS[id].icone) + `<span>${esc(APPS[id].nome)}</span>`, onclick: () => abrirApp(id) }));
   m.append(grade);
+  if (typeof montarBusca === 'function') montarBusca(m, grade);
   const pe = h('div', { class: 'menu-pe' });
   pe.append(
     bt(document.fullscreenElement ? 'sairCheia' : 'cheia', document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', () => { fecharMenu(); alternarTelaCheia(); }),
@@ -436,9 +439,18 @@ function alternarMenu() { if ($('#menu').hidden) abrirMenu(); else fecharMenu();
 // navegar no menu Iniciar com as setas do teclado
 document.addEventListener('keydown', e => {
   const m = $('#menu'); if (m.hidden || !/^Arrow/.test(e.key)) return;
-  const bs = $$('button', m), i = bs.indexOf(document.activeElement); if (i < 0) return;
-  const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
-  const n = clamp(i + passo, 0, bs.length - 1); bs[n].focus(); e.preventDefault();
+  const a = document.activeElement; if (!a || !m.contains(a) || a.tagName === 'INPUT') return;
+  const naRes = !!a.closest('.menu-res'), naGrade = !!a.closest('.menu-apps');
+  const lista = naRes ? $$('.menu-r', m) : naGrade ? $$('.menu-app', m) : $$('.menu-pe button', m);
+  const i = lista.indexOf(a); if (i < 0) return;
+  const passo = naRes ? { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key] : naGrade ? { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key] : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: -99 }[e.key];
+  e.preventDefault();
+  if (i + passo < 0 && e.key === 'ArrowUp') {
+    if (!a.closest('.menu-pe')) { const c = $('.menu-busca', m); if (c) { c.focus(); return; } }
+    const g = $$('.menu-app', m).filter(b => b.offsetParent).pop(); if (g) { g.focus(); return; }
+  }
+  if (i + passo >= lista.length && e.key === 'ArrowDown' && !a.closest('.menu-pe')) { const p = $('.menu-pe button', m); if (p) { p.focus(); return; } }
+  lista[clamp(i + passo, 0, lista.length - 1)].focus();
 });
 
 // ---------- tela cheia ----------
