@@ -464,6 +464,7 @@ function abrirExplorador(arg) {
         { t: 'Recortar', ic: 'recortar', f: () => copiar('recortar'), off: !rw },
         it.pasta ? { t: 'Colar dentro desta pasta', ic: 'colar', f: () => colar(it.h), off: !rw || !AREA_TR.itens.length } : null,
         { t: 'Renomear', ic: 'renomear', f: () => renomear(), off: !rw || n !== 1 },
+        { t: 'Propriedades', ic: 'info', f: () => propriedades(it, atual()), off: n !== 1 },
         { t: 'Baixar uma cópia', ic: 'baixar', f: async () => baixar(it.nome, await lerArquivo(it.h)), off: it.pasta || n !== 1 },
         '-',
         { t: n > 1 ? `Mandar ${n} itens para a Lixeira` : 'Mandar para a Lixeira', ic: 'apagar', f: () => apagar(), off: !rw },

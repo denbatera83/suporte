@@ -160,6 +160,8 @@ function menuMesa(e) {
       '-',
       { t: 'Renomear', ic: 'renomear', f: () => renomearNaMesa(x), off: !rw },
       { t: 'Mandar para a Lixeira', ic: 'apagar', f: () => apagarDaMesa(x), off: !rw },
+      '-',
+      { t: 'Propriedades', ic: 'info', f: () => propriedades(x.arq, MESA.pasta) },
     ]);
     return;
   }
