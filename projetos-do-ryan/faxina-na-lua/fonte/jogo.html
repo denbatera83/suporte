@@ -97,7 +97,7 @@
   #ia-perg button { font-size: 16px; }
   #b-girar { width: 64px; height: 64px; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 112px); font-size: 12px; }
   #b-cancelar { width: 64px; height: 64px; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 186px); font-size: 10px; border-color: var(--perigo); }
-  body:not(.construindo) #b-girar, body:not(.construindo) #b-cancelar { display: none !important; }
+  body:not(.construindo):not(.martelo) #b-girar, body:not(.construindo) #b-cancelar { display: none !important; }
   body.dentro #b-esfregar, body.dentro #b-carro, body.construindo #b-esfregar, body.construindo #b-carro { display: none !important; }
   .estrela { color: var(--ouro); font-size: 24px; line-height: 1; text-shadow: 0 0 10px rgba(255,207,74,.6); }
   #pontos { font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -110,6 +110,22 @@
   #fade.ver { opacity: 1; }
   @media (max-height: 520px) { #mapa { width: 96px; height: 96px; } .mochila { width: 160px; } #moedas { font-size: 20px; } h1 { font-size: 56px; } .bloco p { font-size: 14px; } #b-base { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 146px); } }
   @media (prefers-reduced-motion: reduce) { #fade, #aviso { transition: none; } .ia-rosto i::before, .ia-rosto i::after { animation: none; } }
+  /* inventário e martelo */
+  #b-inv { pointer-events: auto; cursor: pointer; text-align: left; font: inherit; color: var(--tinta); }
+  #b-inv .inv-ic { font-size: 22px; line-height: 1; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .slot { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; background: rgba(20,26,42,.9); font-size: 15px; line-height: 1.15; text-align: center; }
+  .slot .i { font-size: 34px; line-height: 1.1; } .slot small { color: var(--suave); font-size: 12px; }
+  .slot[aria-pressed="true"] { border-color: var(--ouro); background: rgba(255,207,74,.2); color: var(--tinta); } .slot:disabled { opacity: .45; cursor: default; }
+  #mart { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom, 0px)); width: min(660px, calc(100vw - 32px)); display: grid; gap: 6px; justify-items: center; }
+  body.toque #mart { width: min(600px, calc(100vw - 330px)); min-width: 250px; }
+  #mart-dica { font-weight: 800; font-size: 14px; padding: 4px 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); max-width: 100%; text-align: center; }
+  #mart-dica.ruim { color: #ffc2bb; border-color: rgba(255,107,94,.7); }
+  #mart-abas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } #mart-abas button { padding: 4px 12px; font-size: 14px; border-radius: 99px; background: var(--vidro); }
+  #mart-pecas { position: relative; display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding: 6px; background: var(--vidro); border: 1px solid var(--linha); border-radius: 16px; scrollbar-width: thin; }
+  #mart-pecas button { flex: 0 0 auto; width: 76px; display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 12px; font-size: 12px; line-height: 1.15; }
+  #mart-pecas .i { font-size: 24px; line-height: 1.1; } #mart-pecas small { font-size: 11px; color: var(--ouro); } #mart-pecas button[aria-pressed="true"] small { color: #3a2600; } #mart-pecas button.tem { opacity: .6; }
+  body.martelo #prompt { top: auto; bottom: 160px; }
 </style>
 
 <canvas id="cena" aria-label="A Lua"></canvas>
@@ -117,7 +133,7 @@
   <div class="pilula"><span class="moeda"></span><span id="moedas">0</span></div>
   <div class="pilula"><span class="estrela" aria-hidden="true">★</span><span id="pontos">0</span><small id="quads"></small></div>
   <div class="pilula mochila" id="mochila"><div style="flex:1;min-width:0"><small>Mochila de poeira</small><b id="kg">0 / 20 kg</b><div class="barra"><i id="barra"></i></div></div></div>
-  <div class="pilula ferr"><div><small>Ferramenta</small><b id="ferr">Escova de dentes</b></div></div>
+  <button type="button" class="pilula ferr" id="b-inv" title="Abrir o inventário (tecla I)"><span class="inv-ic" aria-hidden="true">🎒</span><div><small>Inventário · na mão</small><b id="ferr">Escova de dentes</b></div></button>
 </div>
 <div class="hud" id="hud-dir" hidden>
   <div class="pilula"><span id="pct">0% limpa</span></div>
@@ -136,18 +152,21 @@
 <button class="tb" id="b-carro" type="button" hidden>CARRO</button>
 <button class="tb" id="b-girar" type="button">GIRAR</button>
 <button class="tb" id="b-cancelar" type="button">CANCELAR</button>
+<div id="mart" hidden><div id="mart-dica" aria-live="polite"></div><div id="mart-abas" role="group" aria-label="Abas do martelo"></div><div id="mart-pecas" role="group" aria-label="Peças para construir"></div></div>
 <div id="fade"></div>
 
 <div class="tela" id="menu">
   <div class="bloco">
     <img id="capa" src="capa.jpg" alt="Faxina na Lua" width="920" height="430">
     <h1>Faxina<br>na <span>Lua</span></h1>
-    <p>A Lua está coberta de poeira. Pegue a sua escova de dentes, esfregue, encha a mochila, venda a poeira na base e compre ferramentas cada vez maiores. Embaixo dos montes tem baús, ovos misteriosos e coisas perdidas. Entre na base para falar com a ORBI, comprar melhorias e construir casas. Deixe a Lua brilhando!</p>
+    <p>A Lua está coberta de poeira. Pegue a sua escova de dentes, esfregue, encha a mochila, venda a poeira na base e compre ferramentas cada vez maiores. Embaixo dos montes tem baús, ovos misteriosos e coisas perdidas. Entre na base para falar com a ORBI, comprar melhorias e construir casas. No inventário tem um martelo: construa a sua casa peça por peça e monte robôs que limpam com você. Deixe a Lua brilhando!</p>
     <div class="teclas" id="teclas">
       <kbd>MOUSE</kbd><span>olhar (clique na tela para prender) · segure o botão para esfregar</span>
       <kbd>W A S D</kbd><span>andar · <kbd>SHIFT</kbd> correr · <kbd>ESPAÇO</kbd> pular</span>
       <kbd>E</kbd><span>vender, abrir a loja, pegar o que achar e entrar na base (porta com luz azul) · <kbd>B</kbd> voltar para a base</span>
       <kbd>R</kbd><span>girar a construção · <kbd>X</kbd> cancelar</span>
+      <kbd>I</kbd><span>inventário (ferramentas e martelo) · <kbd>G</kbd> pega ou guarda o martelo</span>
+      <kbd>MARTELO</kbd><span>clique martela a peça · rodinha ou 1 a 9 escolhe · <kbd>Q</kbd> troca a aba · <kbd>R</kbd> gira o móvel</span>
       <kbd>C</kbd><span>entrar e sair do carro (compre na loja, aba Carros)</span>
       <kbd>V</kbd><span>trocar a câmera: 3ª pessoa (atrás), 2ª pessoa (de frente) e 1ª pessoa (a escova na sua mão)</span>
     </div>
@@ -190,6 +209,14 @@
   </div>
 </div>
 
+<div class="tela" id="inv" hidden>
+  <div class="bloco" style="max-width:760px;width:100%">
+    <div class="topo-loja"><h2>🎒 Inventário</h2><div class="pilula"><span class="moeda"></span><span id="inv-moedas" style="font:800 22px var(--display)">0</span></div><button id="inv-fechar" type="button">Fechar</button></div>
+    <p>Escolha o que fica na sua mão. Com o <b>martelo</b> você constrói a sua casa peça por peça (chão, paredes, porta, janela, telhado, cama…) e monta robôs que limpam com você.</p>
+    <div class="slots" id="inv-slots"></div>
+    <p id="inv-info"></p>
+  </div>
+</div>
 <div class="tela" id="construir" hidden>
   <div class="bloco" style="max-width:900px;width:100%">
     <div class="topo-loja"><h2>Construir</h2><div class="pilula"><span class="moeda"></span><span id="construir-moedas" style="font:800 22px var(--display)">0</span></div><button id="construir-fechar" type="button">Fechar</button></div>
@@ -641,7 +668,8 @@ const FERR = [
   { id: 'aspirador', nome: 'Aspirador Lunar', desc: 'Suga a poeira grudenta em um instante.', r: 1.8, p: 0.7, nivel: 3, preco: 1800 },
   { id: 'jato', nome: 'Jato de Ar', desc: 'Sopra até a poeira dura.', r: 2.6, p: 1.4, nivel: 4, preco: 7000 },
   { id: 'vassoura', nome: 'Vassoura Cósmica', desc: 'Brilha e limpa até poeira de pedra.', r: 3.6, p: 3.0, nivel: 5, preco: 25000 },
-  { id: 'furacao', nome: 'Furacão Galáctico', desc: 'Um tornado de bolso que limpa tudo em volta.', r: 4.8, p: 5.5, nivel: 5, preco: 90000 }];
+  { id: 'furacao', nome: 'Furacão Galáctico', desc: 'Um tornado de bolso que limpa tudo em volta.', r: 4.8, p: 5.5, nivel: 5, preco: 90000 },
+  { id: 'martelo', nome: 'Martelo de construir', desc: 'Constrói casas peça por peça e monta robôs ajudantes.', r: 0.3, p: 0, nivel: 0, preco: 0 }];
 const MOCH = [{ cap: 20, preco: 0, nome: 'Mochila pequena' },  { cap: 60, preco: 100, nome: 'Mochila média' }, { cap: 160, preco: 500, nome: 'Mochila grande' }, { cap: 450, preco: 2200, nome: 'Tanque de poeira' }, { cap: 1200, preco: 8000, nome: 'Tanque duplo' }, { cap: 4000, preco: 26000, nome: 'Contêiner espacial' }, { cap: 15000, preco: 80000, nome: 'Mega Contêiner' }];
 const EXTRA = [{ id: 'voo', nome: 'Mochila a Jato', desc: 'Pule e segure o PULAR no ar para voar um pouquinho.', preco: 2500 }, { id: 'radar', nome: 'Radar de Tesouros', desc: 'Mostra no mapa (pontinhos amarelos) onde estão as coisas escondidas.', preco: 1500 }, { id: 'botas', nome: 'Botas Saltadoras', desc: 'Pulos mais altos e corrida mais rápida.', preco: 300 }, { id: 'tele', nome: 'Volta Rápida', desc: 'Botão BASE (ou tecla B) leva você para a base na hora.', preco: 150 }];
 // 1ª pessoa: a ferramenta, a luva e a manga do traje aparecem na frente da câmera
@@ -656,6 +684,7 @@ function montarFP(id) { while (FP.ferr.children.length) FP.ferr.remove(FP.ferr.c
   FP.cabecas = ['escova', 'escovao', 'aspirador'].includes(id) ? FP.ferr.children.filter(o => o.isMesh && o.geometry.type === 'BoxGeometry' && o.position.y < -FP.L * 0.6) : []; }
 function fazFerr(id, g) {
   const cabo = (L, r, cor) => add(new THREE.CylinderGeometry(r, r, L, 10), std({ color: cor, roughness: 0.5 }), 0, -L / 2, 0, g);
+  if (id === 'martelo') { cabo(0.34, 0.02, 0x9a6a3a); add(new THREE.BoxGeometry(0.075, 0.075, 0.21), std({ color: 0x8d969f, roughness: 0.3, metalness: 0.9 }), 0, -0.37, 0.03, g); add(new THREE.BoxGeometry(0.06, 0.1, 0.05), std({ color: 0x1fb5b0, roughness: 0.4 }), 0, -0.06, 0, g); }
   if (id === 'escova') { cabo(0.32, 0.018, 0x47b3ff); add(new THREE.BoxGeometry(0.05, 0.05, 0.1), std({ color: 0xffffff, roughness: 0.9 }), 0, -0.33, 0.04, g); }
   if (id === 'escovao') { cabo(0.9, 0.025, 0xc9864a); add(new THREE.BoxGeometry(0.35, 0.06, 0.12), std({ color: 0x8a5a2a }), 0, -0.9, 0, g); add(new THREE.BoxGeometry(0.33, 0.07, 0.1), std({ color: 0xf2d38a, roughness: 1 }), 0, -0.96, 0, g); }
   if (id === 'esfregao') { cabo(1.0, 0.025, 0x3a8a5a); for (let i = 0; i < 18; i++) add(new THREE.CylinderGeometry(0.02, 0.012, 0.32, 5), std({ color: 0xeae2cf, roughness: 1 }), Math.cos(i) * 0.08, -1.08, Math.sin(i * 1.7) * 0.08, g).rotation.z = Math.cos(i) * 0.4; }
@@ -783,7 +812,7 @@ function atualizarCarro(dt) { const g = carro.g; if (!g) return; const x = carro
   const suga = carro.dentro && Math.abs(carro.vel) > 0.3; carro.bocais.forEach((b, i) => { b.scale.setScalar(suga ? 1 + 0.18 * Math.sin(tempoTotal * 16 + i * 2) : 1); b.visible = suga || Math.sin(tempoTotal * 2) > -0.6; });
   if (carro.tanque) carro.tanque.scale.y = Math.max(0.02, Math.min(1, est.kg / capacidade())); }
 function pontoVarre() { const V = vAtual(), e = V.frente; return [carro.x + Math.sin(carro.rot) * e, carro.z + Math.cos(carro.rot) * e, V.r]; }
-function varrer(dt) { const V = vAtual(), [cx, cz] = pontoVarre(), nv = nivelEm(cx, cz), forte = Math.max(V.nivel, ferrAtual().nivel);
+function varrer(dt) { const V = vAtual(), [cx, cz] = pontoVarre(), nv = nivelEm(cx, cz), forte = Math.max(V.nivel, nivelForte());
   if (Math.hypot(cx, cz) < BASE_R) return 0; bloqueado = true;
   if (nv > forte) { aviso(`Essa ${NOMES_NIVEL[nv]} é dura demais para ${V.art} ${V.nome}. Use o ${FERR.find(x => x.nivel >= nv).nome}.`, 'ruim'); return 0; }
   const esp = espacoMochila(); if (esp <= 0.001) { aviso('Tanque cheio! Volte à base e venda a poeira.', 'ruim'); return 0; }
@@ -842,8 +871,8 @@ const somAchou = () => [660, 880, 1320, 1760].forEach((f, i) => tom(f, f, 0.35, 
 const somRuim = () => tom(220, 140, 0.25, 'square', 0.05);
 
 // ===================== ESTADO, LOJA E SALVAR =====================
-const LOCAIS = ['achados', 'meteoros', 'venceu', 'casas'];
-const est = { fases: ['lua'], moedas: 0, kg: 0, ferr: 'escova', temFerr: ['escova'], moch: 0, extras: [], achados: [], pets: [], meteoros: [], venceu: false, total: 0, veics: [], veic: null, melh: {}, casas: [], cor: 0, conheceuOrbi: false, pontos: 0, quadros: 0, viuAsp: false };
+const LOCAIS = ['achados', 'meteoros', 'venceu', 'casas', 'pecas', 'robos'];
+const est = { fases: ['lua'], moedas: 0, kg: 0, ferr: 'escova', temFerr: ['escova'], moch: 0, extras: [], achados: [], pets: [], meteoros: [], venceu: false, total: 0, veics: [], veic: null, melh: {}, casas: [], cor: 0, conheceuOrbi: false, pontos: 0, quadros: 0, viuAsp: false, pecas: [], robos: [], ferrAnt: 'escova', viuMartelo: false, avisoMart: false };
 const ferrAtual = () => FERR.find(f => f.id === est.ferr), capacidade = () => Math.round(MOCH[est.moch].cap * (1 + 0.25 * nv('moch'))) + (carro.dentro ? (vAtual().tanque || 0) : 0);
 function salvar() { try {
   const pares = []; let v = MASC[0] >> 3, n = 0; for (let k = 0; k < N * N; k++) { const q = MASC[k] >> 3; if (q === v && n < 255) n++; else { pares.push(v, n); v = q; n = 1; } } pares.push(v, n);
@@ -951,7 +980,7 @@ function desenharLoja() { const box = $('cartoes'); box.innerHTML = ''; $('loja-
     const b = document.createElement('button'); b.type = 'button';
     if (estado === 'equipado') { b.textContent = 'Equipado'; b.disabled = true; } else if (estado === 'tem') { b.textContent = 'Equipar'; } else { b.className = 'comprar'; b.textContent = `Comprar · ${preco.toLocaleString('pt-BR')}`; b.disabled = est.moedas < preco; }
     b.addEventListener('click', fn); c.appendChild(b); box.appendChild(c); };
-  if (abaLoja === 'ferr') FERR.forEach(f => { const tem = est.temFerr.includes(f.id); carta(f.nome, f.desc, [`Tamanho ${f.r.toFixed(1)} m`, `Força ${Math.round(f.p * 100)}`, `Limpa até ${NOMES_NIVEL[f.nivel]}`], est.ferr === f.id ? 'equipado' : tem ? 'tem' : 'comprar', f.preco, () => {
+  if (abaLoja === 'ferr') FERR.filter(f => f.id !== 'martelo').forEach(f => { const tem = est.temFerr.includes(f.id); carta(f.nome, f.desc, [`Tamanho ${f.r.toFixed(1)} m`, `Força ${Math.round(f.p * 100)}`, `Limpa até ${NOMES_NIVEL[f.nivel]}`], est.ferr === f.id ? 'equipado' : tem ? 'tem' : 'comprar', f.preco, () => {
     if (!tem) { if (est.moedas < f.preco) return; est.moedas -= f.preco; est.temFerr.push(f.id); tom(523, 1046, 0.3, 'triangle', 0.12); aviso(`Comprou: ${f.nome}!`, 'ouro'); } est.ferr = f.id; montarFerramenta(f.id); salvar(); desenharLoja(); }); });
   if (abaLoja === 'moch') MOCH.forEach((m, i) => carta(m.nome, `Guarda ${m.cap.toLocaleString('pt-BR')} kg de poeira.`, [`${m.cap.toLocaleString('pt-BR')} kg`], est.moch === i ? 'equipado' : est.moch > i ? 'tem' : 'comprar', m.preco, () => {
     if (est.moch >= i) return; if (est.moedas < m.preco) return; est.moedas -= m.preco; est.moch = i; tom(523, 1046, 0.3, 'triangle', 0.12); aviso(`Comprou: ${m.nome}!`, 'ouro'); salvar(); desenharLoja(); }));
@@ -1219,7 +1248,7 @@ $('ia-voz').addEventListener('click', () => { vozIA = !vozIA; try { localStorage
 let FAXI = null;
 function criarFaxi() { if (FAXI) return; const r = fazRobo(1, 0x5be39a); r.g.position.set(astro.x + 1, astro.y + 1.6, astro.z); cena.add(r.g); FAXI = Object.assign(r, { alvo: null, t: 0, fase: 0 }); if (INT.dentro) { r.g.visible = false; FORA.push(r.g); } }
 function atualizarFaxi(dt) { if (!FAXI || INT.dentro) return; const lv = nv('robo'), g = FAXI.g; FAXI.fase += dt; FAXI.t -= dt;
-  if (FAXI.t <= 0) { FAXI.t = 1.0; let melhor = null, mv = 0.02; const forte = ferrAtual().nivel;
+  if (FAXI.t <= 0) { FAXI.t = 1.0; let melhor = null, mv = 0.02; const forte = nivelForte();
     for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, d = 1.5 + Math.random() * 6, x = astro.x + Math.cos(a) * d, z = astro.z + Math.sin(a) * d; if (Math.hypot(x, z) < BASE_R || Math.hypot(x, z) > RAIO_JOGO - 1 || nivelEm(x, z) > forte) continue; const v = poeiraEm(x, z); if (v > mv) { mv = v; melhor = [x, z]; } }
     if (FAXI.alvo && poeiraEm(FAXI.alvo[0], FAXI.alvo[1]) > 0.01 && Math.hypot(FAXI.alvo[0] - astro.x, FAXI.alvo[1] - astro.z) < 9) melhor = FAXI.alvo; FAXI.alvo = melhor; }
   const cheia = espacoMochila() <= 0.001, alvo = !cheia && FAXI.alvo ? FAXI.alvo : [astro.x + Math.sin(astro.rot + 2.2) * 1.3, astro.z + Math.cos(astro.rot + 2.2) * 1.3];
@@ -1323,26 +1352,276 @@ function fazAspirador() { const g = new THREE.Group();
     for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.006, 0.014).translate(0.08, 0, 0), cerda); b.rotation.y = i * Math.PI / 2; e.add(b); } return e; });
   return { g, escovas }; }
 function criarAspirador() { if (ASP) return; const a = fazAspirador(), x = astro.x + 1.2, z = astro.z + 0.5; a.g.position.set(x, altura(x, z), z); cena.add(a.g); ASP = Object.assign(a, { rot: 0, alvo: null, t: 0 }); }
-function atualizarAspirador(dt) { if (!ASP || INT.dentro || window.__capa) return; const p = ASP.g.position, forte = ferrAtual().nivel, cheio = espacoMochila() <= 0.001; ASP.t -= dt;
+function atualizarAspirador(dt) { if (!ASP || INT.dentro || window.__capa) return; const p = ASP.g.position, forte = nivelForte(), cheio = espacoMochila() <= 0.001; ASP.t -= dt;
   if (ASP.t <= 0) { ASP.t = 0.8; if (cheio) ASP.alvo = null; else { let melhor = null, mv = 0.015;
     for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, d = 1.2 + Math.random() * 5.5, x = astro.x + Math.cos(a) * d, z = astro.z + Math.sin(a) * d;
-      if (Math.hypot(x, z) < BASE_R || Math.hypot(x, z) > RAIO_JOGO - 1 || nivelEm(x, z) > forte || BLOQ.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r + 0.5)) continue; const v = poeiraEm(x, z); if (v > mv) { mv = v; melhor = [x, z]; } }
+      if (Math.hypot(x, z) < BASE_R || Math.hypot(x, z) > RAIO_JOGO - 1 || nivelEm(x, z) > forte || BLOQ.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r + 0.5) || pisoEm(x, z) > -50) continue; const v = poeiraEm(x, z); if (v > mv) { mv = v; melhor = [x, z]; } }
     if (ASP.alvo && poeiraEm(ASP.alvo[0], ASP.alvo[1]) > 0.01 && Math.hypot(ASP.alvo[0] - astro.x, ASP.alvo[1] - astro.z) < 8) melhor = ASP.alvo; ASP.alvo = melhor; } }
   const segue = !ASP.alvo, alvo = segue ? [astro.x - Math.sin(astro.rot) * 1.5 + Math.cos(astro.rot) * 0.9, astro.z - Math.cos(astro.rot) * 1.5 - Math.sin(astro.rot) * 0.9] : ASP.alvo;
   const dx = alvo[0] - p.x, dz = alvo[1] - p.z, d = Math.hypot(dx, dz), vel = (segue && d > 3 ? 4.8 : 1.5) + 0.15 * nv('forca');
   if (d > 25) { p.x = alvo[0]; p.z = alvo[1]; } else if (d > 0.25) { const quer = Math.atan2(dx, dz); ASP.rot += angDif(ASP.rot, quer) * Math.min(1, dt * 4); const k = Math.min(d, vel * dt) * Math.max(0, Math.cos(angDif(ASP.rot, quer))), nx = p.x + Math.sin(ASP.rot) * k, nz = p.z + Math.cos(ASP.rot) * k;
-    if (!BLOQ.some(([bx, bz, r]) => { const dn = Math.hypot(nx - bx, nz - bz); return dn < r + 0.35 && dn < Math.hypot(p.x - bx, p.z - bz); }) && Math.hypot(nx, nz) < RAIO_JOGO) { p.x = nx; p.z = nz; } else ASP.alvo = null; }
-  p.y = altura(p.x, p.z); ASP.g.rotation.y = ASP.rot; ASP.escovas.forEach((e, i) => { e.rotation.y += dt * (i ? -16 : 16); });
+    if (!BLOQ.some(([bx, bz, r]) => { const dn = Math.hypot(nx - bx, nz - bz); return dn < r + 0.35 && dn < Math.hypot(p.x - bx, p.z - bz); }) && Math.hypot(nx, nz) < RAIO_JOGO && !bateEm(nx, nz, 0.3, p.x, p.z)) { p.x = nx; p.z = nz; } else ASP.alvo = null; }
+  p.y = chaoEm(p.x, p.z); ASP.g.rotation.y = ASP.rot; ASP.escovas.forEach((e, i) => { e.rotation.y += dt * (i ? -16 : 16); });
   if (!cheio && Math.hypot(p.x, p.z) > BASE_R) { const fx = p.x + Math.sin(ASP.rot) * 0.2, fz = p.z + Math.cos(ASP.rot) * 0.2;
     if (nivelEm(fx, fz) <= forte) { const k = Math.min(espacoMochila(), limpar(fx, fz, 0.45 + 0.04 * nv('ima'), (0.09 + 0.025 * nv('forca')) * dt)); est.kg += k;
       if (k > 0 && Math.random() < 0.3) sugarPo(fx + (Math.random() - 0.5) * 0.9, p.y + 0.04, fz + (Math.random() - 0.5) * 0.9, fx, p.y + 0.12, fz, FASE.po); } }
   if (!est.viuAsp && jogando && tempoTotal > 6) { est.viuAsp = true; aviso('O mini aspirador ASPIRINHO vai te ajudar a limpar! Ele anda sozinho atrás da poeira.', 'ouro', 5); } }
 
+// ===================== INVENTÁRIO, MARTELO E CONSTRUÇÃO PEÇA POR PEÇA =====================
+// no inventário ficam as ferramentas e o martelo; com o martelo você coloca chão, parede, porta, telhado, móveis e monta robôs
+const IC_FERR = { escova: '🪥', escovao: '🧹', esfregao: '🧽', aspirador: '🌀', jato: '💨', vassoura: '✨', furacao: '🌪️', martelo: '🔨' };
+function nivelForte() { let n = 1; for (const id of est.temFerr) { const f = FERR.find(x => x.id === id); if (f && f.nivel > n) n = f.nivel; } return n; }
+function usarFerr(id, quieto) { if (id !== 'martelo' && !est.temFerr.includes(id)) return; if (est.ferr === id) return; if (est.ferr !== 'martelo') est.ferrAnt = est.ferr;
+  est.ferr = id; montarFerramenta(id); tom(620, 880, 0.09, 'triangle', 0.06);
+  if (id === 'martelo') { if (!est.viuMartelo) { est.viuMartelo = true; aviso(toque ? 'Martelo na mão! Escolha uma peça na barra de baixo e aperte MARTELAR para colocar.' : 'Martelo na mão! Escolha a peça embaixo (rodinha do mouse ou 1 a 9) e clique para martelar. R gira, Q troca a aba, G guarda.', 'ouro', 7); } else if (!quieto) aviso('Martelo na mão: hora de construir!'); }
+  else if (!quieto) aviso(`Na mão: ${ferrAtual().nome}`); salvar(); }
+
+// ---------- peças ----------
+const CEL_C = 2.5, PAR_H = 2.6, MAX_PEC = 300, MAX_ROBOS = 3;
+const PDEF = {
+  chao: { nome: 'Chão', ic: '⬜', preco: 10, tipo: 'piso' }, parede: { nome: 'Parede', ic: '🧱', preco: 15, tipo: 'parede' }, janela: { nome: 'Janela', ic: '🪟', preco: 20, tipo: 'parede' },
+  porta: { nome: 'Porta', ic: '🚪', preco: 25, tipo: 'parede' }, telhado: { nome: 'Telhado', ic: '🏠', preco: 15, tipo: 'teto' },
+  cama: { nome: 'Cama', ic: '🛏️', preco: 40, tipo: 'movel', r: 0.85 }, mesa: { nome: 'Mesa', ic: '🍽️', preco: 25, tipo: 'movel', r: 0.6 }, cadeira: { nome: 'Cadeira', ic: '🪑', preco: 10, tipo: 'movel', r: 0 },
+  sofa: { nome: 'Sofá', ic: '🛋️', preco: 35, tipo: 'movel', r: 0.75 }, tv: { nome: 'TV', ic: '📺', preco: 50, tipo: 'movel', r: 0.45 }, armario: { nome: 'Geladeira', ic: '🧊', preco: 30, tipo: 'movel', r: 0.45 },
+  luz: { nome: 'Luminária', ic: '💡', preco: 20, tipo: 'movel', r: 0 }, planta: { nome: 'Planta', ic: '🪴', preco: 10, tipo: 'movel', r: 0 }, tapete: { nome: 'Tapete', ic: '🟣', preco: 10, tipo: 'movel', r: 0, chao: true } };
+const PARTES = [
+  { id: 'peE', nome: 'Pé esquerdo', ic: '🦶', preco: 15, pede: [] }, { id: 'peD', nome: 'Pé direito', ic: '🦶', preco: 15, pede: [] },
+  { id: 'pernaE', nome: 'Perna esquerda', ic: '🦵', preco: 20, pede: ['peE'] }, { id: 'pernaD', nome: 'Perna direita', ic: '🦵', preco: 20, pede: ['peD'] },
+  { id: 'corpo', nome: 'Corpo', ic: '🧥', preco: 40, pede: ['pernaE', 'pernaD'] }, { id: 'bateria', nome: 'Bateria (coração)', ic: '🔋', preco: 30, pede: ['corpo'] },
+  { id: 'bracoE', nome: 'Braço esquerdo', ic: '💪', preco: 20, pede: ['corpo'] }, { id: 'bracoD', nome: 'Braço direito', ic: '💪', preco: 20, pede: ['corpo'] },
+  { id: 'maoE', nome: 'Mão (garra)', ic: '✋', preco: 15, pede: ['bracoE'] }, { id: 'maoD', nome: 'Mão com vassoura', ic: '🧹', preco: 25, pede: ['bracoD'] },
+  { id: 'cabeca', nome: 'Cabeça', ic: '🤖', preco: 35, pede: ['corpo'] }, { id: 'olhos', nome: 'Olhos', ic: '👀', preco: 20, pede: ['cabeca'] }, { id: 'antena', nome: 'Antena', ic: '📡', preco: 10, pede: ['cabeca'] }];
+const PARTE = Object.fromEntries(PARTES.map(p => [p.id, p])), CORES_ROBO = [0x5be39a, 0xff9a3a, 0x59a8ff, 0xff6fb5];
+const ABAS_M = [{ id: 'casa', nome: 'Casa', itens: ['chao', 'parede', 'janela', 'porta', 'telhado'] }, { id: 'moveis', nome: 'Móveis', itens: ['cama', 'mesa', 'cadeira', 'sofa', 'tv', 'armario', 'luz', 'planta', 'tapete'] },
+  { id: 'robo', nome: 'Robô', itens: ['novo', ...PARTES.map(p => p.id)] }, { id: 'tirar', nome: 'Desmontar', itens: ['tirar'] }];
+const infoItem = id => id === 'novo' ? { nome: 'Novo robô', ic: '➕', preco: 0 } : id === 'tirar' ? { nome: 'Desmontar', ic: '🔧', preco: 0 } : PDEF[id] || PARTE[id];
+
+// formas e materiais repetidos são criados uma vez só (fica leve)
+const GEO = new Map(), geoMem = (k, f) => { let g = GEO.get(k); if (!g) { g = f(); GEO.set(k, g); } return g; };
+const geoB = (w, h, d) => geoMem(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), geoC = (a, b, h, s = 16) => geoMem(`c${a},${b},${h},${s}`, () => new THREE.CylinderGeometry(a, b, h, s));
+const geoS = r => geoMem('s' + r, () => new THREE.SphereGeometry(r, 14, 10)), geoCone = (r, h) => geoMem(`k${r},${h}`, () => new THREE.ConeGeometry(r, h, 10)), geoPlano = new THREE.PlaneGeometry(1.04, 0.6);
+const caixa = (g, w, h, d, m, x, y, z, s = true) => add(geoB(w, h, d), m, x, y, z, g, s), cil = (g, a, b, h, m, x, y, z, s = true, seg = 16) => add(geoC(a, b, h, seg), m, x, y, z, g, s);
+const texPiso = tex(256, 256, (g, w, h) => { g.fillStyle = '#c9cfd6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#e6e9ee' : '#d6dbe1'; g.fillRect(i * 128 + 3, j * 128 + 3, 122, 122); } g.strokeStyle = 'rgba(31,181,176,.6)'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); });
+const texTV = tex(128, 80, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#05081a'); gr.addColorStop(1, '#16245a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; for (let i = 0; i < 34; i++) g.fillRect((i * 37) % w, (i * 23) % h, 1, 1);
+  g.fillStyle = '#2f7fe0'; g.beginPath(); g.arc(80, 40, 22, 0, 7); g.fill(); g.fillStyle = '#3fae4a'; g.beginPath(); g.ellipse(74, 34, 9, 6, 0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(88, 49, 6, 8, -0.3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(66, 24, 12, 3); });
+const texTapete = tex(128, 128, g => { ['#ff9a3a', '#ffd65a', '#5be39a', '#59a8ff', '#c08aff'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(64, 64, 63 - i * 12, 0, 7); g.fill(); }); });
+const matPiso = std({ map: texPiso, roughness: 0.55, metalness: 0.05 }), matTV = new THREE.MeshBasicMaterial({ map: texTV, toneMapped: false }), matTapete = std({ map: texTapete, roughness: 1 });
+const matColchao = std({ color: 0xf7f7fa, roughness: 0.9 }), matAssento = std({ color: 0x2f5fc8, roughness: 0.95 });
+function faixas(g, porta) { caixa(g, 2.52, 0.07, 0.2, MT.teal, 0, 2.55, 0, false); if (!porta) caixa(g, 2.52, 0.1, 0.19, M.metal, 0, 0.17, 0, false); else for (const s of [-1, 1]) caixa(g, 0.6, 0.1, 0.19, M.metal, s * 0.95, 0.17, 0, false); }
+// cada peça: a origem fica no nível do chão da casa; a frente é +z
+const PFAZ = {
+  chao(g) { caixa(g, 2.5, 0.72, 2.5, matPiso, 0, -0.24, 0); },
+  parede(g) { caixa(g, 2.5, 3.4, 0.16, M.branco, 0, 0.9, 0); faixas(g); },
+  janela(g) { caixa(g, 2.5, 1.75, 0.16, M.branco, 0, 0.075, 0); caixa(g, 2.5, 0.65, 0.16, M.branco, 0, 2.275, 0); for (const s of [-1, 1]) caixa(g, 0.65, 1.0, 0.16, M.branco, s * 0.925, 1.45, 0);
+    caixa(g, 1.2, 1.0, 0.03, MT.vidro, 0, 1.45, 0, false); caixa(g, 1.3, 0.06, 0.26, MT.teal, 0, 0.93, 0, false); caixa(g, 0.04, 1.0, 0.05, M.metal, 0, 1.45, 0, false); faixas(g); },
+  porta(g) { for (const s of [-1, 1]) caixa(g, 0.6, 3.4, 0.16, M.branco, s * 0.95, 0.9, 0); caixa(g, 1.3, 0.4, 0.16, M.branco, 0, 2.4, 0); caixa(g, 1.3, 0.8, 0.16, M.branco, 0, -0.4, 0);
+    caixa(g, 1.3, 0.05, 0.2, MT.luz, 0, 2.22, 0, false); g.userData.folhas = [-1, 1].map(s => caixa(g, 0.65, 2.08, 0.05, MT.porta, s * 0.325, 1.16, 0)); faixas(g, true); },
+  telhado(g) { caixa(g, 2.62, 0.2, 2.62, M.branco, 0, 2.7, 0); caixa(g, 2.66, 0.07, 2.66, MT.teal, 0, 2.62, 0, false); },
+  cama(g) { caixa(g, 1.05, 0.3, 2.05, MT.madeira, 0, 0.15, 0); caixa(g, 0.95, 0.18, 1.95, matColchao, 0, 0.39, 0); caixa(g, 0.98, 0.08, 1.25, MT.tecido, 0, 0.5, 0.33); caixa(g, 0.6, 0.11, 0.32, matColchao, 0, 0.535, -0.7); caixa(g, 1.05, 0.8, 0.08, MT.madeira, 0, 0.4, -1.02); },
+  mesa(g) { caixa(g, 1.2, 0.06, 0.8, MT.madeira, 0, 0.74, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) caixa(g, 0.06, 0.71, 0.06, M.metal, sx * 0.54, 0.355, sz * 0.34); },
+  cadeira(g) { caixa(g, 0.46, 0.06, 0.46, MT.madeira, 0, 0.46, 0); caixa(g, 0.46, 0.5, 0.05, MT.madeira, 0, 0.74, -0.2); for (const sx of [-1, 1]) for (const sz of [-1, 1]) caixa(g, 0.04, 0.45, 0.04, M.metal, sx * 0.19, 0.225, sz * 0.19); },
+  sofa(g) { caixa(g, 1.8, 0.4, 0.85, MT.tecido, 0, 0.2, 0); caixa(g, 1.5, 0.14, 0.66, matAssento, 0, 0.47, 0.06); caixa(g, 1.8, 0.6, 0.2, MT.tecido, 0, 0.6, -0.33); for (const s of [-1, 1]) caixa(g, 0.16, 0.58, 0.85, MT.tecido, s * 0.82, 0.37, 0); },
+  tv(g) { caixa(g, 1.3, 0.45, 0.42, MT.madeira, 0, 0.225, 0); caixa(g, 0.08, 0.08, 0.06, M.metal, 0, 0.49, 0); caixa(g, 1.12, 0.66, 0.05, M.escuro, 0, 0.86, 0); add(geoPlano, matTV, 0, 0.86, 0.027, g, false); },
+  armario(g) { caixa(g, 0.8, 1.9, 0.62, M.branco, 0, 0.95, 0); caixa(g, 0.82, 0.02, 0.63, M.metal, 0, 1.25, 0, false); caixa(g, 0.04, 0.45, 0.05, M.metal, 0.3, 1.55, 0.33, false); caixa(g, 0.04, 0.35, 0.05, M.metal, 0.3, 0.95, 0.33, false); caixa(g, 0.82, 0.05, 0.02, MT.teal, 0, 1.8, 0.315, false); },
+  luz(g) { cil(g, 0.18, 0.2, 0.04, M.metal, 0, 0.02, 0); cil(g, 0.02, 0.02, 1.4, M.metal, 0, 0.72, 0); cil(g, 0.13, 0.24, 0.28, MT.lampada, 0, 1.45, 0, false); const s = brilhoSpr(0xffe7a8, 2.0, 0.55); s.position.set(0, 1.42, 0); g.add(s); },
+  planta(g) { cil(g, 0.22, 0.17, 0.4, MT.vaso, 0, 0.2, 0); add(geoCone(0.3, 0.9), MT.folha, 0, 0.82, 0, g); add(geoCone(0.22, 0.7), MT.folha2, 0.12, 0.75, 0.08, g); add(geoCone(0.2, 0.6), MT.folha2, -0.1, 0.7, -0.08, g); },
+  tapete(g) { cil(g, 1.0, 1.0, 0.025, matTapete, 0, 0.013, 0, false, 40); } };
+
+// ---------- onde estão as peças ----------
+const PEC = [], PAREDES = [], MOVB = [], PORTAS = [], PISO = new Map(), TETO = new Map(), grupoTeto = new THREE.Group(); cena.add(grupoTeto);
+const celI = v => Math.floor((v + TAM / 2) / CEL_C), celC = i => -TAM / 2 + (i + 0.5) * CEL_C, chaveC = (x, z) => celI(x) + ',' + celI(z);
+function pisoEm(x, z) { const p = PISO.get(chaveC(x, z)); return p ? p.d.y + 0.12 : -99; }
+function chaoEm(x, z) { return Math.max(altura(x, z), pisoEm(x, z)); }
+// paredes e móveis grandes seguram você (mas deixam sair se você já estava encostado)
+function bateEm(x, z, rc, ox, oz, y) {
+  for (const p of PAREDES) { const d = p.d, dx = x - d.x, dz = z - d.z; if (Math.abs(dx) > 2.2 || Math.abs(dz) > 2.2 || (y !== undefined && y > d.y + PAR_H)) continue;
+    const v = Math.abs(Math.sin(d.r)) > 0.5, a = Math.abs(v ? dz : dx), n = Math.abs(v ? dx : dz);
+    if (a > 1.25 + rc * 0.7 || n > 0.08 + rc || (d.t === 'porta' && a < 0.4)) continue; if (n > Math.abs(v ? ox - d.x : oz - d.z) + 1e-4) continue; return true; }
+  for (const p of MOVB) { const d = p.d, q = Math.hypot(x - d.x, z - d.z); if (q < p.D.r + rc && q <= Math.hypot(ox - d.x, oz - d.z)) return true; }
+  return false; }
+function ergueP(d, novo) { const D = PDEF[d.t]; if (!D) return null; const g = new THREE.Group(); PFAZ[d.t](g); g.position.set(d.x, d.y, d.z); g.rotation.y = d.r; (D.tipo === 'teto' ? grupoTeto : cena).add(g);
+  const p = { d, g, D }; PEC.push(p);
+  if (D.tipo === 'piso') PISO.set(chaveC(d.x, d.z), p); else if (D.tipo === 'teto') TETO.set(chaveC(d.x, d.z), p); else if (D.tipo === 'parede') { PAREDES.push(p); if (d.t === 'porta') { p.abre = 0; PORTAS.push(p); } } else if (D.r) MOVB.push(p);
+  if (novo) { g.scale.setScalar(0.4); MART.cresce.push({ g, t: 0 }); } return p; }
+function tirarDe(lista, x) { const i = lista.indexOf(x); if (i >= 0) lista.splice(i, 1); }
+
+// ---------- robôs montados peça por peça ----------
+const ROBOS = [], fantRobo = new THREE.MeshBasicMaterial({ color: 0x6ad1ff, transparent: true, opacity: 0.24, depthWrite: false });
+function fazRoboM(cor) { const g = new THREE.Group(), P = {}, mc = std({ color: cor, roughness: 0.45, metalness: 0.25 }), mb = std({ color: 0xf1f4f7, roughness: 0.35, metalness: 0.15 }), olhoOff = new THREE.MeshBasicMaterial({ color: 0x1a2430 });
+  const po = (id, m) => { (P[id] = P[id] || []).push(m); m.userData.mat = m.material; return m; };
+  const pernas = [-1, 1].map(s => { const q = new THREE.Group(), l = s < 0 ? 'E' : 'D'; q.position.set(s * 0.13, 0.62, 0); g.add(q);
+    po('pe' + l, caixa(q, 0.17, 0.09, 0.3, M.escuro, 0, -0.575, 0.04)); po('pe' + l, caixa(q, 0.17, 0.03, 0.12, mc, 0, -0.515, 0.12, false));
+    po('perna' + l, cil(q, 0.055, 0.065, 0.48, mb, 0, -0.28, 0)); po('perna' + l, add(geoS(0.07), M.metal, 0, -0.28, 0.01, q)); po('perna' + l, add(geoS(0.075), M.metal, 0, 0, 0, q)); return q; });
+  po('corpo', caixa(g, 0.5, 0.5, 0.34, mb, 0, 0.93, 0)); po('corpo', caixa(g, 0.4, 0.12, 0.26, M.metal, 0, 0.64, 0)); po('corpo', caixa(g, 0.52, 0.07, 0.36, mc, 0, 0.72, 0, false)); po('corpo', caixa(g, 0.52, 0.06, 0.36, mc, 0, 1.16, 0, false)); po('corpo', caixa(g, 0.34, 0.34, 0.1, mc, 0, 0.95, -0.21));
+  po('bateria', add(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24).rotateX(Math.PI / 2), M.metal, 0, 0.97, 0.172, g, false)); po('bateria', add(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6ad1ff, toneMapped: false }), 0, 0.97, 0.18, g, false));
+  const bracos = [-1, 1].map(s => { const q = new THREE.Group(), l = s < 0 ? 'E' : 'D'; q.position.set(s * 0.32, 1.1, 0); g.add(q);
+    po('braco' + l, add(geoS(0.08), mc, 0, 0, 0, q)); po('braco' + l, cil(q, 0.045, 0.05, 0.4, mb, 0, -0.24, 0)); po('braco' + l, add(geoS(0.055), M.metal, 0, -0.44, 0, q)); return q; });
+  po('maoE', caixa(bracos[0], 0.09, 0.08, 0.1, M.metal, 0, -0.5, 0)); for (const s of [-1, 1]) po('maoE', caixa(bracos[0], 0.025, 0.1, 0.03, M.escuro, s * 0.03, -0.58, 0.02));
+  po('maoD', caixa(bracos[1], 0.09, 0.08, 0.1, M.metal, 0, -0.5, 0)); po('maoD', cil(bracos[1], 0.018, 0.018, 0.52, MT.madeira, 0, -0.78, 0)); po('maoD', caixa(bracos[1], 0.3, 0.06, 0.12, std({ color: 0xff9a3a, roughness: 0.85 }), 0, -1.06, 0));
+  const cab = new THREE.Group(); cab.position.set(0, 1.36, 0); g.add(cab);
+  po('cabeca', cil(cab, 0.05, 0.06, 0.1, M.metal, 0, -0.13, 0)); po('cabeca', caixa(cab, 0.38, 0.28, 0.32, mb, 0, 0.04, 0)); po('cabeca', caixa(cab, 0.32, 0.14, 0.02, M.escuro, 0, 0.05, 0.165, false));
+  for (const s of [-1, 1]) po('cabeca', add(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 16).rotateZ(Math.PI / 2), mc, s * 0.2, 0.04, 0, cab));
+  const olhos = [-1, 1].map(s => po('olhos', add(geoS(0.034), olhoOff, s * 0.075, 0.05, 0.178, cab, false)));
+  po('antena', cil(cab, 0.012, 0.012, 0.22, M.metal, 0.1, 0.29, 0, false)); const bola = po('antena', add(geoS(0.035), MT.vermelho, 0.1, 0.41, 0, cab, false));
+  return { g, P, pernas, bracos, cab, olhos, bola, cor }; }
+function pintarRobo(R, sel, ok) { for (const id in R.P) { const tem = R.d.p.includes(id), m = tem ? null : id === sel ? (ok ? fantOk : fantNao) : fantRobo; for (const o of R.P[id]) { o.material = tem ? o.userData.mat : m; o.castShadow = tem; } } }
+const nomeRobo = R => 'ROBI ' + (ROBOS.indexOf(R) + 1);
+function criarRobo(d) { const R = Object.assign(fazRoboM(CORES_ROBO[d.cor % CORES_ROBO.length]), { d, alvo: null, t: 0, fase: Math.random() * 9, andar: 0, passo: 0, limpa: 0, pulo: 0, ligado: false });
+  R.g.position.set(d.x, chaoEm(d.x, d.z), d.z); R.g.rotation.y = d.rot; cena.add(R.g); ROBOS.push(R); pintarRobo(R); if (d.p.length >= PARTES.length) ligarRobo(R, true); return R; }
+function ligarRobo(R, quieto) { R.ligado = true; const on = new THREE.MeshBasicMaterial({ color: R.cor, toneMapped: false }); R.olhos.forEach(o => { o.userData.mat = on; o.material = on; }); if (quieto) return;
+  [523, 659, 784, 1046].forEach((f, i) => tom(f, f * 1.01, 0.16, 'square', 0.05, i * 0.12)); const p = R.g.position;
+  for (let i = 0; i < 24; i++) soltarPo(p.x + (Math.random() - 0.5), p.y + 0.3 + Math.random() * 1.3, p.z + (Math.random() - 0.5), 1.2, R.cor);
+  R.pulo = 1; aviso(`${nomeRobo(R)} ganhou vida! Ele vai limpar a Lua com você.`, 'ouro', 5); }
+function proxParte(R) { const p = PARTES.find(x => !R.d.p.includes(x.id) && x.pede.every(id => R.d.p.includes(id))); return p ? p.id : null; }
+function atualizarRobos(dt) { if (INT.dentro || !ROBOS.length) return; const forte = nivelForte(), cheio = espacoMochila() <= 0.001;
+  ROBOS.forEach((R, k) => { const p = R.g.position, d = R.d; if (!R.ligado) { p.y = chaoEm(d.x, d.z); return; }
+    R.t -= dt; R.fase += dt;
+    if (R.t <= 0) { R.t = 0.9 + k * 0.1; if (cheio) R.alvo = null; else { let melhor = null, mv = 0.015;
+      for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, q = 1.5 + Math.random() * 6, x = astro.x + Math.cos(a) * q, z = astro.z + Math.sin(a) * q, r0 = Math.hypot(x, z);
+        if (r0 < BASE_R + 0.5 || r0 > RAIO_JOGO - 1 || nivelEm(x, z) > forte || pisoEm(x, z) > -50 || BLOQ.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r + 0.6) || ROBOS.some(o => o !== R && o.alvo && Math.hypot(o.alvo[0] - x, o.alvo[1] - z) < 1.6)) continue;
+        const v = poeiraEm(x, z); if (v > mv) { mv = v; melhor = [x, z]; } }
+      if (R.alvo && poeiraEm(R.alvo[0], R.alvo[1]) > 0.01 && Math.hypot(R.alvo[0] - astro.x, R.alvo[1] - astro.z) < 9) melhor = R.alvo; R.alvo = melhor; } }
+    const segue = !R.alvo, ang = astro.rot + 2.4 + k * 0.75, alvo = segue ? [astro.x + Math.sin(ang) * 2.2, astro.z + Math.cos(ang) * 2.2] : R.alvo;
+    const dx = alvo[0] - p.x, dz = alvo[1] - p.z, q = Math.hypot(dx, dz); let anda = 0;
+    if (q > 30) { p.x = alvo[0]; p.z = alvo[1]; } else if (q > (segue ? 0.6 : 0.3)) { const quer = Math.atan2(dx, dz); d.rot += angDif(d.rot, quer) * Math.min(1, dt * 5);
+      const vel = segue && q > 3 ? 3.6 : 1.7, s = Math.min(q, vel * dt) * Math.max(0, Math.cos(angDif(d.rot, quer))), nx = p.x + Math.sin(d.rot) * s, nz = p.z + Math.cos(d.rot) * s;
+      if (Math.hypot(nx, nz) < RAIO_JOGO && !BLOQ.some(([bx, bz, r]) => { const dn = Math.hypot(nx - bx, nz - bz); return dn < r + 0.3 && dn < Math.hypot(p.x - bx, p.z - bz); }) && !bateEm(nx, nz, 0.3, p.x, p.z)) { p.x = nx; p.z = nz; anda = vel; } else R.alvo = null; }
+    else if (segue) d.rot += angDif(d.rot, Math.atan2(astro.x - p.x, astro.z - p.z)) * Math.min(1, dt * 3);
+    const limpando = !segue && q <= 0.3 && !cheio; R.limpa += ((limpando ? 1 : 0) - R.limpa) * Math.min(1, dt * 6);
+    if (limpando) { d.rot += dt * 0.5; const fx = p.x + Math.sin(d.rot) * 0.3, fz = p.z + Math.cos(d.rot) * 0.3;
+      if (nivelEm(fx, fz) <= forte && Math.hypot(fx, fz) > BASE_R) { const kk = Math.min(espacoMochila(), limpar(fx, fz, 0.6, 0.11 * dt)); est.kg += kk; if (kk > 0 && Math.random() < 0.35) soltarPo(fx + (Math.random() - 0.5) * 0.6, p.y + 0.05, fz + (Math.random() - 0.5) * 0.6, 0.5, FASE.po); } }
+    d.x = +p.x.toFixed(2); d.z = +p.z.toFixed(2); p.y = chaoEm(p.x, p.z); if (R.pulo > 0) { R.pulo = Math.max(0, R.pulo - dt * 1.4); p.y += Math.sin((1 - R.pulo) * Math.PI) * 0.45; } R.g.rotation.y = d.rot;
+    R.andar += ((anda > 0 ? 1 : 0) - R.andar) * Math.min(1, dt * 8); R.passo += dt * anda * 4.2; const sw = Math.sin(R.passo) * 0.5 * R.andar;
+    R.pernas[0].rotation.x = sw; R.pernas[1].rotation.x = -sw; R.bracos[0].rotation.x = -sw * 0.8; R.bracos[1].rotation.x = -0.6 + 0.38 * R.limpa + Math.sin(R.fase * 13) * 0.1 * R.limpa + sw * 0.1;
+    R.cab.rotation.y = Math.sin(R.fase * 0.7) * 0.3 * (1 - R.limpa); R.cab.rotation.x = 0.25 * R.limpa; R.bola.visible = Math.sin(R.fase * 5) > -0.4; }); }
+
+// ---------- o martelo ----------
+const MART = { on: false, aba: 'casa', sel: 'chao', giro: 0, fant: null, fantId: '', ok: false, motivo: '', x: 0, z: 0, r: 0, y: 0, golpe: 0, clique: false, alvo: null, robo: null, tirarAlvo: null, cresce: [], dica: '' };
+MART.caixa = new THREE.BoxHelper(undefined, 0xff6b5e); MART.caixa.material.depthTest = false; MART.caixa.material.transparent = true; MART.caixa.renderOrder = 6; MART.caixa.visible = false; cena.add(MART.caixa);
+const FANTS = new Map();
+function trocarFant(id) { limparFant(); let g = FANTS.get(id); if (!g) { if (id === 'novo') g = fazRoboM(0xffffff).g; else { g = new THREE.Group(); PFAZ[id](g); }
+    g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } if (o.isSprite) o.visible = false; }); FANTS.set(id, g); }
+  cena.add(g); MART.fant = g; MART.fantId = id; }
+function limparFant() { if (MART.fant) cena.remove(MART.fant); MART.fant = null; MART.fantId = ''; }
+let ombro = 0.45; // com o martelo, a câmera vai para o lado (por cima do ombro) para você ver onde a peça vai
+function alvoObra() { const sy = Math.sin(J.yaw), cy = Math.cos(J.yaw), fp = fpAtivo(), d = fp ? clamp(1.5 / Math.tan(Math.max(0.15, -J.pitch)), 1.3, 6) : clamp(2.0 + (J.pitch + 0.28) * 4, 0.9, 5.5), k = !fp && camModo === 3 ? ombro : 0; return [astro.x - sy * d + cy * k, astro.z - cy * d - sy * k]; }
+function encaixe(D, ax, az) {
+  if (D.tipo === 'piso' || D.tipo === 'teto') return { x: celC(celI(ax)), z: celC(celI(az)), r: 0 };
+  if (D.tipo === 'parede') { const lx = Math.round((ax + TAM / 2) / CEL_C) * CEL_C - TAM / 2, lz = Math.round((az + TAM / 2) / CEL_C) * CEL_C - TAM / 2;
+    return Math.abs(ax - lx) < Math.abs(az - lz) ? { x: lx, z: celC(celI(az)), r: Math.PI / 2 } : { x: celC(celI(ax)), z: lz, r: 0 }; }
+  const x = Math.round(ax * 4) / 4, z = Math.round(az * 4) / 4; return { x, z, r: Math.round(Math.atan2(astro.x - x, astro.z - z) / (Math.PI / 2)) * (Math.PI / 2) + MART.giro }; }
+function nivelObra(x, z) { let best = null, bd = 7; for (const p of PEC) { if (p.D.tipo === 'movel') continue; const q = Math.hypot(p.d.x - x, p.d.z - z); if (q < bd) { bd = q; best = p; } } if (best) return best.d.y;
+  let y = altura(x, z); for (const [ox, oz] of [[1.1, 1.1], [-1.1, 1.1], [1.1, -1.1], [-1.1, -1.1]]) y = Math.max(y, altura(x + ox, z + oz)); return y; }
+function motivoLugar(x, z, rp) { const d0 = Math.hypot(x, z); if (d0 < BASE_R + 1.5) return 'Muito perto da base. Afaste um pouco.'; if (d0 > RAIO_JOGO - 2) return 'Muito longe da base.';
+  if (BLOQ.some(([bx, bz, rb]) => Math.hypot(x - bx, z - bz) < rb + rp)) return 'Tem outra coisa no caminho.'; return ''; }
+function motivoObra(D, x, z, r) { if (PEC.length >= MAX_PEC) return 'Chegou no limite de peças. Desmonte alguma.'; const m = motivoLugar(x, z, D.tipo === 'movel' ? Math.max(0.35, D.r) : 1.25); if (m) return m;
+  if (D.tipo === 'piso' && PISO.has(chaveC(x, z))) return 'Já tem chão aqui.'; if (D.tipo === 'teto' && TETO.has(chaveC(x, z))) return 'Já tem telhado aqui.';
+  if (D.tipo === 'parede') { if (PAREDES.some(p => Math.abs(p.d.x - x) < 0.1 && Math.abs(p.d.z - z) < 0.1)) return 'Já tem parede aqui.'; const v = Math.abs(Math.sin(r)) > 0.5; if (Math.abs(v ? astro.z - z : astro.x - x) < 1.6 && Math.abs(v ? astro.x - x : astro.z - z) < 0.5) return 'Saia do lugar da parede.'; }
+  if (D.tipo === 'movel') { if (PEC.some(p => p.D.tipo === 'movel' && !p.D.chao === !D.chao && Math.hypot(p.d.x - x, p.d.z - z) < 0.45)) return 'Já tem um móvel aqui.'; }
+  if (est.moedas < D.preco) return `Faltam moedas: precisa de ${D.preco}.`; return ''; }
+function acharTirar(ax, az) { let best = null, bd = 1.3;
+  for (const R of ROBOS) { const q = Math.hypot(R.g.position.x - ax, R.g.position.z - az); if (q < bd) { bd = q; best = R; } } if (best) return best;
+  for (const p of PEC) { const d = p.d; let q; if (p.D.tipo === 'parede') { const v = Math.abs(Math.sin(d.r)) > 0.5; q = Math.hypot(Math.max(0, Math.abs(v ? az - d.z : ax - d.x) - 1.25), Math.abs(v ? ax - d.x : az - d.z)) + 0.15; }
+    else if (p.D.tipo === 'movel') q = Math.hypot(ax - d.x, az - d.z) - 0.1; else q = Math.max(Math.abs(ax - d.x), Math.abs(az - d.z)) < 1.25 ? (p.D.tipo === 'teto' ? 0.9 : 1.0) : 9;
+    if (q < bd) { bd = q; best = p; } } return best; }
+function dicaMart(txt, ruim) { const k = txt + (ruim ? '!' : ''); if (k === MART.dica) return; MART.dica = k; const el = $('mart-dica'); el.textContent = txt; el.classList.toggle('ruim', !!ruim); }
+function atualizarMiraRobo(ax, az) { let R = null, bd = 4.5; for (const o of ROBOS) if (!o.ligado) { const q = Math.hypot(o.g.position.x - astro.x, o.g.position.z - astro.z); if (q < bd) { bd = q; R = o; } }
+  if (MART.robo !== R) { if (MART.robo) pintarRobo(MART.robo); MART.robo = R; if (R && MART.sel !== 'novo' && R.d.p.includes(MART.sel)) MART.sel = proxParte(R) || MART.sel; pintarBarra(); }
+  if (MART.sel === 'novo') { if (MART.fantId !== 'novo') trocarFant('novo'); const x = Math.round(ax * 4) / 4, z = Math.round(az * 4) / 4, rot = Math.atan2(astro.x - x, astro.z - z);
+    MART.fant.position.set(x, chaoEm(x, z), z); MART.fant.rotation.y = rot; Object.assign(MART, { x, z, r: rot });
+    const motivo = ROBOS.length >= MAX_ROBOS ? `Você já tem ${MAX_ROBOS} robôs. Desmonte um para fazer outro.` : motivoLugar(x, z, 0.5) || (bateEm(x, z, 0.35, x, z) ? 'Tem uma parede aqui.' : '') || (ROBOS.some(o => Math.hypot(o.g.position.x - x, o.g.position.z - z) < 1) ? 'Tem outro robô aqui.' : '');
+    MART.ok = !motivo; MART.motivo = motivo; const mat = MART.ok ? fantOk : fantNao; MART.fant.traverse(o => { if (o.isMesh) o.material = mat; }); if (R) pintarRobo(R);
+    dicaMart(motivo || 'Novo robô: martele para começar a montar aqui', !!motivo); return; }
+  limparFant(); const P = PARTE[MART.sel]; let motivo = '';
+  if (!R) motivo = 'Chegue perto de um robô em construção, ou escolha “Novo robô”.'; else if (R.d.p.includes(P.id)) motivo = 'Essa peça já está no robô. Escolha outra.';
+  else { const falta = P.pede.filter(id => !R.d.p.includes(id)); if (falta.length) motivo = 'Coloque antes: ' + falta.map(id => PARTE[id].nome).join(' e ') + '.'; else if (est.moedas < P.preco) motivo = `Faltam moedas: precisa de ${P.preco}.`; }
+  MART.ok = !motivo; MART.motivo = motivo; if (R) pintarRobo(R, P.id, MART.ok); dicaMart(motivo || `Colocar: ${P.nome} · ${P.preco} moedas · ${toque ? 'aperte MARTELAR' : 'clique para martelar'}`, !!motivo); }
+function atualizarMartelo(dt) {
+  const on = est.ferr === 'martelo' && jogando && !INT.dentro && !carro.dentro && !OBRA.mod && !window.__capa;
+  if (on !== MART.on) { MART.on = on; document.body.classList.toggle('martelo', on); $('mart').hidden = !on; $('b-esfregar').textContent = on ? 'MARTELAR' : 'ESFREGAR';
+    if (!on) { limparFant(); MART.caixa.visible = false; if (MART.robo) pintarRobo(MART.robo); MART.robo = null; } else pintarBarra(); }
+  ombro += ((on && camModo === 3 ? 1.1 : 0.45) - ombro) * Math.min(1, dt * 4); if (MART.golpe > 0) MART.golpe = Math.max(0, MART.golpe - dt / 0.32);
+  for (let i = MART.cresce.length - 1; i >= 0; i--) { const c = MART.cresce[i]; c.t = Math.min(1, c.t + dt / 0.3); c.g.scale.setScalar(c.t >= 1 ? 1 : 0.4 + 0.6 * c.t + Math.sin(c.t * Math.PI) * 0.15); if (c.t >= 1) MART.cresce.splice(i, 1); }
+  const clique = on && (mouseEsq || esfToque || teclas.has('f')); if (clique && !MART.clique) martelar(); MART.clique = clique;
+  if (!on) return;
+  const [ax, az] = alvoObra(); MART.alvo = [ax, az]; fantOk.opacity = fantNao.opacity = 0.32 + 0.14 * Math.sin(tempoTotal * 6);
+  if (MART.aba !== 'robo' && MART.robo) { pintarRobo(MART.robo); MART.robo = null; }
+  if (MART.aba === 'tirar') { limparFant(); const t = acharTirar(ax, az); if (t !== MART.tirarAlvo) MART.tirarAlvo = t; if (t) { MART.caixa.setFromObject(t.g); MART.caixa.visible = true; } else MART.caixa.visible = false;
+    dicaMart(t ? `Desmontar: ${t.P ? nomeRobo(t) : t.D.nome} (as moedas voltam) · ${toque ? 'aperte MARTELAR' : 'clique'}` : 'Mire numa peça ou num robô para desmontar.', false); return; }
+  MART.caixa.visible = false; MART.tirarAlvo = null;
+  if (MART.aba === 'robo') { atualizarMiraRobo(ax, az); return; }
+  const D = PDEF[MART.sel], e = encaixe(D, ax, az), pf = pisoEm(e.x, e.z), y = D.tipo === 'movel' ? (pf > -50 ? pf : altura(e.x, e.z)) : nivelObra(e.x, e.z);
+  if (MART.fantId !== MART.sel) trocarFant(MART.sel); MART.fant.position.set(e.x, y, e.z); MART.fant.rotation.y = e.r;
+  const motivo = motivoObra(D, e.x, e.z, e.r); MART.ok = !motivo; MART.motivo = motivo; Object.assign(MART, { x: e.x, z: e.z, r: e.r, y }); const mat = MART.ok ? fantOk : fantNao; MART.fant.traverse(o => { if (o.isMesh) o.material = mat; });
+  dicaMart(motivo || `${D.nome} · ${D.preco} moedas · ${toque ? 'aperte MARTELAR' + (D.tipo === 'movel' ? ', GIRAR vira' : '') : 'clique para martelar' + (D.tipo === 'movel' ? ' · R gira' : '')}`, !!motivo); }
+function tocToc(ruim) { if (ruim) { somRuim(); return; } tom(160, 90, 0.1, 'sine', 0.12); tom(1100, 800, 0.05, 'square', 0.06); tom(900, 650, 0.06, 'square', 0.05, 0.13); }
+function faiscas(x, y, z, cor = 0xffffff, n = 10) { for (let i = 0; i < n; i++) soltarPo(x + (Math.random() - 0.5) * 1.2, y + 0.3 + Math.random() * 1.2, z + (Math.random() - 0.5) * 1.2, 1.0, cor); }
+function martelar() { if (!MART.on || MART.golpe > 0.4) return; MART.golpe = 1; const [ax, az] = MART.alvo || [astro.x, astro.z]; if (!fpAtivo()) astro.rot = Math.atan2(ax - astro.x, az - astro.z);
+  if (MART.aba === 'tirar') { const t = MART.tirarAlvo; if (!t) { tocToc(true); aviso('Mire numa peça ou num robô para desmontar.', 'ruim'); return; } desmontar(t); return; }
+  if (!MART.ok) { tocToc(true); aviso(MART.motivo, 'ruim'); return; }
+  if (MART.aba === 'robo') {
+    if (MART.sel === 'novo') { const usadas = ROBOS.map(o => o.d.cor); let cor = 0; while (usadas.includes(cor)) cor++;
+      const d = { x: +MART.x.toFixed(2), z: +MART.z.toFixed(2), rot: +MART.r.toFixed(3), cor, p: [] }; est.robos.push(d); const R = criarRobo(d); tocToc(); faiscas(d.x, R.g.position.y, d.z, 0x6ad1ff);
+      aviso('Robô começado! Agora coloque as peças, uma por uma. Comece pelos pés!', 'ouro', 5); MART.robo = R; MART.sel = 'peE'; pintarBarra(); salvar(); return; }
+    const R = MART.robo, P = PARTE[MART.sel]; est.moedas -= P.preco; R.d.p.push(P.id); pintarRobo(R); tocToc(); faiscas(R.g.position.x, R.g.position.y + 0.4, R.g.position.z, 0xffffff, 8);
+    for (const m of R.P[P.id]) MART.cresce.push({ g: m, t: 0 });
+    if (R.d.p.length >= PARTES.length) { ligarRobo(R); MART.robo = null; MART.sel = 'novo'; } else { aviso(`${P.nome}: pronto! (${R.d.p.length} de ${PARTES.length} peças)`); MART.sel = proxParte(R) || MART.sel; }
+    pintarBarra(); salvar(); return; }
+  const D = PDEF[MART.sel], d = { t: MART.sel, x: +MART.x.toFixed(2), z: +MART.z.toFixed(2), r: +MART.r.toFixed(4), y: +MART.y.toFixed(3) }; est.moedas -= D.preco; est.pecas.push(d); ergueP(d, true);
+  tocToc(); faiscas(d.x, d.y, d.z); salvar(); }
+function desmontar(t) { let volta = 0;
+  if (t.P) { volta = t.d.p.reduce((s, id) => s + PARTE[id].preco, 0); const nome = nomeRobo(t); cena.remove(t.g); tirarDe(ROBOS, t); tirarDe(est.robos, t.d); if (MART.robo === t) MART.robo = null; aviso(`${nome} desmontado. Voltaram ${volta} moedas.`); }
+  else { volta = t.D.preco; t.g.parent.remove(t.g); tirarDe(PEC, t); tirarDe(PAREDES, t); tirarDe(PORTAS, t); tirarDe(MOVB, t); tirarDe(est.pecas, t.d); if (PISO.get(chaveC(t.d.x, t.d.z)) === t) PISO.delete(chaveC(t.d.x, t.d.z)); if (TETO.get(chaveC(t.d.x, t.d.z)) === t) TETO.delete(chaveC(t.d.x, t.d.z)); aviso(`${t.D.nome} desmontada. +${volta} moedas`); }
+  est.moedas += volta; MART.tirarAlvo = null; MART.caixa.visible = false; tom(700, 300, 0.15, 'square', 0.05); faiscas(t.g.position.x, t.g.position.y, t.g.position.z, 0xffcf4a, 8); salvar(); }
+function girarPeca() { if (!MART.on) return; MART.giro += Math.PI / 2; tom(500, 600, 0.08, 'triangle', 0.06); }
+// a barra de peças embaixo da tela
+function pintarBarra() { const a = ABAS_M.find(x => x.id === MART.aba); $('mart-abas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.aba === MART.aba)));
+  const box = $('mart-pecas'), sl = box.scrollLeft; box.innerHTML = '';
+  a.itens.forEach(id => { const I = infoItem(id), b = document.createElement('button'), tem = !!(PARTE[id] && MART.robo && MART.robo.d.p.includes(id)); b.type = 'button'; b.setAttribute('aria-pressed', String(id === MART.sel)); if (tem) b.classList.add('tem');
+    b.innerHTML = '<span class="i" aria-hidden="true"></span><span></span><small></small>'; b.children[0].textContent = tem ? '✅' : I.ic; b.children[1].textContent = I.nome; b.children[2].textContent = id === 'tirar' ? 'moedas voltam' : I.preco ? `${I.preco} moedas` : 'grátis';
+    b.addEventListener('click', () => escolher(id)); box.appendChild(b); });
+  box.scrollLeft = sl; const bs = box.querySelector('[aria-pressed="true"]'); if (bs) { const l = bs.offsetLeft, r = l + bs.offsetWidth; if (l < box.scrollLeft) box.scrollLeft = l - 6; else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth + 6; } }
+function escolherAba(id) { MART.aba = id; const a = ABAS_M.find(x => x.id === id); if (!a.itens.includes(MART.sel)) MART.sel = id === 'robo' ? (MART.robo && proxParte(MART.robo)) || (ROBOS.some(o => !o.ligado) ? 'peE' : 'novo') : a.itens[0];
+  MART.giro = 0; tom(640, 700, 0.05, 'triangle', 0.04); pintarBarra(); }
+function escolher(id) { MART.sel = id; MART.aba = ABAS_M.find(x => x.itens.includes(id)).id; tom(700, 760, 0.05, 'triangle', 0.04); pintarBarra(); }
+function passarPeca(dir) { const todos = ABAS_M.flatMap(a => a.itens); escolher(todos[(todos.indexOf(MART.sel) + dir + todos.length) % todos.length]); }
+ABAS_M.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.nome; b.dataset.aba = a.id; b.addEventListener('click', () => escolherAba(a.id)); $('mart-abas').appendChild(b); });
+// o martelo balança quando você martela
+function balancarMartelo() { const t = mao.children[0]; if (!t) return; const a = est.ferr === 'martelo' && MART.golpe > 0 ? Math.sin((1 - MART.golpe) * Math.PI) * 1.4 : 0; t.rotation.x = -a; if (a && FP.g.visible) FP.ferr.rotateX(-a * 0.8); }
+// a parede que fica entre a câmera e você some (assim dá para ver dentro da casa)
+function segT(ax, az, bx, bz, cx, cz, dx, dz) { const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) return 2; const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : 2; }
+const OCULTAS = new Set();
+function camParedes() { if (!PAREDES.length || INT.dentro) return; const ax = H_.x, az = H_.z, bx = camera.position.x, bz = camera.position.z;
+  for (const p of PAREDES) { const d = p.d; if (Math.abs(d.x - ax) > 9 || Math.abs(d.z - az) > 9) continue; const v = Math.abs(Math.sin(d.r)) > 0.5, ex = v ? 0 : 1.3, ez = v ? 1.3 : 0;
+    for (const o of [-0.14, 0.14]) { const ox = v ? o : 0, oz = v ? 0 : o, t = segT(ax, az, bx, bz, d.x - ex + ox, d.z - ez + oz, d.x + ex + ox, d.z + ez + oz); if (t < 1) { const yi = H_.y + (camera.position.y - H_.y) * t; if (yi < d.y + PAR_H + 0.15 && yi > d.y - 0.5) { p.g.visible = false; OCULTAS.add(p.g); break; } } } } }
+// telhado some quando você está embaixo dele (para enxergar dentro da casa) e as portas abrem sozinhas
+function atualizarConstrucao(dt) { atualizarMartelo(dt); atualizarRobos(dt); if (INT.dentro) return; for (const g of OCULTAS) g.visible = true; OCULTAS.clear();
+  const tt = TETO.get(chaveC(astro.x, astro.z)); grupoTeto.visible = !(tt && astro.y < tt.d.y + 2.4 && !fpAtivo());
+  for (const p of PORTAS) { const q = Math.hypot(astro.x - p.d.x, astro.z - p.d.z), perto = q < 2.3 || ROBOS.some(R => R.ligado && Math.hypot(R.g.position.x - p.d.x, R.g.position.z - p.d.z) < 2), alvo = perto ? 1 : 0;
+    if (p.abre !== alvo) { if (p.abre === 0 && q < 2.3) tom(380, 520, 0.18, 'sine', 0.04); p.abre = clamp(p.abre + (alvo ? dt : -dt) * 3, 0, 1); p.g.userData.folhas.forEach((f, i) => { f.position.x = (i ? 1 : -1) * (0.325 + 0.62 * p.abre); }); } }
+  if (!est.avisoMart && jogando && tempoTotal > 14) { est.avisoMart = true; aviso(toque ? 'Novidade: toque em INVENTÁRIO (lá em cima) e pegue o MARTELO para construir casas e robôs!' : 'Novidade: aperte I para abrir o inventário e pegue o MARTELO para construir casas e robôs!', 'ouro', 7); } }
+function reconstruirObras() { est.pecas.forEach(d => ergueP(d)); est.robos.forEach(d => criarRobo(d)); }
+// ---------- a tela do inventário ----------
+function abrirInv() { abrirTela('inv'); desenharInv(); }
+function desenharInv() { $('inv-moedas').textContent = Math.floor(est.moedas).toLocaleString('pt-BR'); const box = $('inv-slots'); box.innerHTML = '';
+  [FERR.find(f => f.id === 'martelo'), ...FERR.filter(f => f.id !== 'martelo')].forEach(f => { const tem = f.id === 'martelo' || est.temFerr.includes(f.id), b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.disabled = !tem; b.setAttribute('aria-pressed', String(est.ferr === f.id));
+    b.innerHTML = '<span class="i" aria-hidden="true"></span><span></span><small></small>'; b.children[0].textContent = IC_FERR[f.id] || '🧰'; b.children[1].textContent = f.nome;
+    b.children[2].textContent = est.ferr === f.id ? 'Na mão' : tem ? (f.id === 'martelo' ? 'Construir' : 'Usar') : `Na loja · ${f.preco.toLocaleString('pt-BR')}`;
+    b.addEventListener('click', () => { usarFerr(f.id); fecharTela('inv'); }); box.appendChild(b); });
+  const nl = ROBOS.filter(R => R.ligado).length, nc = ROBOS.length - nl; $('inv-info').textContent = `Peças de casa colocadas: ${PEC.length}. Robôs ajudantes: ${nl} ligado${nl === 1 ? '' : 's'}${nc ? ` e ${nc} em construção` : ''} (no máximo ${MAX_ROBOS}).`; }
+$('inv-fechar').addEventListener('click', () => fecharTela('inv')); $('b-inv').addEventListener('click', e => { e.preventDefault(); if (jogando) abrirInv(); });
+addEventListener('keydown', e => { if (!jogando || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return; const k = e.key.toLowerCase();
+  if (k === 'i' && !e.repeat) { if ($('inv').hidden) abrirInv(); else fecharTela('inv'); return; } if (k === 'escape' && !$('inv').hidden) { fecharTela('inv'); return; }
+  if (k === 'g' && !e.repeat) { usarFerr(est.ferr === 'martelo' ? (est.temFerr.includes(est.ferrAnt) ? est.ferrAnt : est.temFerr[est.temFerr.length - 1]) : 'martelo'); return; }
+  if (!MART.on) return; if (k === 'q' && !e.repeat) { const i = ABAS_M.findIndex(a => a.id === MART.aba); escolherAba(ABAS_M[(i + 1) % ABAS_M.length].id); }
+  if (k === ']') passarPeca(1); if (k === '[') passarPeca(-1); if (/^[1-9]$/.test(k)) { const id = ABAS_M.find(x => x.id === MART.aba).itens[+k - 1]; if (id) escolher(id); } if (k === 'r') girarPeca(); });
+let rodaT = 0; addEventListener('wheel', e => { if (MART.on && travado && Math.abs(e.deltaY) > 1 && performance.now() - rodaT > 110) { rodaT = performance.now(); passarPeca(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
+
 // ---------- teclas e botões novos ----------
 addEventListener('keydown', e => { if (!jogando) return; const k = e.key.toLowerCase();
   if (k === 'escape') { for (const id of ['melh', 'ia', 'construir']) if (!$(id).hidden) { if (id === 'ia') $('ia-fechar').click(); else fecharTela(id); return; } if (OBRA.mod) cancelarObra(); }
   if (k === 'r' && OBRA.mod) girarObra(); if (k === 'x' && OBRA.mod) cancelarObra(); });
-botao('b-girar', () => girarObra()); botao('b-cancelar', () => cancelarObra());
+botao('b-girar', () => { if (OBRA.mod) girarObra(); else girarPeca(); }); botao('b-cancelar', () => cancelarObra());
 
 // ---------- o que dá para fazer perto de você (portas, salas, construir) ----------
 function pertoExtra() {
@@ -1364,7 +1643,7 @@ function atualizarExtras(dt) {
     if (INT.dentro === 'base') { S.holoMat.uniforms.uT.value = tempoTotal; S.globo.rotation.y += dt * 0.35; S.feixe.material.opacity = 0.07 + 0.03 * Math.sin(tempoTotal * 5);
       const o = S.orbi, falando = !$('ia').hidden; o.g.position.y = 2.0 + Math.sin(tempoTotal * 1.6) * 0.1; o.aro.rotation.z += dt * (falando ? 6 : 2); o.g.rotation.y += angDif(o.g.rotation.y, Math.atan2(astro.x - o.g.position.x, astro.z - o.g.position.z)) * Math.min(1, dt * 3);
       const pisca = Math.sin(tempoTotal * 0.9) > 0.97 ? 0.15 : 1; o.olhos.forEach(e => { e.scale.y = pisca; e.scale.x = falando ? 1 + 0.25 * Math.abs(Math.sin(tempoTotal * 14)) : 1; }); } }
-  atualizarFaxi(dt); atualizarAspirador(dt); atualizarObra(); atualizarPremios(dt);
+  atualizarFaxi(dt); atualizarAspirador(dt); atualizarObra(); atualizarPremios(dt); atualizarConstrucao(dt);
   // raio de luz azul em cima do tesouro
   if (feixeT > 0 && tesAlvo) { feixeT -= dt; raioTes.position.set(tesAlvo.x, hBase(tesAlvo.x, tesAlvo.z) + 40, tesAlvo.z); raioTes.material.opacity = Math.min(1, feixeT / 3) * (0.3 + 0.12 * Math.sin(tempoTotal * 5)); if (tesAlvo.estado === 'coletado') feixeT = 0; raioTes.visible = !INT.dentro; } else raioTes.position.y = -500;
   // construções que dão moedas sozinhas
@@ -1379,10 +1658,10 @@ $('b-novo-sim').addEventListener('click', () => { try { localStorage.removeItem(
 function telaCheia() { const el = document.documentElement; try { if (!document.fullscreenElement) { const f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) { const r = f.call(el); if (r && r.catch) r.catch(() => {}); } } else document.exitFullscreen(); } catch (e) {} }
 $('b-tela').addEventListener('click', telaCheia); if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('b-tela').hidden = true;
 function comecar() { iniciarAudio(); $('menu').hidden = true; jogando = true; document.body.classList.add('jogando'); $('hud-esq').hidden = $('hud-dir').hidden = false; $('mira').hidden = toque; prender();
-  aviso(toque ? 'Segure ESFREGAR para limpar a poeira!' : 'Segure o botão do mouse para esfregar a poeira!', '', 4); }
+  if (est.ferr === 'martelo') aviso(toque ? 'Martelo na mão: escolha a peça embaixo e aperte MARTELAR!' : 'Martelo na mão: escolha a peça embaixo e clique para martelar!', '', 4); else aviso(toque ? 'Segure ESFREGAR para limpar a poeira!' : 'Segure o botão do mouse para esfregar a poeira!', '', 4); }
 $('b-jogar').addEventListener('click', comecar);
 $('vit-ok').addEventListener('click', () => { $('vitoria').hidden = true; jogando = true; prender(); });
-carregar(); finaDoJogo(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); if (nv('robo')) criarFaxi(); criarAspirador();
+carregar(); finaDoJogo(); montarFerramenta(est.ferr); trocarCarro(); est.casas.forEach(c => erguer(c)); reconstruirObras(); if (nv('robo')) criarFaxi(); criarAspirador();
 if (FI) $('capa').hidden = true; else $('menu').querySelector('h1').classList.add('sr');
 if (FI) { $('menu').querySelector('h1').innerHTML = `Faxina<br>${FASE.prep} <span>${FASE.nome}</span>`; document.title = `Faxina ${FASE.prep} ${FASE.nome}`; }
 $('vitoria').querySelector('h1').innerHTML = `${NOME_FASE} está <span>brilhando!</span>`;
@@ -1432,16 +1711,17 @@ function quadro(agora) { requestAnimationFrame(quadro);
   // andar
   let f = 0, s = 0; if (ativo) { if (teclas.has('w') || teclas.has('arrowup')) f++; if (teclas.has('s') || teclas.has('arrowdown')) f--; if (teclas.has('d') || teclas.has('arrowright')) s++; if (teclas.has('a') || teclas.has('arrowleft')) s--; f -= joy.dy; s += joy.dx; if (camModo === 2 && !carro.dentro) s = -s; } // em 2ª pessoa a câmera olha para você, então direita e esquerda trocam
   let mag = Math.hypot(f, s); if (mag > 1) { f /= mag; s /= mag; mag = 1; }
-  const botas = est.extras.includes('botas'), esfAtivo = ativo && !carro.dentro && !INT.dentro && !OBRA.mod && (mouseEsq || esfToque || teclas.has('f')), corre = (teclas.has('shift') || joy.correr) && !esfAtivo;
+  const botas = est.extras.includes('botas'), esfAtivo = ativo && !carro.dentro && !INT.dentro && !OBRA.mod && est.ferr !== 'martelo' && (mouseEsq || esfToque || teclas.has('f')), corre = (teclas.has('shift') || joy.correr) && !esfAtivo;
   const vel = (corre ? 5.5 : 3.0) * (botas ? 1.3 : 1) * botasK() * (esfAtivo ? 0.55 : 1), sy = Math.sin(J.yaw), cy = Math.cos(J.yaw);
   let dx = (-sy * f + cy * s) * vel * dt, dz = (-cy * f - sy * s) * vel * dt;
   if (carro.dentro) { const V = vAtual(), quer = mag * (corre ? V.turbo : V.vel); carro.vel += (quer - carro.vel) * Math.min(1, dt * (quer > carro.vel ? V.acel : 2.5));
     if (mag > 0.1) carro.rot += angDif(carro.rot, Math.atan2(dx, dz)) * Math.min(1, dt * V.vira); dx = Math.sin(carro.rot) * carro.vel * dt; dz = Math.cos(carro.rot) * carro.vel * dt; }
   let nx = astro.x + dx, nz = astro.z + dz; if (INT.dentro) { [nx, nz] = moverDentro(nx, nz); astro.x = nx; astro.z = nz; } else { const dn = Math.hypot(nx, nz); if (dn > RAIO_JOGO) { nx *= RAIO_JOGO / dn; nz *= RAIO_JOGO / dn; if (carro.dentro) carro.vel *= 0.9; }
-  if (!BLOQ.some(([bx, bz, r]) => Math.hypot(nx - bx, nz - bz) < r + (carro.dentro ? vAtual().col : 0.35))) { astro.x = nx; astro.z = nz; } else if (carro.dentro) { carro.vel *= -0.3; tom(120, 60, 0.2, 'square', 0.05); } }
+  const rcol = carro.dentro ? vAtual().col : 0.35, livre = (x, z) => !BLOQ.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r + rcol) && !bateEm(x, z, rcol, astro.x, astro.z, astro.y);
+  if (livre(nx, nz)) { astro.x = nx; astro.z = nz; } else if (carro.dentro) { carro.vel *= -0.3; tom(120, 60, 0.2, 'square', 0.05); } else if (livre(nx, astro.z)) astro.x = nx; else if (livre(astro.x, nz)) astro.z = nz; }
   if (carro.dentro) { carro.x = astro.x; carro.z = astro.z; astro.rot = carro.rot; } else if (esfAtivo) astro.rot += angDif(astro.rot, Math.atan2(-sy, -cy)) * Math.min(1, dt * 10); else if (mag > 0.1) astro.rot += angDif(astro.rot, Math.atan2(dx, dz)) * Math.min(1, dt * 10);
   if (fpAtivo()) astro.rot = J.yaw + Math.PI; // em 1ª pessoa você sempre olha para onde a câmera olha
-  const chaoY = INT.dentro ? SALAS[INT.dentro].y0 : altura(astro.x, astro.z);
+  const chaoY = INT.dentro ? SALAS[INT.dentro].y0 : chaoEm(astro.x, astro.z);
   if (pedirPulo && astro.chao && ativo && !carro.dentro) { astro.vy = botas ? 4.3 : 3.1; astro.chao = false; tom(180, 260, 0.15, 'sine', 0.05); } pedirPulo = false;
   if (astro.chao) astro.combust = 2.5; else if (ativo && !carro.dentro && est.extras.includes('voo') && (teclas.has(' ') || puloToque) && (astro.combust || 0) > 0) { astro.combust -= dt; astro.vy = Math.min(3.2, astro.vy + 5.2 * dt); if (Math.random() < 0.7) soltarPo(astro.x - Math.sin(astro.rot) * 0.4, astro.y + 0.7, astro.z - Math.cos(astro.rot) * 0.4, 0.3, 0x6ad1ff); }
   astro.vy -= 1.62 * dt; astro.y += astro.vy * dt; if (astro.y <= chaoY) { if (!astro.chao && astro.vy < -2) { for (let i = 0; i < 6; i++) soltarPo(astro.x, chaoY, astro.z, 0.8); } astro.y = chaoY; astro.vy = 0; astro.chao = true; } else if (astro.y > chaoY + 0.05) astro.chao = false;
@@ -1451,7 +1731,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
   if (fpAtivo()) calcMira();
   // limpar
   let kgAgora = 0; if (esfAtivo) kgAgora = esfregar(dt); else if (ativo && carro.dentro && Math.abs(carro.vel) > 0.3) kgAgora = varrer(dt); else bloqueado = false;
-  { const varre = carro.dentro, [mx, mz, fr] = varre ? pontoVarre() : [...pontoFerr(), ferrAtual().r * imaK()], foraBase = Math.hypot(mx, mz) > BASE_R; marca.visible = jogando && foraBase && !INT.dentro && !OBRA.mod && (!carro.dentro || varre); marca.position.set(mx, altura(mx, mz) + 0.08, mz); marca.scale.setScalar(fr);
+  { const varre = carro.dentro, [mx, mz, fr] = varre ? pontoVarre() : [...pontoFerr(), ferrAtual().r * imaK()], foraBase = Math.hypot(mx, mz) > BASE_R; marca.visible = jogando && foraBase && !INT.dentro && !OBRA.mod && (est.ferr !== 'martelo' || carro.dentro) && (!carro.dentro || varre); marca.position.set(mx, altura(mx, mz) + 0.08, mz); marca.scale.setScalar(fr);
     marca.material.color.setHex(bloqueado ? 0xff6b5e : 0xffffff); marca.material.opacity = esfAtivo || kgAgora > 0 ? 0.55 + 0.2 * Math.sin(tempoTotal * 12) : 0.18; }
   for (const p of pets) { if (espacoMochila() > 0.001 && Math.hypot(p.g.position.x, p.g.position.z) > BASE_R && nivelEm(p.g.position.x, p.g.position.z) <= 3) { const k = Math.min(espacoMochila(), limpar(p.g.position.x, p.g.position.z, 1.0, 0.12 * dt)); est.kg += k; if (k > 0 && Math.random() < 0.15) soltarPo(p.g.position.x, p.g.position.y - 0.6, p.g.position.z, 0.5); } }
   if (somEsf) { somEsf.g.gain.setTargetAtTime(kgAgora > 0 ? 0.08 + ferrAtual().r * 0.02 : 0.0001, AC.currentTime, 0.05); somEsf.f.frequency.value = carro.dentro && vAtual().bocais ? 520 : est.ferr === 'aspirador' || est.ferr === 'jato' ? 700 : 2400 + Math.sin(tempoTotal * 18) * 600; }
@@ -1485,7 +1765,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
     if (!perto && Math.hypot(astro.x - 5.5, astro.z - 5) < (carro.dentro ? vAtual().col + 2.2 : 3.4)) perto = { txt: 'Viajar de foguete para outro planeta', curto: 'FOGUETE', fn: abrirViagem };
     if (!perto && carro.g && !carro.dentro && Math.hypot(astro.x - carro.x, astro.z - carro.z) < vAtual().col + 1.8) perto = { txt: `Entrar ${vAtual().em} ${vAtual().nome}`, curto: 'ENTRAR', fn: entrarSair }; }
   if (ativo) { const pe = pertoExtra(); if (pe !== undefined) perto = pe; }
-  if (pedirAcao && perto) perto.fn(); pedirAcao = false;
+  if (pedirAcao && perto) perto.fn(); else if (pedirAcao && MART.on) martelar(); pedirAcao = false;
   $('prompt').hidden = !perto; if (perto) $('prompt-txt').textContent = perto.txt; $('b-acao').hidden = !perto; if (perto) $('b-acao').textContent = perto.curto;
   anelVenda.material.opacity = 0.45 + 0.3 * Math.sin(tempoTotal * 3); anelLoja.material.opacity = 0.45 + 0.3 * Math.sin(tempoTotal * 3 + 1); anelFoguete.material.opacity = 0.45 + 0.3 * Math.sin(tempoTotal * 3 + 2);
   // meteoros
@@ -1499,12 +1779,12 @@ function quadro(agora) { requestAnimationFrame(quadro);
   else if (modoCam === 2) { // 2ª pessoa: a câmera fica na sua frente, olhando para você
     const d2 = INT.dentro ? 2.4 : 3.4; camera.position.set(H_.x + dX * d2, alvoY - dY * d2, H_.z + dZ * d2);
     if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
-    camera.lookAt(H_.x, H_.y + 0.05, H_.z); }
-  else { let dd = cam.dist; camera.position.set(H_.x - dX * dd + Math.cos(J.yaw) * 0.45, alvoY - dY * dd, H_.z - dZ * dd - Math.sin(J.yaw) * 0.45);
+    camParedes(); camera.lookAt(H_.x, H_.y + 0.05, H_.z); }
+  else { let dd = cam.dist; camera.position.set(H_.x - dX * dd + Math.cos(J.yaw) * ombro, alvoY - dY * dd, H_.z - dZ * dd - Math.sin(J.yaw) * ombro);
     if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
-    camera.rotation.set(J.pitch, J.yaw, 0); }
+    camParedes(); camera.rotation.set(J.pitch, J.yaw, 0); }
   if (window.__capa) { camera.position.fromArray(window.__capa.pos); camera.lookAt(...window.__capa.alvo); }
-  atualizarFP(); atualizarPerto(dt); atualizarPegadas(dt);
+  atualizarFP(); balancarMartelo(); atualizarPerto(dt); atualizarPegadas(dt);
   // sol e sombra seguem você
   sol.position.set(astro.x, astro.y, astro.z).addScaledVector(INT.dentro ? SOL_IN : SOL_DIR, INT.dentro ? 30 : 70); sol.target.position.set(astro.x, astro.y, astro.z);
   // HUD
@@ -1515,6 +1795,6 @@ function quadro(agora) { requestAnimationFrame(quadro);
   Rd.render(cena, camera);
 }
 requestAnimationFrame(quadro);
-window.__lua = { finaDoJogo, FINA, fidx, trocarCam, get camModo() { return camModo; }, FP, pertoM, pedrinhas, altVis, pegadas, get pegN() { return pegN; }, cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
+window.__lua = { finaDoJogo, FINA, fidx, trocarCam, get camModo() { return camModo; }, FP, pertoM, pedrinhas, altVis, pegadas, MART, PEC, ROBOS, PAREDES, usarFerr, martelar, escolher, escolherAba, chaoEm, bateEm, abrirInv, get pegN() { return pegN; }, cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
 })();
 </script>
