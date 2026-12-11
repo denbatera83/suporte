@@ -121,11 +121,13 @@
   body.toque #mart { width: min(600px, calc(100vw - 330px)); min-width: 250px; }
   #mart-dica { font-weight: 800; font-size: 14px; padding: 4px 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); max-width: 100%; text-align: center; }
   #mart-dica.ruim { color: #ffc2bb; border-color: rgba(255,107,94,.7); }
-  #mart-abas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } #mart-abas button { padding: 4px 12px; font-size: 14px; border-radius: 99px; background: var(--vidro); }
+  #mart-abas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } #mart-abas button { padding: 4px 12px; font-size: 14px; border-radius: 99px; background: var(--vidro); } #mart-abas button[aria-pressed="true"] { background: var(--ouro); color: #2a1e00; border-color: var(--ouro); }
   #mart-pecas { position: relative; display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding: 6px; background: var(--vidro); border: 1px solid var(--linha); border-radius: 16px; scrollbar-width: thin; }
   #mart-pecas button { flex: 0 0 auto; width: 76px; display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 12px; font-size: 12px; line-height: 1.15; }
   #mart-pecas .i { font-size: 24px; line-height: 1.1; } #mart-pecas small { font-size: 11px; color: var(--ouro); } #mart-pecas button[aria-pressed="true"] small { color: #3a2600; } #mart-pecas button.tem { opacity: .6; }
-  body.martelo #prompt { top: auto; bottom: 160px; }
+  body.martelo #prompt { top: auto; bottom: 190px; }
+  #mart-mouse { font-size: 13px; font-weight: 800; color: var(--suave); padding: 3px 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); text-align: center; }
+  #mart-mouse.solto { color: #2a1e00; background: var(--ouro); border-color: var(--ouro); } body.toque #mart-mouse { display: none; }
 </style>
 
 <canvas id="cena" aria-label="A Lua"></canvas>
@@ -152,7 +154,7 @@
 <button class="tb" id="b-carro" type="button" hidden>CARRO</button>
 <button class="tb" id="b-girar" type="button">GIRAR</button>
 <button class="tb" id="b-cancelar" type="button">CANCELAR</button>
-<div id="mart" hidden><div id="mart-dica" aria-live="polite"></div><div id="mart-abas" role="group" aria-label="Abas do martelo"></div><div id="mart-pecas" role="group" aria-label="Peças para construir"></div></div>
+<div id="mart" hidden><div id="mart-mouse"></div><div id="mart-dica" aria-live="polite"></div><div id="mart-abas" role="group" aria-label="Abas do martelo"></div><div id="mart-pecas" role="group" aria-label="Peças para construir"></div></div>
 <div id="fade"></div>
 
 <div class="tela" id="menu">
@@ -166,6 +168,7 @@
       <kbd>E</kbd><span>vender, abrir a loja, pegar o que achar e entrar na base (porta com luz azul) · <kbd>B</kbd> voltar para a base</span>
       <kbd>R</kbd><span>girar a construção · <kbd>X</kbd> cancelar</span>
       <kbd>I</kbd><span>inventário (ferramentas e martelo) · <kbd>G</kbd> pega ou guarda o martelo</span>
+      <kbd>BOTÃO DIREITO</kbd><span>solta o mouse para clicar nos botões da tela (inventário, abas e peças do martelo)</span>
       <kbd>MARTELO</kbd><span>clique martela a peça · rodinha ou 1 a 9 escolhe · <kbd>Q</kbd> troca a aba · <kbd>R</kbd> gira o móvel</span>
       <kbd>C</kbd><span>entrar e sair do carro (compre na loja, aba Carros)</span>
       <kbd>V</kbd><span>trocar a câmera: 3ª pessoa (atrás), 2ª pessoa (de frente) e 1ª pessoa (a escova na sua mão)</span>
@@ -5015,7 +5018,7 @@ const IC_FERR = { escova: '🪥', escovao: '🧹', esfregao: '🧽', aspirador: 
 function nivelForte() { let n = 1; for (const id of est.temFerr) { const f = FERR.find(x => x.id === id); if (f && f.nivel > n) n = f.nivel; } return n; }
 function usarFerr(id, quieto) { if (id !== 'martelo' && !est.temFerr.includes(id)) return; if (est.ferr === id) return; if (est.ferr !== 'martelo') est.ferrAnt = est.ferr;
   est.ferr = id; montarFerramenta(id); tom(620, 880, 0.09, 'triangle', 0.06);
-  if (id === 'martelo') { if (!est.viuMartelo) { est.viuMartelo = true; aviso(toque ? 'Martelo na mão! Escolha uma peça na barra de baixo e aperte MARTELAR para colocar.' : 'Martelo na mão! Escolha a peça embaixo (rodinha do mouse ou 1 a 9) e clique para martelar. R gira, Q troca a aba, G guarda.', 'ouro', 7); } else if (!quieto) aviso('Martelo na mão: hora de construir!'); }
+  if (id === 'martelo') { if (!est.viuMartelo) { est.viuMartelo = true; aviso(toque ? 'Martelo na mão! Escolha uma peça na barra de baixo e aperte MARTELAR para colocar.' : 'Martelo na mão! Aperte o botão DIREITO do mouse para soltar o mouse e escolher a peça embaixo. Depois mire e clique para martelar.', 'ouro', 7); } else if (!quieto) aviso('Martelo na mão: hora de construir!'); }
   else if (!quieto) aviso(`Na mão: ${ferrAtual().nome}`); salvar(); }
 
 // ---------- peças ----------
@@ -5185,7 +5188,7 @@ function atualizarMartelo(dt) {
   ombro += ((on && camModo === 3 ? 1.1 : 0.45) - ombro) * Math.min(1, dt * 4); if (MART.golpe > 0) MART.golpe = Math.max(0, MART.golpe - dt / 0.32);
   for (let i = MART.cresce.length - 1; i >= 0; i--) { const c = MART.cresce[i]; c.t = Math.min(1, c.t + dt / 0.3); c.g.scale.setScalar(c.t >= 1 ? 1 : 0.4 + 0.6 * c.t + Math.sin(c.t * Math.PI) * 0.15); if (c.t >= 1) MART.cresce.splice(i, 1); }
   const clique = on && (mouseEsq || esfToque || teclas.has('f')); if (clique && !MART.clique) martelar(); MART.clique = clique;
-  if (!on) return;
+  if (!on) return; const solto = !toque && !travado; if (MART.solto !== solto) { MART.solto = solto; const el = $('mart-mouse'); el.classList.toggle('solto', solto); el.textContent = solto ? '🖱️ Mouse solto: clique na aba e na peça. Depois clique no jogo para mirar.' : '🖱️ Botão DIREITO do mouse: solta o mouse para escolher a peça'; }
   const [ax, az] = alvoObra(); MART.alvo = [ax, az]; fantOk.opacity = fantNao.opacity = 0.32 + 0.14 * Math.sin(tempoTotal * 6);
   if (MART.aba !== 'robo' && MART.robo) { pintarRobo(MART.robo); MART.robo = null; }
   if (MART.aba === 'tirar') { limparFant(); const t = acharTirar(ax, az); if (t !== MART.tirarAlvo) MART.tirarAlvo = t; if (t) { MART.caixa.setFromObject(t.g); MART.caixa.visible = true; } else MART.caixa.visible = false;
@@ -5221,13 +5224,13 @@ function pintarBarra() { const a = ABAS_M.find(x => x.id === MART.aba); $('mart-
   const box = $('mart-pecas'), sl = box.scrollLeft; box.innerHTML = '';
   a.itens.forEach(id => { const I = infoItem(id), b = document.createElement('button'), tem = !!(PARTE[id] && MART.robo && MART.robo.d.p.includes(id)); b.type = 'button'; b.setAttribute('aria-pressed', String(id === MART.sel)); if (tem) b.classList.add('tem');
     b.innerHTML = '<span class="i" aria-hidden="true"></span><span></span><small></small>'; b.children[0].textContent = tem ? '✅' : I.ic; b.children[1].textContent = I.nome; b.children[2].textContent = id === 'tirar' ? 'moedas voltam' : I.preco ? `${I.preco} moedas` : 'grátis';
-    b.addEventListener('click', () => escolher(id)); box.appendChild(b); });
+    b.addEventListener('click', () => { escolher(id); if (!toque) prender(); }); box.appendChild(b); });
   box.scrollLeft = sl; const bs = box.querySelector('[aria-pressed="true"]'); if (bs) { const l = bs.offsetLeft, r = l + bs.offsetWidth; if (l < box.scrollLeft) box.scrollLeft = l - 6; else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth + 6; } }
 function escolherAba(id) { MART.aba = id; const a = ABAS_M.find(x => x.id === id); if (!a.itens.includes(MART.sel)) MART.sel = id === 'robo' ? (MART.robo && proxParte(MART.robo)) || (ROBOS.some(o => !o.ligado) ? 'peE' : 'novo') : a.itens[0];
   MART.giro = 0; tom(640, 700, 0.05, 'triangle', 0.04); pintarBarra(); }
 function escolher(id) { MART.sel = id; MART.aba = ABAS_M.find(x => x.itens.includes(id)).id; tom(700, 760, 0.05, 'triangle', 0.04); pintarBarra(); }
 function passarPeca(dir) { const todos = ABAS_M.flatMap(a => a.itens); escolher(todos[(todos.indexOf(MART.sel) + dir + todos.length) % todos.length]); }
-ABAS_M.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.nome; b.dataset.aba = a.id; b.addEventListener('click', () => escolherAba(a.id)); $('mart-abas').appendChild(b); });
+ABAS_M.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.nome; b.dataset.aba = a.id; b.addEventListener('click', () => { escolherAba(a.id); if (a.id === 'tirar' && !toque) prender(); }); $('mart-abas').appendChild(b); });
 // o martelo balança quando você martela
 function balancarMartelo() { const t = mao.children[0]; if (!t) return; const a = est.ferr === 'martelo' && MART.golpe > 0 ? Math.sin((1 - MART.golpe) * Math.PI) * 1.4 : 0; t.rotation.x = -a; if (a && FP.g.visible) FP.ferr.rotateX(-a * 0.8); }
 // a parede que fica entre a câmera e você some (assim dá para ver dentro da casa)
@@ -5257,6 +5260,8 @@ addEventListener('keydown', e => { if (!jogando || (e.target && /INPUT|TEXTAREA/
   if (k === 'g' && !e.repeat) { usarFerr(est.ferr === 'martelo' ? (est.temFerr.includes(est.ferrAnt) ? est.ferrAnt : est.temFerr[est.temFerr.length - 1]) : 'martelo'); return; }
   if (!MART.on) return; if (k === 'q' && !e.repeat) { const i = ABAS_M.findIndex(a => a.id === MART.aba); escolherAba(ABAS_M[(i + 1) % ABAS_M.length].id); }
   if (k === ']') passarPeca(1); if (k === '[') passarPeca(-1); if (/^[1-9]$/.test(k)) { const id = ABAS_M.find(x => x.id === MART.aba).itens[+k - 1]; if (id) escolher(id); } if (k === 'r') girarPeca(); });
+addEventListener('contextmenu', e => { if (jogando) e.preventDefault(); });
+addEventListener('mousedown', e => { if (e.button !== 2 || !jogando || toque) return; e.preventDefault(); if (travado) { soltarMouse(); if (!MART.on) aviso('Mouse solto: agora dá para clicar nos botões. Clique no jogo para voltar.', '', 3); } else prender(); });
 let rodaT = 0; addEventListener('wheel', e => { if (MART.on && travado && Math.abs(e.deltaY) > 1 && performance.now() - rodaT > 110) { rodaT = performance.now(); passarPeca(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
 
 // ---------- teclas e botões novos ----------
