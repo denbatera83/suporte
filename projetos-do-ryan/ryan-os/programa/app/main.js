@@ -135,6 +135,17 @@ trata('copiar', async (de, para) => {
   try { await soma(b); } catch (e) {}
   return total;
 });
+// memória do pendrive: espaço total/livre de verdade e tamanho de uma pasta
+trata('espaco', async () => { const s = await fs.promises.statfs(RAIZ); return { total: s.blocks * s.bsize, livre: s.bavail * s.bsize }; });
+async function tamanhoDe(p, cont) {
+  let s; try { s = await fs.promises.lstat(p); } catch (e) { return 0; }
+  if (!s.isDirectory()) return s.isFile() ? s.size : 0;
+  let t = 0, l = [];
+  try { l = await fs.promises.readdir(p); } catch (e) { return 0; }
+  for (const n of l) { if (++cont.n > 200000) break; t += await tamanhoDe(path.join(p, n), cont); }
+  return t;
+}
+trata('medir', async rel => tamanhoDe(caminho(rel), { n: 0 }));
 // arquivos do próprio Ryan OS (papel de parede com foto etc.), na pasta RyanOS/dados
 const nomeDado = n => { if (typeof n !== 'string' || !/^[\w.-]{1,60}$/.test(n)) throw erro('Nome inválido.', 'TypeError'); return path.join(DADOS, n); };
 trata('dados-ler', async n => { try { return await fs.promises.readFile(nomeDado(n)); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } });

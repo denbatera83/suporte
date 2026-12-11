@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld('ryanNativo', {
   apagar: rel => pede('apagar', rel),
   mover: (de, para) => pede('mover', de, para),
   copiar: (de, para) => pede('copiar', de, para),
+  espaco: () => pede('espaco'),
+  medir: rel => pede('medir', rel),
   dadosLer: nome => pede('dados-ler', nome),
   dadosGravar: (nome, bytes) => pede('dados-gravar', nome, bytes),
   dadosApagar: nome => pede('dados-apagar', nome),

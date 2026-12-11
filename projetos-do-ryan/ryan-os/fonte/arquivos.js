@@ -133,6 +133,29 @@ async function renomearItem(src, pai, novo) {
   await pai.removeEntry(src.name, { recursive: true });
   return n;
 }
+// copiar/mover vários itens para a pasta dest (usado pelo Colar e pelo arrastar)
+async function colarItens(itens, modo, dest, aoFazer) {
+  if (OCUPADO) { aviso('Espere: ainda estou terminando a outra cópia.', 'info'); return false; }
+  OCUPADO = true;
+  const av = aviso(modo === 'recortar' ? 'Movendo...' : 'Copiando...', 'info', 0);
+  let feitos = 0, bytes = 0, erros = 0;
+  try {
+    for (const it of itens) {
+      try {
+        if (it.h.kind === 'directory' && await pastaDentro(it.h, dest)) { aviso(`Não dá para colocar a pasta "${it.nome}" dentro dela mesma.`, 'erro', 5000); erros++; continue; }
+        if (modo === 'recortar' && it.pai && await it.pai.isSameEntry(dest)) { feitos++; continue; } // mesmo lugar: nada a fazer
+        const nome = await nomeLivre(dest, it.nome, it.h.kind === 'directory');
+        av.texto(`${modo === 'recortar' ? 'Movendo' : 'Copiando'} "${it.nome}"... (${feitos + 1} de ${itens.length})`);
+        if (modo === 'recortar' && it.pai) await moverItem(it.h, it.pai, dest, nome);
+        else await copiarItem(it.h, dest, nome, n => { bytes += n; av.texto(`${modo === 'recortar' ? 'Movendo' : 'Copiando'} "${it.nome}"... ${tamanhoTxt(bytes)}`); });
+        feitos++; if (aoFazer) aoFazer(nome, it);
+      } catch (e) { erros++; aviso(`"${it.nome}": ${msgErro(e)}`, 'erro', 7000); }
+    }
+  } finally { OCUPADO = false; av.fechar(); }
+  if (feitos) aviso(`${feitos} ${feitos === 1 ? 'item' : 'itens'} ${modo === 'recortar' ? 'movido(s)' : 'colado(s)'}!`, 'ok', 2500);
+  emit('mudou', null);
+  return !erros;
+}
 async function procurar(d, teste, prof = 5, max = 400, caminho = [], res = []) {
   if (res.length >= max) return res;
   let it; try { it = await listar(d); } catch (e) { return res; }
@@ -303,20 +326,25 @@ function abrirExplorador(arg) {
       if (i) caminho.append(h('i', { text: '›' }));
       caminho.append(h('button', { type: 'button', html: i === 0 ? si('pendrive') : '', text: null }, d.name || 'Pendrive'));
       caminho.lastChild.onclick = () => { st.pilha = st.pilha.slice(0, i + 1); carregar(); };
+      caminho.lastChild.__dir = d;
     });
     caminho.scrollLeft = 1e6;
     j.titulo(st.pilha.length > 1 ? atual().name + ' — Meu Pendrive' : 'Meu Pendrive' + (FS.raiz ? ` (${FS.raiz.name})` : ''));
   }
+  let ladoGer = 0;
   async function montarLado() {
-    lado.innerHTML = '';
-    if (!FS.raiz) { lado.append(h('h4', { text: 'Pendrive' }), h('button', { type: 'button', html: ic('pendrive') + '<span>Abrir meu pendrive</span>', onclick: () => FS.api ? escolherPendrive() : avisoNavegador() })); return; }
-    lado.append(h('h4', { text: 'Pendrive' }));
-    const bR = h('button', { type: 'button', html: ic('pendrive') + `<span>${esc(FS.raiz.name)}</span>`, onclick: () => { st.pilha = [FS.raiz]; carregar(); } });
-    lado.append(bR);
+    const g = ++ladoGer;
+    if (!FS.raiz) { lado.innerHTML = ''; lado.append(h('h4', { text: 'Pendrive' }), h('button', { type: 'button', html: ic('pendrive') + '<span>Abrir meu pendrive</span>', onclick: () => FS.api ? escolherPendrive() : avisoNavegador() })); return; }
     let pastas = [];
     try { pastas = ordenar(await listar(FS.raiz)).filter(e => e.pasta && !PULAR.test(e.nome) && !e.nome.startsWith('.')).slice(0, 30); } catch (e) {}
+    if (g !== ladoGer) return; // outra montagem começou depois: ela vence (evita lista repetida)
+    lado.innerHTML = '';
+    lado.append(h('h4', { text: 'Pendrive' }));
+    const bR = h('button', { type: 'button', html: ic('pendrive') + `<span>${esc(FS.raiz.name)}</span>`, onclick: () => { st.pilha = [FS.raiz]; carregar(); } });
+    bR.__dir = FS.raiz;
+    lado.append(bR, barraMemoria());
     if (pastas.length) lado.append(h('h4', { text: 'Pastas' }));
-    for (const p of pastas) lado.append(h('button', { type: 'button', html: icArquivo(p.nome, true) + `<span>${esc(p.nome)}</span>`, onclick: () => { st.pilha = [FS.raiz, p.h]; carregar(); } }));
+    for (const p of pastas) { const b = h('button', { type: 'button', html: icArquivo(p.nome, true) + `<span>${esc(p.nome)}</span>`, onclick: () => { st.pilha = [FS.raiz, p.h]; carregar(); } }); b.__dir = p.h; lado.append(b); }
     lado.append(h('h4', { text: 'Atalhos' }),
       h('button', { type: 'button', html: ic('jogos') + '<span>Meus Jogos</span>', onclick: () => abrirApp('jogos') }),
       h('button', { type: 'button', html: ic('musica') + '<span>Músicas</span>', onclick: () => abrirApp('musica', { procurar: true }) }),
@@ -387,7 +415,7 @@ function abrirExplorador(arg) {
       if (lista) el.querySelector('.info').textContent = tamanhoTxt(f.size) + '  ' + dataTxt(f.lastModified);
       if (mini && IMG.has(ext(e.nome)) && f.size < 8e6) {
         const u = URL.createObjectURL(f); st.urls.push(u);
-        const im = h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async' });
+        const im = h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async', draggable: false });
         im.onerror = () => { im.replaceWith(h('span', { html: icArquivo(e.nome) }).firstChild); };
         el.querySelector('svg').replaceWith(im);
       }
@@ -395,7 +423,17 @@ function abrirExplorador(arg) {
     if (g === geracao) botoes();
   }
   function marcar() { $$('.item', main).forEach(el => el.classList.toggle('sel', st.sel.has(+el.dataset.i))); botoes(); }
-  main.addEventListener('pointerdown', e => { st.toque = e.pointerType; });
+  main.addEventListener('pointerdown', e => {
+    st.toque = e.pointerType;
+    const el = e.target.closest('.item'); if (!el || !FS.raiz || FS.soLer) return;
+    const i = +el.dataset.i;
+    prepararArrasto(e, () => {
+      if (!st.sel.has(i)) { st.sel = new Set([i]); st.ultimoSel = i; marcar(); }
+      return selecionados().map(x => ({ h: x.h, nome: x.nome, pai: atual(), pasta: x.pasta }));
+    }, { tipo: 'arquivos' });
+  });
+  main.addEventListener('dragstart', e => e.preventDefault()); // as fotos não saem arrastando sozinhas
+  main.__exp = { dir: () => atual(), item: i => st.itens[i] };
   main.addEventListener('click', e => {
     const el = e.target.closest('.item'); if (!el || !main.contains(el)) { if (e.target === main || e.target.classList.contains('grade') || e.target.classList.contains('lista')) { st.sel.clear(); marcar(); } return; }
     const i = +el.dataset.i;
@@ -481,28 +519,6 @@ function abrirExplorador(arg) {
     emit('area'); render();
   }
   async function colar(destino) { if (!AREA_TR.itens.length) return; const modo = AREA_TR.modo; const ok = await colarItens(AREA_TR.itens, modo, destino || atual()); if (ok && modo === 'recortar') { AREA_TR.itens = []; AREA_TR.modo = null; emit('area'); } }
-  async function colarItens(itens, modo, dest) {
-    if (OCUPADO) { aviso('Espere: ainda estou terminando a outra cópia.', 'info'); return false; }
-    OCUPADO = true;
-    const av = aviso(modo === 'recortar' ? 'Movendo...' : 'Copiando...', 'info', 0);
-    let feitos = 0, bytes = 0, erros = 0;
-    try {
-      for (const it of itens) {
-        try {
-          if (it.h.kind === 'directory' && await pastaDentro(it.h, dest)) { aviso(`Não dá para colocar a pasta "${it.nome}" dentro dela mesma.`, 'erro', 5000); erros++; continue; }
-          if (modo === 'recortar' && it.pai && await it.pai.isSameEntry(dest)) { feitos++; continue; } // mesmo lugar: nada a fazer
-          const nome = await nomeLivre(dest, it.nome, it.h.kind === 'directory');
-          av.texto(`${modo === 'recortar' ? 'Movendo' : 'Copiando'} "${it.nome}"... (${feitos + 1} de ${itens.length})`);
-          if (modo === 'recortar' && it.pai) await moverItem(it.h, it.pai, dest, nome);
-          else await copiarItem(it.h, dest, nome, n => { bytes += n; av.texto(`${modo === 'recortar' ? 'Movendo' : 'Copiando'} "${it.nome}"... ${tamanhoTxt(bytes)}`); });
-          feitos++;
-        } catch (e) { erros++; aviso(`"${it.nome}": ${msgErro(e)}`, 'erro', 7000); }
-      }
-    } finally { OCUPADO = false; av.fechar(); }
-    if (feitos) aviso(`${feitos} ${feitos === 1 ? 'item' : 'itens'} ${modo === 'recortar' ? 'movido(s)' : 'colado(s)'}!`, 'ok', 2500);
-    emit('mudou', null);
-    return !erros;
-  }
   async function renomear() {
     const [it] = selecionados(); if (!it) return;
     const n = await perguntarNome('Novo nome', it.nome, !it.pasta); if (!n || n === it.nome) return;
@@ -549,7 +565,8 @@ function abrirExplorador(arg) {
   j.o.aoFechar = () => { limparUrls(); BUS.removeEventListener('raiz', tirarRaiz); BUS.removeEventListener('mudou', recarregar); BUS.removeEventListener('area', area); };
   // abrir já numa pasta (ex.: pasta Jogos)
   (async () => {
-    if (arg && arg.pasta && FS.raiz) { try { st.pilha = [FS.raiz, await FS.raiz.getDirectoryHandle(arg.pasta, { create: !FS.soLer })]; } catch (e) {} }
+    if (arg && arg.pilha && FS.raiz) st.pilha = arg.pilha;
+    else if (arg && arg.pasta && FS.raiz) { try { st.pilha = [FS.raiz, await FS.raiz.getDirectoryHandle(arg.pasta, { create: !FS.soLer })]; } catch (e) {} }
     if (FS.raiz) montarLado();
     carregar();
   })();

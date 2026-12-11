@@ -87,6 +87,7 @@ const IC = {
   desenho: '<path d="M24 5C13 5 5 13 5 23c0 9 7 15 14 15 3 0 3.5-3 2-5.5-1.4-2.6.6-5.5 4-5.5h6c7 0 12-4 12-10C43 11 35 5 24 5z" fill="#f4e3c8"/><circle cx="15" cy="20" r="3.6" fill="#ff5a5a"/><circle cx="21.5" cy="12.5" r="3.6" fill="#ffc83d"/><circle cx="30.5" cy="12.5" r="3.6" fill="#38c172"/><circle cx="36" cy="20.5" r="3.6" fill="#4d8dff"/>',
   calc: '<rect x="9" y="4" width="30" height="40" rx="6" fill="#2b3550"/><rect x="13" y="8" width="22" height="9" rx="2.5" fill="#9ef0c4"/><g fill="#6a7aa3"><rect x="13" y="21" width="6" height="5" rx="1.5"/><rect x="21" y="21" width="6" height="5" rx="1.5"/><rect x="13" y="28" width="6" height="5" rx="1.5"/><rect x="21" y="28" width="6" height="5" rx="1.5"/><rect x="13" y="35" width="6" height="5" rx="1.5"/><rect x="21" y="35" width="6" height="5" rx="1.5"/></g><rect x="29" y="21" width="6" height="19" rx="1.5" fill="#ff9f43"/>',
   musica: '<circle cx="24" cy="24" r="20" fill="#7c4dff"/><path d="M20 32V14l13-3.5v17" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="16.5" cy="32" r="4.2" fill="#fff"/><circle cx="29.5" cy="27.5" r="4.2" fill="#fff"/>',
+  memoria: '<rect x="4" y="8" width="40" height="32" rx="8" fill="#22304f"/><path d="M11 31a13 13 0 0 1 26 0" stroke="#3a4a70" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M11 31a13 13 0 0 1 7-11.5" stroke="#43d17a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M24 31l-6.5-8" stroke="#ffc83d" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="31" r="3.2" fill="#ffc83d"/>',
   ajuda: '<circle cx="24" cy="24" r="20" fill="#2f9bff"/><path d="M18.5 18.5a5.6 5.6 0 1 1 7.8 5.2c-1.5.7-2.3 1.7-2.3 3.4v1.4" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="35" r="2.4" fill="#fff"/>',
   config: '<circle cx="24" cy="24" r="13" fill="none" stroke="#9fb0d8" stroke-width="7" stroke-dasharray="5.2 4.4"/><circle cx="24" cy="24" r="10" fill="#9fb0d8"/><circle cx="24" cy="24" r="4.5" fill="#1b2338"/>',
   imagem: '<rect x="4" y="8" width="40" height="32" rx="4" fill="#4fb6ff"/><path d="M4 34l11-12 8 8 6-6 15 14v0a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2e9c5e"/><circle cx="34" cy="17" r="4.2" fill="#ffe066"/>',
@@ -399,6 +400,7 @@ const APPS = {
   desenho: { nome: 'Desenho', icone: 'desenho', abrir: a => abrirDesenho(a) },
   calc: { nome: 'Calculadora', icone: 'calc', abrir: () => abrirCalc() },
   musica: { nome: 'Música', icone: 'musica', abrir: a => abrirMusica(a) },
+  memoria: { nome: 'Memória do Pendrive', icone: 'memoria', abrir: () => abrirMemoria() },
   config: { nome: 'Configurações', icone: 'config', abrir: () => abrirConfig() },
   ajuda: { nome: 'Ajuda', icone: 'ajuda', abrir: a => abrirAjuda(a) }
 };
@@ -408,33 +410,7 @@ function abrirApp(id, arg) {
 }
 
 // ---------- área de trabalho ----------
-function montarMesa() {
-  const mesa = $('#mesa'); mesa.innerHTML = '';
-  let ultimoToque = 'mouse';
-  for (const id of Object.keys(APPS)) {
-    const a = APPS[id];
-    const b = h('button', { class: 'icone', role: 'listitem', type: 'button', 'data-app': id, html: ic(a.icone) + `<span>${esc(a.nome)}</span>` });
-    b.addEventListener('pointerdown', e => { ultimoToque = e.pointerType; });
-    b.addEventListener('click', () => { $$('.icone.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); if (ultimoToque === 'touch' || ultimoToque === 'pen') abrirApp(id); });
-    b.addEventListener('dblclick', () => abrirApp(id));
-    b.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); abrirApp(id); } });
-    mesa.append(b);
-  }
-  mesa.addEventListener('pointerdown', e => { if (e.target === mesa) $$('.icone.sel').forEach(x => x.classList.remove('sel')); });
-  mesa.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    const ico = e.target.closest('.icone');
-    if (ico) { menuCtx(e.clientX, e.clientY, [{ t: 'Abrir', ic: 'abrir', f: () => abrirApp(ico.dataset.app) }]); return; }
-    menuCtx(e.clientX, e.clientY, [
-      { t: 'Mudar papel de parede', ic: 'foto', f: () => abrirConfig() },
-      { t: CFG.batata ? 'Desligar modo batata' : 'Ligar modo batata', ic: 'check', f: () => mudarBatata(!CFG.batata) },
-      { t: document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', ic: 'cheia', f: alternarTelaCheia },
-      '-',
-      { t: 'Abrir meu pendrive', ic: 'pendrive', f: () => abrirApp('pendrive') },
-      { t: 'Ajuda', ic: 'info', f: () => abrirApp('ajuda') }
-    ]);
-  });
-}
+// (a área de trabalho fica em arrastar.js: ícones livres, arquivos e arrastar)
 
 // ---------- menu Iniciar ----------
 function montarMenu() {
