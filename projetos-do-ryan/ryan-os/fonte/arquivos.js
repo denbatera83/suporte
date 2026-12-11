@@ -294,7 +294,7 @@ function abrirExplorador(arg) {
   const B = {
     pasta: bt('novaPasta', 'Nova pasta', () => novaPasta()), arq: bt('novoArq', 'Novo texto', () => novoTexto()),
     copiar: bt('copiar', 'Copiar', () => copiar('copiar')), recortar: bt('recortar', 'Recortar', () => copiar('recortar')), colar: bt('colar', 'Colar', () => colar()),
-    renomear: bt('renomear', 'Renomear', () => renomear()), apagar: bt('apagar', 'Apagar', () => apagar()), abrir: bt('abrir', 'Abrir', () => abrirSel())
+    renomear: bt('renomear', 'Renomear', () => renomear()), apagar: bt('apagar', 'Apagar', () => apagar(), '', 'Mandar para a Lixeira (Delete)'), abrir: bt('abrir', 'Abrir', () => abrirSel())
   };
   const barra2 = h('div', { class: 'ferr' }, B.pasta, B.arq, h('span', { class: 'sep' }), B.copiar, B.recortar, B.colar, h('span', { class: 'sep' }), B.renomear, B.apagar, h('span', { class: 'sep' }), B.abrir);
   const lado = h('div', { class: 'exp-lado' });
@@ -466,7 +466,8 @@ function abrirExplorador(arg) {
         { t: 'Renomear', ic: 'renomear', f: () => renomear(), off: !rw || n !== 1 },
         { t: 'Baixar uma cópia', ic: 'baixar', f: async () => baixar(it.nome, await lerArquivo(it.h)), off: it.pasta || n !== 1 },
         '-',
-        { t: n > 1 ? `Apagar ${n} itens` : 'Apagar', ic: 'apagar', f: () => apagar(), perigo: true, off: !rw }
+        { t: n > 1 ? `Mandar ${n} itens para a Lixeira` : 'Mandar para a Lixeira', ic: 'apagar', f: () => apagar(), off: !rw },
+        { t: 'Apagar para sempre', ic: 'apagar', f: () => apagar(true), perigo: true, off: !rw }
       ]);
     } else {
       st.sel.clear(); marcar();
@@ -527,15 +528,13 @@ function abrirExplorador(arg) {
     try { await renomearItem(it.h, atual(), n); av.fechar(); await carregar(); selecionarNome(n); emit('mudou', j); if (st.pilha.length === 1 && it.pasta) montarLado(); }
     catch (e) { av.fechar(); aviso(e.name === 'Existe' ? e.message : msgErro(e), 'erro', 6000); }
   }
-  async function apagar() {
+  async function apagar(paraSempre) { // vai para a Lixeira (Shift+Delete: apaga para sempre)
     const it = selecionados(); if (!it.length) return;
-    const txt = it.length === 1 ? `Apagar "${it[0].nome}"${it[0].pasta ? ' e tudo o que tem dentro dela' : ''}?` : `Apagar ${it.length} itens?`;
-    if (!(await confirmar('Apagar de verdade?', txt + ' Não tem lixeira: não dá para desfazer.', 'Apagar', true))) return;
-    let n = 0;
-    for (const e of it) { try { await atual().removeEntry(e.nome, { recursive: true }); n++; } catch (er) { aviso(`"${e.nome}": ${msgErro(er)}`, 'erro', 6000); } }
+    const itens = it.map(e => ({ h: e.h, nome: e.nome, pai: atual(), pasta: e.pasta }));
+    const n = paraSempre ? await apagarParaSempre(itens) : await mandarParaLixeira(itens);
+    if (!n) return;
     st.sel.clear(); await carregar();
-    if (n) aviso(`${n} ${n === 1 ? 'item apagado' : 'itens apagados'}.`, 'ok', 2500);
-    emit('mudou', j); if (st.pilha.length === 1) montarLado();
+    if (st.pilha.length === 1) montarLado();
   }
   function teclas(e, emCampo) {
     if (emCampo || !FS.raiz) return;
@@ -544,7 +543,7 @@ function abrirExplorador(arg) {
     if (c && k === 'x') { copiar('recortar'); return true; }
     if (c && k === 'v') { colar(); return true; }
     if (c && k === 'a') { st.sel = new Set(st.itens.map((_, i) => i)); marcar(); return true; }
-    if (e.key === 'Delete') { apagar(); return true; }
+    if (e.key === 'Delete') { apagar(e.shiftKey); return true; }
     if (e.key === 'F2') { renomear(); return true; }
     if (e.key === 'F5') { carregar(); return true; }
     if (e.key === 'Enter') { abrirSel(); return true; }

@@ -12,7 +12,7 @@ PROJ = os.path.dirname(AQUI)
 RAIZ = os.path.dirname(os.path.dirname(PROJ))
 ler = lambda n: open(os.path.join(AQUI, n), encoding='utf8').read()
 
-js = '\n'.join(ler(n) for n in ['nucleo.js', 'arquivos.js', 'programas.js', 'programas2.js', 'arrastar.js', 'memoria.js', 'modelos.js', 'pad.js', 'nativo.js', 'inicio.js'])
+js = '\n'.join(ler(n) for n in ['nucleo.js', 'arquivos.js', 'programas.js', 'programas2.js', 'arrastar.js', 'memoria.js', 'lixeira.js', 'modelos.js', 'pad.js', 'nativo.js', 'inicio.js'])
 # dentro de <script> não pode aparecer "</script" nem "<!--" (o navegador acharia que o script acabou)
 js = js.replace('</script', '<\\/script').replace('<!--', '<\\!--')
 assert '</script' not in js and '<!--' not in js

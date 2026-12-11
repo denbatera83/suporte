@@ -57,7 +57,7 @@ async function lerMesa() {
 }
 function entradasMesa() {
   return [
-    ...Object.keys(APPS).map(id => ({ chave: 'a:' + id, app: id, nome: APPS[id].nome, html: ic(APPS[id].icone) })),
+    ...Object.keys(APPS).filter(id => !APPS[id].escondido).map(id => ({ chave: 'a:' + id, app: id, nome: APPS[id].nome, html: ic(id === 'lixeira' && LIXO.qtd ? 'lixeiraCheia' : APPS[id].icone) })),
     ...MESA.arqs.map(e => ({ chave: 'f:' + e.nome, arq: e, nome: e.nome, html: icArquivo(e.nome, e.pasta) })),
   ];
 }
@@ -159,7 +159,7 @@ function menuMesa(e) {
       { t: 'Mostrar na pasta "Área de Trabalho"', ic: 'pendrive', f: () => abrirApp('pendrive', { pilha: [FS.raiz, MESA.pasta] }) },
       '-',
       { t: 'Renomear', ic: 'renomear', f: () => renomearNaMesa(x), off: !rw },
-      { t: 'Apagar', ic: 'apagar', f: () => apagarDaMesa(x), perigo: true, off: !rw },
+      { t: 'Mandar para a Lixeira', ic: 'apagar', f: () => apagarDaMesa(x), off: !rw },
     ]);
     return;
   }
@@ -200,9 +200,7 @@ async function renomearNaMesa(x) {
 }
 async function apagarDaMesa(x) {
   const it = x.arq;
-  if (!(await confirmar('Apagar de verdade?', `Apagar "${it.nome}"${it.pasta ? ' e tudo o que tem dentro dela' : ''}? Não tem lixeira: não dá para desfazer.`, 'Apagar', true))) return;
-  try { await MESA.pasta.removeEntry(it.nome, { recursive: true }); aviso('Apagado.', 'ok', 2000); } catch (e) { aviso(msgErro(e), 'erro', 6000); }
-  emit('mudou', null);
+  await mandarParaLixeira([{ h: it.h, nome: it.nome, pai: MESA.pasta, pasta: it.pasta }]);
 }
 
 // ---------- arrastar (mouse e controle) ----------
@@ -290,11 +288,15 @@ function acharAlvo(x, y, itens, info) {
     const main = el.closest('.exp-main');
     if (main && main.__exp) { const d = main.__exp.dir(); if (d) return { el: main, dir: d, nome: d.name || 'Pendrive' }; }
   }
+  // 3b) a janela da Lixeira
+  const lj = el.closest('.lixo-main');
+  if (lj && rw && !ehApp) return { el: lj, lixo: true, nome: 'Lixeira' };
   // 4) área de trabalho: pasta, programa ou lugar vazio
   const ico = el.closest('#mesa .icone');
   if (ico && ico !== info.el && !ehApp) {
     const o = ico.__ent;
     if (rw && o.arq && o.arq.pasta && !ehUmDeles(o.arq.h)) return { el: ico, dir: o.arq.h, nome: o.nome };
+    if (rw && o.app === 'lixeira') return { el: ico, lixo: true, nome: 'Lixeira' };
     if (o.app && ABRIR_COM[o.app] && itens.length === 1 && !itens[0].pasta && ABRIR_COM[o.app](ext(itens[0].nome))) return { el: ico, app: o.app, nome: APPS[o.app].nome };
   }
   if (el.closest('#mesa') && (info.tipo === 'mesa' || rw)) return { mesa: true, el: null, cel: celulaEm(x, y) };
@@ -310,6 +312,7 @@ function criarFantasma(itens) {
 function textoFantasma(f, a, ctrl, info) {
   let t = 'Solte numa pasta, numa janela ou na área de trabalho';
   if (a && a.app) t = `Abrir em: ${a.nome}`;
+  else if (a && a.lixo) t = 'Jogar na Lixeira';
   else if (a && a.mesa) t = info.tipo === 'mesa' ? 'Colocar aqui' : `${ctrl ? 'Copiar' : 'Mover'} para a área de trabalho`;
   else if (a && a.dir) t = `${ctrl ? 'Copiar' : 'Mover'} para "${a.nome}"`;
   f.querySelector('.acao').textContent = t;
@@ -325,6 +328,7 @@ function marcaCelula(a) {
 async function soltarEm(a, itens, info, ctrl) {
   if (!a) return;
   if (a.app) return abrirCom(a.app, itens[0]);
+  if (a.lixo) return mandarParaLixeira(itens.filter(k => k.h && k.pai));
   if (a.mesa) {
     if (info.tipo === 'mesa') return moverIcone(info.ent, a.cel);
     return soltarNaMesa(itens, ctrl ? 'copiar' : 'recortar', a.cel);

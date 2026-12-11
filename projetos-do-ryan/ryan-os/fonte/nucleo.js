@@ -88,6 +88,8 @@ const IC = {
   calc: '<rect x="9" y="4" width="30" height="40" rx="6" fill="#2b3550"/><rect x="13" y="8" width="22" height="9" rx="2.5" fill="#9ef0c4"/><g fill="#6a7aa3"><rect x="13" y="21" width="6" height="5" rx="1.5"/><rect x="21" y="21" width="6" height="5" rx="1.5"/><rect x="13" y="28" width="6" height="5" rx="1.5"/><rect x="21" y="28" width="6" height="5" rx="1.5"/><rect x="13" y="35" width="6" height="5" rx="1.5"/><rect x="21" y="35" width="6" height="5" rx="1.5"/></g><rect x="29" y="21" width="6" height="19" rx="1.5" fill="#ff9f43"/>',
   musica: '<circle cx="24" cy="24" r="20" fill="#7c4dff"/><path d="M20 32V14l13-3.5v17" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="16.5" cy="32" r="4.2" fill="#fff"/><circle cx="29.5" cy="27.5" r="4.2" fill="#fff"/>',
   memoria: '<rect x="4" y="8" width="40" height="32" rx="8" fill="#22304f"/><path d="M11 31a13 13 0 0 1 26 0" stroke="#3a4a70" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M11 31a13 13 0 0 1 7-11.5" stroke="#43d17a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M24 31l-6.5-8" stroke="#ffc83d" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="31" r="3.2" fill="#ffc83d"/>',
+  lixeira: '<path d="M12 15h24l-2.2 25.5a3 3 0 0 1-3 2.5H17.2a3 3 0 0 1-3-2.5z" fill="#7fa3d6"/><path d="M12 15h24l-.4 4.5H12.4z" fill="#5f84bd"/><rect x="8" y="9" width="32" height="6" rx="3" fill="#a9c4ec"/><rect x="19" y="5" width="10" height="5" rx="2.5" fill="#a9c4ec"/><g stroke="#4f72a8" stroke-width="2.4" stroke-linecap="round"><path d="M19 22v15"/><path d="M24 22v15"/><path d="M29 22v15"/></g>',
+  lixeiraCheia: '<path d="M12 15h24l-2.2 25.5a3 3 0 0 1-3 2.5H17.2a3 3 0 0 1-3-2.5z" fill="#7fa3d6"/><path d="M14 13l6-7 5 4 4-5 6 8z" fill="#ffd36b"/><path d="M15 12.5l9-4.5 7 4.5z" fill="#f4f4f4"/><rect x="8" y="12" width="32" height="5" rx="2.5" fill="#a9c4ec"/><g stroke="#4f72a8" stroke-width="2.4" stroke-linecap="round"><path d="M19 22v15"/><path d="M24 22v15"/><path d="M29 22v15"/></g>',
   ajuda: '<circle cx="24" cy="24" r="20" fill="#2f9bff"/><path d="M18.5 18.5a5.6 5.6 0 1 1 7.8 5.2c-1.5.7-2.3 1.7-2.3 3.4v1.4" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="35" r="2.4" fill="#fff"/>',
   config: '<circle cx="24" cy="24" r="13" fill="none" stroke="#9fb0d8" stroke-width="7" stroke-dasharray="5.2 4.4"/><circle cx="24" cy="24" r="10" fill="#9fb0d8"/><circle cx="24" cy="24" r="4.5" fill="#1b2338"/>',
   imagem: '<rect x="4" y="8" width="40" height="32" rx="4" fill="#4fb6ff"/><path d="M4 34l11-12 8 8 6-6 15 14v0a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2e9c5e"/><circle cx="34" cy="17" r="4.2" fill="#ffe066"/>',
@@ -400,6 +402,7 @@ const APPS = {
   desenho: { nome: 'Desenho', icone: 'desenho', abrir: a => abrirDesenho(a) },
   calc: { nome: 'Calculadora', icone: 'calc', abrir: () => abrirCalc() },
   musica: { nome: 'Música', icone: 'musica', abrir: a => abrirMusica(a) },
+  lixeira: { nome: 'Lixeira', icone: 'lixeira', abrir: () => abrirLixeira() },
   memoria: { nome: 'Memória do Pendrive', icone: 'memoria', abrir: () => abrirMemoria() },
   config: { nome: 'Configurações', icone: 'config', abrir: () => abrirConfig() },
   ajuda: { nome: 'Ajuda', icone: 'ajuda', abrir: a => abrirAjuda(a) }
