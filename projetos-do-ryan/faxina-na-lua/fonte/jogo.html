@@ -151,7 +151,7 @@
       <kbd>C</kbd><span>entrar e sair do carro (compre na loja, aba Carros)</span>
       <kbd>V</kbd><span>trocar a câmera: 3ª pessoa (atrás), 2ª pessoa (de frente) e 1ª pessoa (a escova na sua mão)</span>
     </div>
-    <div class="linha"><span>Gráficos</span><div class="linha" id="qual" role="group" aria-label="Gráficos"><button type="button" data-q="0">Leve</button><button type="button" data-q="1">Normal</button><button type="button" data-q="2">Ultra</button></div></div>
+    <div class="linha"><span>Gráficos</span><div class="linha" id="qual" role="group" aria-label="Gráficos"><button type="button" data-q="3">Batata</button><button type="button" data-q="0">Leve</button><button type="button" data-q="1">Normal</button><button type="button" data-q="2">Ultra</button></div></div>
     <div class="linha"><button class="principal" id="b-jogar" type="button">Jogar</button><button id="b-novo" type="button" hidden>Começar de novo</button><button id="b-tela" type="button">Tela cheia</button></div>
     <p id="novo-conf" hidden>Apagar todo o progresso? <button id="b-novo-sim" type="button">Sim, apagar</button> <button id="b-novo-nao" type="button">Não</button></p>
   </div>
@@ -235,18 +235,19 @@ function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - i
 function fbm(x, z, o = 5) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); f *= 2.03; a *= 0.5; } return s; }
 
 // ===================== QUALIDADE =====================
-let qual = 1; try { const q = localStorage.getItem('faxina-q'); if (q !== null) qual = clamp(+q, 0, 2); else if (toque) qual = 0; } catch (e) {}
-const QUAL = [{ pr: 1, sombra: 1024, grade: 192 }, { pr: 1.5, sombra: 2048, grade: 256 }, { pr: 2, sombra: 4096, grade: 320 }][qual];
+let qual = 1; try { const q = localStorage.getItem('faxina-q'); if (q !== null) qual = clamp(+q, 0, 3); else if (toque) qual = 0; } catch (e) {}
+const QUAL = [{ pr: 1, sombra: 1024, grade: 192 }, { pr: 1.5, sombra: 2048, grade: 256 }, { pr: 2, sombra: 4096, grade: 320 }, { pr: 0.6, sombra: 512, grade: 128 }][qual];
+const BATATA = qual === 3; // computador batata: tela com menos pontinhos, sem sombras e sem o chão detalhado
 
 // ===================== RENDER, CÉU, TERRA E SOL =====================
 const canvas = $('cena');
-const Rd = new THREE.WebGLRenderer({ canvas, antialias: qual > 0, powerPreference: 'high-performance' });
+const Rd = new THREE.WebGLRenderer({ canvas, antialias: qual === 1 || qual === 2, powerPreference: 'high-performance' });
 Rd.setPixelRatio(Math.min(devicePixelRatio || 1, QUAL.pr)); Rd.outputEncoding = THREE.sRGBEncoding; Rd.toneMapping = THREE.ACESFilmicToneMapping; Rd.toneMappingExposure = 1.05;
-Rd.shadowMap.enabled = true; Rd.shadowMap.type = THREE.PCFSoftShadowMap;
+Rd.shadowMap.enabled = !BATATA; Rd.shadowMap.type = THREE.PCFSoftShadowMap;
 const cena = new THREE.Scene(); cena.background = new THREE.Color(FASE.ceu);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 2500); camera.rotation.order = 'YXZ';
 const SOL_DIR = V3(0.55, 0.42, -0.72).normalize();
-const sol = new THREE.DirectionalLight(0xffffff, 3.1); sol.castShadow = true; sol.shadow.mapSize.set(QUAL.sombra, QUAL.sombra);
+const sol = new THREE.DirectionalLight(0xffffff, 3.1); sol.castShadow = !BATATA; sol.shadow.mapSize.set(QUAL.sombra, QUAL.sombra);
 Object.assign(sol.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03; cena.add(sol, sol.target);
 const hemi = new THREE.HemisphereLight(FASE.hemi, 0x0d0d10, 0.42); cena.add(hemi);
 const terraLuz = new THREE.DirectionalLight(0x7fa6ff, 0.18); terraLuz.position.set(-0.4, 0.6, 0.7); cena.add(terraLuz);
@@ -430,19 +431,19 @@ const chao = new THREE.Mesh(geoChao, matChao); chao.receiveShadow = true; cena.a
 // perto de você o chão tem muito mais pontinhos: a parede da poeira fica nítida onde você esfregou
 const poVis = h => h + Math.min(h, 0.12) * 0.8; // a poeira fininha aparece um pouco mais grossa (igual ao desenho do chão)
 const altVis = (x, z) => { if (Math.hypot(x, z) < 9.2) return 0.3; const s = FINA[fidx(x, z)] / 255; return hBase(x, z) + poVis(ESP[idx(x, z)] * (0.2 * s + 0.8 * suave(0.04, 0.38, s))); };
-const PS = [13, 18, 22][qual], PN = [80, 128, 180][qual], PC = PS / PN;
+const PS = [13, 18, 22, 13][qual], PN = [80, 128, 180, 8][qual], PC = PS / PN;
 const geoPerto = new THREE.PlaneGeometry(PS, PS, PN, PN); geoPerto.rotateX(-Math.PI / 2); geoPerto.attributes.position.setUsage(THREE.DynamicDrawUsage); geoPerto.attributes.normal.setUsage(THREE.DynamicDrawUsage);
 const matPerto = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 matPerto.onBeforeCompile = chaoShader(true); matPerto.customProgramCacheKey = () => 'chao-perto';
 const pertoM = new THREE.Mesh(geoPerto, matPerto); pertoM.receiveShadow = true; pertoM.frustumCulled = false; cena.add(pertoM);
 const PERTO = { x: 1e9, z: 1e9 }, HP = new Float32Array((PN + 1) * (PN + 1));
-function moverPerto(x, z) { x = Math.round(x / PC) * PC; z = Math.round(z / PC) * PC; PERTO.x = x; PERTO.z = z; pertoM.position.set(x, 0, z);
+function moverPerto(x, z) { if (BATATA) return; x = Math.round(x / PC) * PC; z = Math.round(z / PC) * PC; PERTO.x = x; PERTO.z = z; pertoM.position.set(x, 0, z);
   const p = geoPerto.attributes.position, n = geoPerto.attributes.normal, W = PN + 1;
   for (let i = 0; i < p.count; i++) { const y = hBase(x + p.getX(i), z + p.getZ(i)); HP[i] = y; p.setY(i, y); }
   for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) { const hx = (HP[r * W + Math.min(W - 1, c + 1)] - HP[r * W + Math.max(0, c - 1)]) / (2 * PC), hz = (HP[Math.min(W - 1, r + 1) * W + c] - HP[Math.max(0, r - 1) * W + c]) / (2 * PC), l = Math.hypot(hx, 1, hz); n.setXYZ(r * W + c, -hx / l, 1 / l, -hz / l); }
   p.needsUpdate = n.needsUpdate = true; uChao.uPerto.value.set(x, z, PS / 2 - GS * 1.05, 1); }
 // pedrinhas soltas em cima da poeira (somem quando você limpa)
-const NPED = [350, 500, 650][qual], RPED = [7, 8.5, 10][qual], CPED = 0.55;
+const NPED = [350, 500, 650, 1][qual], RPED = [7, 8.5, 10, 1][qual], CPED = 0.55;
 const pedrinhas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), NPED);
 pedrinhas.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pedrinhas.receiveShadow = true; pedrinhas.frustumCulled = false; cena.add(pedrinhas);
 { const c = new THREE.Color(1, 1, 1); for (let i = 0; i < NPED; i++) pedrinhas.setColorAt(i, c); pedrinhas.count = 0; }
@@ -456,10 +457,26 @@ function atualizarPedrinhas(cx, cz) { const x0 = Math.floor((cx - RPED) / CPED),
     _pcor.copy(corPed).multiplyScalar(0.42 + hashI(gx + 11, gz + 7) * 0.3); pedrinhas.setColorAt(k, _pcor); k++; }
   pedrinhas.count = k; pedrinhas.instanceMatrix.needsUpdate = true; pedrinhas.instanceColor.needsUpdate = true; }
 let pedrinhasT = 0; const _pd = V3();
-function atualizarPerto(dt) { const fora = !INT.dentro; pertoM.visible = pedrinhas.visible = fora; if (!fora) return;
+function atualizarPerto(dt) { const fora = !INT.dentro && !BATATA; pertoM.visible = pedrinhas.visible = fora; if (!fora) return;
   camera.getWorldDirection(_pd); const fl = Math.hypot(_pd.x, _pd.z) || 1, cx = astro.x + _pd.x / fl * PS * 0.22, cz = astro.z + _pd.z / fl * PS * 0.22;
   if (Math.hypot(cx - PERTO.x, cz - PERTO.z) > PS * 0.18) moverPerto(cx, cz);
   pedrinhasT -= dt; if (pedrinhasT <= 0) { pedrinhasT = 0.25; atualizarPedrinhas(astro.x, astro.z); } }
+// pegadas: a bota deixa a marquinha listrada na poeira; quando você limpa ali, a pegada some junto
+const texPeg = tex(64, 128, (g, w) => { g.fillStyle = 'rgba(12,12,18,0.75)'; g.beginPath(); g.ellipse(32, 84, 25, 40, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(32, 26, 21, 22, 0, 0, 7); g.fill();
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.6)'; for (let y = 7; y < 124; y += 10) g.fillRect(0, y, w, 4); });
+const NPEG = BATATA ? 60 : 220, PEGD = new Float32Array(NPEG * 2), pegU = { x: NaN, z: 0, lado: 1 }; let pegI = 0, pegN = 0, pegT = 0;
+const pegadas = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texPeg, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), NPEG);
+pegadas.count = 0; pegadas.frustumCulled = false; pegadas.renderOrder = 2; cena.add(pegadas);
+function poePegada(x, z, r) { _po.position.set(x, altVis(x, z) + 0.015, z); _po.rotation.set(0, r, 0); _po.scale.set(1, 1, 1); _po.updateMatrix(); pegadas.setMatrixAt(pegI, _po.matrix);
+  PEGD[pegI * 2] = x; PEGD[pegI * 2 + 1] = z; pegI = (pegI + 1) % NPEG; pegN = Math.min(pegN + 1, NPEG); pegadas.count = pegN; pegadas.instanceMatrix.needsUpdate = true; }
+function atualizarPegadas(dt) { pegadas.visible = !INT.dentro; if (INT.dentro || carro.dentro || !astro.chao) { pegU.x = NaN; return; }
+  if (Number.isNaN(pegU.x)) { pegU.x = astro.x; pegU.z = astro.z; }
+  const dx = astro.x - pegU.x, dz = astro.z - pegU.z, d = Math.hypot(dx, dz);
+  if (d > 2) { pegU.x = astro.x; pegU.z = astro.z; } else if (d >= 0.42) { const fx = dx / d, fz = dz / d; pegU.lado = -pegU.lado; pegU.x = astro.x; pegU.z = astro.z;
+    const x = astro.x - fz * 0.11 * pegU.lado, z = astro.z + fx * 0.11 * pegU.lado; if (Math.hypot(x, z) > BASE_R && FINA[fidx(x, z)] >= 150) poePegada(x, z, Math.atan2(fx, fz)); }
+  pegT -= dt; if (pegT > 0) return; pegT = 0.5; let mudou = false; _po.scale.set(0, 0, 0); _po.updateMatrix();
+  for (let i = 0; i < pegN; i++) { const x = PEGD[i * 2]; if (Number.isNaN(x)) continue; if (FINA[fidx(x, PEGD[i * 2 + 1])] < 120) { pegadas.setMatrixAt(i, _po.matrix); PEGD[i * 2] = NaN; mudou = true; } }
+  if (mudou) pegadas.instanceMatrix.needsUpdate = true; }
 // borda: mais Lua até o horizonte
 { const g = new THREE.RingGeometry(78, 900, 128, 16); g.rotateX(-Math.PI / 2); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z); p.setY(i, alturaBruta(x * 78 / d, z * 78 / d) + Math.max(0, fbm(x * 0.012, z * 0.012, 4) - 0.3) * 40 * suave(78, 140, d) + (d - 78) * 0.03); uv.setXY(i, x * 0.22, z * 0.22); } g.computeVertexNormals();
   const t2 = tSujo.clone(); t2.needsUpdate = true; const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t2, color: FASE.borda, roughness: 1 })); m.receiveShadow = true; cena.add(m); }
@@ -872,7 +889,7 @@ function limpar(cx, cz, raio, rem) { const i0 = idx(cx - raio, cz - raio), i1 = 
     for (let fl = l * 4; fl < l * 4 + 4; fl++) { const dz2 = ((fl + 0.5) * TXF - TAM / 2 - cz) ** 2; for (let fc = c * 4; fc < c * 4 + 4; fc++) { const f = fl * NF + fc; let v = FINA[f];
       if (v > 0) { const d2 = ((fc + 0.5) * TXF - TAM / 2 - cx) ** 2 + dz2; if (d2 <= r2) { v = Math.floor(v - dose * (1 - 0.55 * d2 / r2) + Math.random()); if (v < 3) v = 0; FINA[f] = v; mexeu = true; } } soma += v; } }
     if (!mexeu) continue; mexeuF = true;
-    const nt = Math.min(t, e * soma / 4080), tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) { sujos--; const q = (l >> 3) * NC + (c >> 3); if (CSUJ[q] > 0) CSUJ[q]--; if (CSUJ[q] <= CLIM[q] && !CEL[q] && CTOT[q] >= 8) completar(q); } MASC[k] = m; if (m === 0) RESTO[k] = 0; }
+    let nt = Math.min(t, e * soma / 4080); if (nt / e * 255 <= SUJO) { nt = 0; for (let fl = l * 4; fl < l * 4 + 4; fl++) FINA.fill(0, fl * NF + c * 4, fl * NF + c * 4 + 4); } const tira = t - nt; RESTO[k] = nt; kg += tira * TX * TX * DENS; const m = nt <= 0.0005 ? 0 : Math.round(nt / ESP[k] * 255); if (MASC[k] > SUJO && m <= SUJO) { sujos--; const q = (l >> 3) * NC + (c >> 3); if (CSUJ[q] > 0) CSUJ[q]--; if (CSUJ[q] <= CLIM[q] && !CEL[q] && CTOT[q] >= 8) completar(q); } MASC[k] = m; if (m === 0) RESTO[k] = 0; }
   if (mexeuF) { marcarFina(c0 * 4, l0 * 4, c1 * 4 + 3, l1 * 4 + 3); mascaraMudou = true; } return kg; }
 function espacoMochila() { return Math.max(0, capacidade() - est.kg); }
 function pontoFerr() { if (fpAtivo()) return FP.mira; const f = ferrAtual(), fr = 0.75 + f.r * 0.45; return [astro.x + Math.sin(astro.rot) * fr, astro.z + Math.cos(astro.rot) * fr]; }
@@ -1487,7 +1504,7 @@ function quadro(agora) { requestAnimationFrame(quadro);
     if (INT.dentro) camDentro(); else { const minY = altura(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < minY) camera.position.y = minY; }
     camera.rotation.set(J.pitch, J.yaw, 0); }
   if (window.__capa) { camera.position.fromArray(window.__capa.pos); camera.lookAt(...window.__capa.alvo); }
-  atualizarFP(); atualizarPerto(dt);
+  atualizarFP(); atualizarPerto(dt); atualizarPegadas(dt);
   // sol e sombra seguem você
   sol.position.set(astro.x, astro.y, astro.z).addScaledVector(INT.dentro ? SOL_IN : SOL_DIR, INT.dentro ? 30 : 70); sol.target.position.set(astro.x, astro.y, astro.z);
   // HUD
@@ -1498,6 +1515,6 @@ function quadro(agora) { requestAnimationFrame(quadro);
   Rd.render(cena, camera);
 }
 requestAnimationFrame(quadro);
-window.__lua = { finaDoJogo, FINA, fidx, trocarCam, get camModo() { return camModo; }, FP, pertoM, pedrinhas, altVis, cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
+window.__lua = { finaDoJogo, FINA, fidx, trocarCam, get camModo() { return camModo; }, FP, pertoM, pedrinhas, altVis, pegadas, get pegN() { return pegN; }, cena, terra, get ASP() { return ASP; }, get QFEITOS() { return QFEITOS; }, QTOT: () => QTOT, INT, OBRA, SALAS, MODG, entrar, sair, abrirMelh, abrirIA, abrirConstruir, comecarObra, colocarObra, criarFaxi, get FAXI() { return FAXI; }, erguer, est, limpar, MASC, RESTO, ESP, ITENS, astro, J, pets, vender, abrirLoja, coletar, chuva, get sujos() { return sujos; }, TOTAL, nivelEm, altura, camera, Rd, idx, montarFerramenta, salvar, carro, entrarSair, trocarCarro, FASE, viajar, abrirViagem };
 })();
 </script>
