@@ -25,6 +25,7 @@
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000); cam.position.set(0, 0, 2000);
   const silMat = new THREE.MeshBasicMaterial({ color: 0xffffff, skinning: true }); silMat.toneMapped = false;
   const SC = document.createElement('canvas'); SC.width = SC.height = 8; // sombra
+  const CP = document.createElement('canvas'); CP.width = CP.height = 8; const cpx = CP.getContext('2d'); // cópia do corpo (uma só por quadro)
   // ---------- GOSMA no corpo: uma camada de meleca molhada em volta do lutador grudado ----------
   // Brilha (reflete o céu do cenário), é meio transparente, mais grossa nas beiradas, e escorre devagar para baixo.
   const GOS = { t: { value: 0 }, k: { value: 1 }, inf: { value: 1.3 } };
@@ -314,26 +315,34 @@ float plG( vec3 w ) { vec3 q = w * vec3( 0.12, 0.05, 0.12 ) + vec3( 0.0, plT * 0
       const hy = cy - (a.y + t.y) / 2; gy = cy + 28 * s; mz = Math.max(1, Math.min(1.5, (gy - P2.hc[1]) / Math.max(1, gy - hy)));
     }
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // liso, sem quadradinhos
+    let fonte = glc, fy = TAM - hpx;
     // sombra de verdade no chão: o próprio corpo, deitado no chão para o lado contrário do sol (mexe junto com cada golpe)
     if (!sil && !pts && !gosma && !f.menu && !window.PL_LEVE && f.x !== undefined && window.__jogo && __jogo.G.tela === 'luta' && SOMBRA.a > 0) {
       const sw = Math.max(4, Math.ceil(wpx / 3)), sh = Math.max(4, Math.ceil(hpx / 3));
       if (SC.width < sw || SC.height < sh) { SC.width = Math.max(SC.width, sw); SC.height = Math.max(SC.height, sh); }
-      const sx = SC.getContext('2d'); sx.clearRect(0, 0, SC.width, SC.height); sx.imageSmoothingEnabled = true; sx.drawImage(glc, 0, TAM - hpx, wpx, hpx, 0, 0, sw, sh);
+      if (CP.width < wpx || CP.height < hpx) { CP.width = Math.max(CP.width, wpx); CP.height = Math.max(CP.height, hpx); }
+      cpx.globalCompositeOperation = 'copy'; cpx.drawImage(glc, 0, TAM - hpx, wpx, hpx, 0, 0, wpx, hpx); cpx.globalCompositeOperation = 'source-over'; fonte = CP; fy = 0;
+      const sx = SC.getContext('2d'); sx.clearRect(0, 0, SC.width, SC.height); sx.imageSmoothingEnabled = true; sx.drawImage(CP, 0, 0, wpx, hpx, 0, 0, sw, sh);
       sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#0a0806'; sx.fillRect(0, 0, sw, sh); sx.globalCompositeOperation = 'source-over';
       const G = typeof CHAO !== 'undefined' ? CHAO : 196; let dz = Math.max(-0.45, Math.min(0.16, SOMBRA.dz * 0.3)); if (Math.abs(dz) < 0.1) dz = dz < 0 ? -0.1 : 0.1; // para a frente cabe pouco chão na tela
       ctx.save(); ctx.globalAlpha *= SOMBRA.a * Math.max(0.25, Math.min(1, 1 + (f.y || 0) / 90));
       ctx.transform(1, 0, -SOMBRA.dx, -dz, SOMBRA.dx * G, G * (1 + dz));
       ctx.drawImage(SC, 0, 0, sw, sh, cx + x0, cy + y0, x1 - x0, y1 - y0); ctx.restore();
     }
-    ctx.drawImage(glc, 0, TAM - hpx, wpx, hpx, cx + x0 * mz, gy + (cy + y0 - gy) * mz, (x1 - x0) * mz, (y1 - y0) * mz);
+    ctx.drawImage(fonte, 0, fy, wpx, hpx, cx + x0 * mz, gy + (cy + y0 - gy) * mz, (x1 - x0) * mz, (y1 - y0) * mz);
     ctx.imageSmoothingEnabled = sm;
     return true;
   }
+  // no começo da luta: monta os efeitos de cada lutador com a luz do cenário (o primeiro golpe não trava mais)
+  function aquecerLuta() { const J = window.__jogo; if (!J || !J.L) return; acertaLuz();
+    for (const f of J.L.f) { const ch = obter(f.def, false); if (!ch) continue;
+      try { cena.add(ch.esp); R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.render(cena, cam); for (const m of [silMat, gosMat]) { cena.overrideMaterial = m; R.render(cena, cam); } } catch (e) {}
+      cena.overrideMaterial = null; cena.remove(ch.esp); } }
   // deixa todos prontos aos poucos (para não travar a luta)
   function preparar(lista) { for (const d of lista) obter(d, false); L3D.lista = lista;
     return new Promise(ok => { const ve = () => progresso(lista) >= 1 ? ok() : setTimeout(ve, 100); ve(); }); }
   function progresso(lista = L3D.lista || []) { if (!lista.length) return 1; let n = 0; for (const d of lista) { const c = CACHE.get(chave(d)); if (c !== null && c !== undefined) n++; } return n / lista.length; }
   const pronto = def => !!CACHE.get(chave(def));
 
-  const L3D = window.L3D = { desenhar, preparar, progresso, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena, luzes: { hemi, sol, solReal } };
+  const L3D = window.L3D = { desenhar, preparar, aquecerLuta, progresso, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena, luzes: { hemi, sol, solReal } };
 })();

@@ -3700,6 +3700,7 @@ window.PL_AMB = [{"n":"venice_sunset","w":128,"h":64,"rgbe":"h4SSfYJ+i32JhJF9jom
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000); cam.position.set(0, 0, 2000);
   const silMat = new THREE.MeshBasicMaterial({ color: 0xffffff, skinning: true }); silMat.toneMapped = false;
   const SC = document.createElement('canvas'); SC.width = SC.height = 8; // sombra
+  const CP = document.createElement('canvas'); CP.width = CP.height = 8; const cpx = CP.getContext('2d'); // cópia do corpo (uma só por quadro)
   // ---------- GOSMA no corpo: uma camada de meleca molhada em volta do lutador grudado ----------
   // Brilha (reflete o céu do cenário), é meio transparente, mais grossa nas beiradas, e escorre devagar para baixo.
   const GOS = { t: { value: 0 }, k: { value: 1 }, inf: { value: 1.3 } };
@@ -3989,28 +3990,36 @@ float plG( vec3 w ) { vec3 q = w * vec3( 0.12, 0.05, 0.12 ) + vec3( 0.0, plT * 0
       const hy = cy - (a.y + t.y) / 2; gy = cy + 28 * s; mz = Math.max(1, Math.min(1.5, (gy - P2.hc[1]) / Math.max(1, gy - hy)));
     }
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // liso, sem quadradinhos
+    let fonte = glc, fy = TAM - hpx;
     // sombra de verdade no chão: o próprio corpo, deitado no chão para o lado contrário do sol (mexe junto com cada golpe)
     if (!sil && !pts && !gosma && !f.menu && !window.PL_LEVE && f.x !== undefined && window.__jogo && __jogo.G.tela === 'luta' && SOMBRA.a > 0) {
       const sw = Math.max(4, Math.ceil(wpx / 3)), sh = Math.max(4, Math.ceil(hpx / 3));
       if (SC.width < sw || SC.height < sh) { SC.width = Math.max(SC.width, sw); SC.height = Math.max(SC.height, sh); }
-      const sx = SC.getContext('2d'); sx.clearRect(0, 0, SC.width, SC.height); sx.imageSmoothingEnabled = true; sx.drawImage(glc, 0, TAM - hpx, wpx, hpx, 0, 0, sw, sh);
+      if (CP.width < wpx || CP.height < hpx) { CP.width = Math.max(CP.width, wpx); CP.height = Math.max(CP.height, hpx); }
+      cpx.globalCompositeOperation = 'copy'; cpx.drawImage(glc, 0, TAM - hpx, wpx, hpx, 0, 0, wpx, hpx); cpx.globalCompositeOperation = 'source-over'; fonte = CP; fy = 0;
+      const sx = SC.getContext('2d'); sx.clearRect(0, 0, SC.width, SC.height); sx.imageSmoothingEnabled = true; sx.drawImage(CP, 0, 0, wpx, hpx, 0, 0, sw, sh);
       sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#0a0806'; sx.fillRect(0, 0, sw, sh); sx.globalCompositeOperation = 'source-over';
       const G = typeof CHAO !== 'undefined' ? CHAO : 196; let dz = Math.max(-0.45, Math.min(0.16, SOMBRA.dz * 0.3)); if (Math.abs(dz) < 0.1) dz = dz < 0 ? -0.1 : 0.1; // para a frente cabe pouco chão na tela
       ctx.save(); ctx.globalAlpha *= SOMBRA.a * Math.max(0.25, Math.min(1, 1 + (f.y || 0) / 90));
       ctx.transform(1, 0, -SOMBRA.dx, -dz, SOMBRA.dx * G, G * (1 + dz));
       ctx.drawImage(SC, 0, 0, sw, sh, cx + x0, cy + y0, x1 - x0, y1 - y0); ctx.restore();
     }
-    ctx.drawImage(glc, 0, TAM - hpx, wpx, hpx, cx + x0 * mz, gy + (cy + y0 - gy) * mz, (x1 - x0) * mz, (y1 - y0) * mz);
+    ctx.drawImage(fonte, 0, fy, wpx, hpx, cx + x0 * mz, gy + (cy + y0 - gy) * mz, (x1 - x0) * mz, (y1 - y0) * mz);
     ctx.imageSmoothingEnabled = sm;
     return true;
   }
+  // no começo da luta: monta os efeitos de cada lutador com a luz do cenário (o primeiro golpe não trava mais)
+  function aquecerLuta() { const J = window.__jogo; if (!J || !J.L) return; acertaLuz();
+    for (const f of J.L.f) { const ch = obter(f.def, false); if (!ch) continue;
+      try { cena.add(ch.esp); R.setViewport(0, 0, 8, 8); R.setScissor(0, 0, 8, 8); R.render(cena, cam); for (const m of [silMat, gosMat]) { cena.overrideMaterial = m; R.render(cena, cam); } } catch (e) {}
+      cena.overrideMaterial = null; cena.remove(ch.esp); } }
   // deixa todos prontos aos poucos (para não travar a luta)
   function preparar(lista) { for (const d of lista) obter(d, false); L3D.lista = lista;
     return new Promise(ok => { const ve = () => progresso(lista) >= 1 ? ok() : setTimeout(ve, 100); ve(); }); }
   function progresso(lista = L3D.lista || []) { if (!lista.length) return 1; let n = 0; for (const d of lista) { const c = CACHE.get(chave(d)); if (c !== null && c !== undefined) n++; } return n / lista.length; }
   const pronto = def => !!CACHE.get(chave(def));
 
-  const L3D = window.L3D = { desenhar, preparar, progresso, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena, luzes: { hemi, sol, solReal } };
+  const L3D = window.L3D = { desenhar, preparar, aquecerLuta, progresso, pronto, mirar, girarMundo, V3, VISUAL: { padrao: { base: 'homem' } }, R, cena, luzes: { hemi, sol, solReal } };
 })();
 </script>
 <script>'use strict';
@@ -5067,12 +5076,12 @@ float plD( vec3 p ) { p *= plF; return plA * ( sin( p.x * 3.1 + plT * 0.21 ) * s
 const W = 384, H = 216, CHAO = 196, PALCO = 640; // tela interna, linha do chão, largura do palco
 const cv = document.getElementById('tela'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
 // a tela desenha em alta resolução (RES pixels de verdade para cada pixel do jogo): os lutadores 3D ficam nítidos
-let RES = 1;
+let RES = 1, RES_MAX = 4;
 // MODO BATATA: para computador/celular com placa de vídeo fraca (menos pixels e menos brilhos)
 window.PL_BATATA = (() => { try { return JSON.parse(localStorage.getItem('punho-cfg') || '{}').batata || 'auto'; } catch (e) { return 'auto'; } })();
 window.PL_LEVE = window.PL_BATATA === 'ligado';
 function ajustar() { const r = Math.min(innerWidth / W, innerHeight / H); cv.style.width = Math.floor(W * r) + 'px'; cv.style.height = Math.floor(H * r) + 'px';
-  const nr = window.PL_LEVE ? Math.min(2, Math.max(1, Math.ceil(r - 0.01))) : Math.max(1, Math.min(4, Math.ceil(r * Math.min(2.5, window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
+  const nr = window.PL_LEVE ? Math.min(2, Math.max(1, Math.ceil(r - 0.01))) : Math.max(1, Math.min(RES_MAX, Math.ceil(r * Math.min(2.5, window.devicePixelRatio || 1) - 0.01))); if (nr !== RES || cv.width !== W * nr) { RES = nr; cv.width = W * RES; cv.height = H * RES; ctx.imageSmoothingEnabled = false; } }
 ajustar(); addEventListener('resize', ajustar);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), escolha = l => l[(Math.random() * l.length) | 0];
 const RAD = Math.PI / 180;
@@ -6530,13 +6539,15 @@ function atualizarFX() { for (const p of FX) { p.v--; if (p.tipo === 'portal') f
     if (p.tipo === 'explosao' && p.v === p.v0 - 1 && p.tam >= 18 && !window.PL_LEVE && FX.length < 300) for (let i = 0; i < 3; i++) FX.push({ tipo: 'fumaca', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: rnd(-0.4, 0.4), vy: rnd(-0.6, -0.2), v: 50, v0: 50, tam: p.tam * 0.35 }); if (p.vx !== undefined) { p.x += p.vx; p.y += p.vy; if (p.tipo === 'p') p.vy += p.leve ? -0.01 : 0.12; else if (p.tipo === 'gota') { p.vy += 0.14; if (p.y >= CHAO - 1 && !p.chao) { p.chao = 1; p.y = CHAO - 0.5; p.vx = p.vy = 0; p.v = Math.min(p.v, 22); } } else if (p.tipo === 'chama') { p.vy -= 0.05; p.vx *= 0.96; } else if (p.tipo === 'fumaca') { p.vy -= 0.006; p.vx *= 0.97; } else p.vx *= 0.95; } } for (let i = FX.length - 1; i >= 0; i--) if (FX[i].v <= 0) FX.splice(i, 1); }
 // =================== SUPERPODERES ULTRA REALISTAS ===================
 // entorta o que já está desenhado na tela (lente / calor): copia um pedaço da própria tela
-function copiaTela(sx, sy, sw, sh, dx, dy, dw, dh) { const m = ctx.getTransform(), K = m.a; try { ctx.drawImage(cv, sx * K + m.e, sy * K + m.f, sw * K, sh * K, dx, dy, dw, dh); } catch (e) {} }
+const COPIA = document.createElement('canvas'), copx = COPIA.getContext('2d');
+function fotografarTela() { try { if (COPIA.width !== cv.width || COPIA.height !== cv.height) { COPIA.width = cv.width; COPIA.height = cv.height; } copx.globalCompositeOperation = 'copy'; copx.drawImage(cv, 0, 0); copx.globalCompositeOperation = 'source-over'; } catch (e) {} }
+function copiaTela(sx, sy, sw, sh, dx, dy, dw, dh) { const m = ctx.getTransform(), K = m.a; try { ctx.drawImage(COPIA, sx * K + m.e, sy * K + m.f, sw * K, sh * K, dx, dy, dw, dh); } catch (e) {} }
 const claroDe = (c, k = 150) => { const [r, g, b] = hexRgb(c); return '#' + [r, g, b].map(v => Math.min(255, v + k).toString(16).padStart(2, '0')).join(''); };
 // ---------- BURACO NEGRO: lente gravitacional, disco de matéria quente, anel de fótons ----------
 function desenharBuracoNegro(p, x, y) {
   const R = p.r * 1.15; if (R < 0.6) return; const t = G.t, k = Math.min(1, p.r / 15);
   // 1) o espaço em volta entorta: a luz do fundo faz curva em volta do buraco
-  if (!window.PL_LEVE && R > 3) { const Re = R * 1.7, n = 9;
+  if (!window.PL_LEVE && R > 3) { const Re = R * 1.7, n = 9; fotografarTela();
     for (let i = 0; i < n; i++) { const r1 = R * (3.8 - 2.8 * i / n), r0 = R * (3.8 - 2.8 * (i + 1) / n), rm = (r0 + r1) / 2;
       const beta = Math.max(rm * 0.12, rm - Re * Re / rm), s = rm / beta, rot = 0.9 * (R / rm) * (R / rm);
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, r1, 0, 7); ctx.arc(x, y, r0, 0, 7); ctx.clip('evenodd');
@@ -6581,6 +6592,7 @@ function desenharRaioSuper(p, x, y) {
   for (const q of L.f) { if (q === p.dono || q.oculto) continue; const qx = q.x - L.camX, top = CHAO + q.y - 80, base = CHAO + q.y; if (y > top && y < base && (qx - x) * d > 0 && Math.abs(qx - x) < Math.abs(fim - x)) { fim = qx - d * 6; bate = true; } }
   const x0 = Math.min(x, fim), comp = Math.abs(fim - x), [r, g, b] = hexRgb(cor);
   // ar quente tremendo em volta do raio
+  if (!window.PL_LEVE) fotografarTela();
   if (!window.PL_LEVE) for (let s = -1; s <= 1; s += 2) for (let yy = h * 1.1; yy < h * 3.4; yy += 1.5) { const dx = Math.sin((y + s * yy) * 0.9 + t * 0.9) * 1.3 * k; copiaTela(x0, y + s * yy, comp, 1.5, x0 + dx, y + s * yy, comp, 1.5); }
   // a tela toda fica com a cor do raio
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(${r},${g},${b},${0.035 * k})`; ctx.fillRect(-10, -10, W + 20, H + 20); ctx.restore();
@@ -7021,6 +7033,24 @@ const EXTRAS = [
     for (let i = 0; i < 5; i++) { const k = ((G.t * 0.25 + i * 24) % 120) / 120; ctx.fillStyle = `rgba(50,30,30,${0.5 * (1 - k)})`; ctx.beginPath(); ctx.arc(vx + Math.sin(i * 2 + k * 3) * 10 + k * 30, vy - k * 70, 6 + k * 20, 0, 7); ctx.fill(); }
     for (const p of BRASAS) { p.y -= p.v; p.x += Math.sin(G.t * 0.04 + p.f) * 0.3; if (p.y < -4) { p.y = H + 2; p.x = Math.random() * W; } ctx.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 0.2 + p.f); ctx.fillStyle = p.f > 3 ? '#ffb04a' : '#fff1a0'; ctx.fillRect(((p.x % W) + W) % W, p.y, 1.5, 1.5); }
     ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, CHAO - 20, 0, H); g.addColorStop(0, 'rgba(255,90,20,0)'); g.addColorStop(1, 'rgba(255,90,20,.25)'); ctx.fillStyle = g; ctx.fillRect(0, CHAO - 20, W, H - CHAO + 20); }];
+// ÁRVORES QUE BALANÇAM COM O VENTO: separa só as folhas da foto (uma vez) e mexe elas em faixas finas.
+// Perto do chão quase não mexe; lá em cima (a copa) balança mais, com rajadas de vento. Quase não pesa: não usa 3D nem conta pixel por quadro.
+const VENTO = { 3: { chao: 0.84, amp: 2.3 } }; // palco: altura (na foto) onde as árvores nascem e quanto balançam
+const FOLHAGEM = new Map();
+function folhagem(i, src) { let F = FOLHAGEM.get(src); if (F !== undefined) return F; F = false;
+  try { const V = VENTO[i], w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, ate = Math.ceil(V.chao * h), c = document.createElement('canvas'); c.width = w; c.height = ate;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0); const img = x.getImageData(0, 0, w, ate), d = img.data;
+    for (let y = 0; y < ate; y++) { const fy = Math.min(1, (V.chao - y / h) / 0.06); for (let k = 0, j = y * w * 4; k < w; k++, j += 4) {
+      const r = d[j], g = d[j + 1], b = d[j + 2], lum = 0.3 * r + 0.59 * g + 0.11 * b, mx = r > b ? r : b; // folha = verde
+      let m = (g - mx * 0.94) / (5 + 0.1 * lum); m = m <= 0 ? 0 : m > 1 ? 1 : m; let cl = (240 - lum) / 35; cl = cl <= 0 ? 0 : cl > 1 ? 1 : cl;
+      d[j + 3] = m * cl * fy * 255; } }
+    x.putImageData(img, 0, 0); F = { c, w, h, ate, amp: V.amp }; } catch (e) { F = false; }
+  FOLHAGEM.set(src, F); return F; }
+function balancarArvores(i, src, ox) { if (!VENTO[i]) return; const F = folhagem(i, src); if (!F) return;
+  const t = G.t / 60, ky = H / F.h, ate = F.ate * ky, passo = window.PL_LEVE ? 6 : 3, raj = 0.75 + 0.3 * Math.sin(t * 0.23) + 0.15 * Math.sin(t * 0.71); // rajadas de vento
+  for (let y = 0; y < ate; y += passo) { const hh = Math.min(passo, ate - y), a = F.amp * raj * Math.pow(1 - y / ate, 1.3);
+    const dx = a * (Math.sin(t * 1.15 + y * 0.045) * 0.65 + Math.sin(t * 2.8 + y * 0.14) * 0.22 + Math.sin(t * 0.4) * 0.3);
+    ctx.drawImage(F.c, 0, y / ky, F.w, hh / ky, ox + dx, y, FW, hh); } }
 // CINEMA: a câmera foca nos lutadores; o fundo longe fica levemente desfocado (como lente de filme) e o chão perto continua nítido.
 // A foto desfocada é feita uma vez só (não pesa durante a luta).
 const FOTOS_CINE = [];
@@ -7049,7 +7079,7 @@ function cinemaTela() {
 CEN_DESENHO.forEach((velho, i) => { CENARIOS[i] = camX => {
   const im = FOTOS[i]; if (!im || !im.complete || !im.naturalWidth) return velho(camX);
   const cx = Math.max(0, Math.min(PALCO - W, camX)), ox = -cx * 0.3, src = !window.PL_LEVE && fotoCinema(i) || im;
-  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(src, ox, 0, FW, H); ctx.imageSmoothingEnabled = sm;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(src, ox, 0, FW, H); balancarArvores(i, src, ox); ctx.imageSmoothingEnabled = sm;
   // um pouco de sombra perto do chão, para os lutadores "pisarem" na foto
   const g = ctx.createLinearGradient(0, CHAO - 14, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = g; ctx.fillRect(0, CHAO - 14, W, H - CHAO + 14);
   if (!window.PL_LEVE) EXTRAS[i](camX, ox); }; });
@@ -7174,6 +7204,7 @@ function comecarLuta(d1, d2, opc) { if (d1.id === d2.id) d2 = Object.assign({}, 
     proj: [], camX: PALCO / 2 - W / 2, paraTudo: 0, congela: 0, lento: 0, danoTotal: [0, 0], dif: opc.dif ?? G.dificuldade, perfeito: false, vencedorRound: -1 };
   if (modo === 'treino') L.f[1].cpu = false;
   FX.length = 0; G.tela = 'luta'; G.pausa = false; mostrarToque(); tocarMusica(PALCOS[palco].mus); iniciarRound();
+  if (window.L3D && L3D.aquecerLuta) setTimeout(() => L3D.aquecerLuta(), 80);
   if (window.D3 && [d1, d2].some(d => d.id === 'drako')) setTimeout(() => D3.preparar(), 300);
   if (window.GOSMA3D && [d1, d2].some(d => d.id === 'cientista' || d.todos)) setTimeout(() => GOSMA3D.aquecer(), 400);
 }
@@ -7568,7 +7599,7 @@ function desenharLuta(semHud) {
   for (const f of L.f) { if (f.oculto) continue; const k = clamp(1 + f.y / 120, 0.4, 1), lv = window.PL_LEVE || !window.L3D; ctx.fillStyle = lv ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(f.x - L.camX, CHAO, (lv ? 17 : 12) * f.s * k, (lv ? 3.5 : 2.4) * k, 0, 0, 7); ctx.fill();
     if (f.grudeT > 0 && window.GOSMA3D && window.L3D) GOSMA3D.desenhar(ctx, f.x - L.camX, CHAO, (7 + 9 * Math.min(1, ((f.grudeIni || 75) - f.grudeT) / 35)) * f.s, G.t + 77, { poca: 1 }); }
   // rastros
-  if (!window.PL_LEVE) for (const f of L.f) for (const r of f.rastros.slice(-2)) { ctx.globalAlpha = r.v / 40; desenharLutador(f, L.camX, f.def.cor.fx, r.pts); ctx.globalAlpha = 1; }
+  if (!window.PL_LEVE) for (const f of L.f) for (const r of f.rastros.slice(-1)) { ctx.globalAlpha = r.v / 40; desenharLutador(f, L.camX, f.def.cor.fx, r.pts); ctx.globalAlpha = 1; }
   // quem bateu por último fica na frente
   const ordem = [...L.f].sort((p, q) => (p.estado === 'golpe') - (q.estado === 'golpe'));
   for (const f of ordem) { if (f.oculto) continue; if (f.def.id === 'sombra' && G.t % 3 === 0) FX.push({ tipo: 'p', x: f.x + rnd(-12, 12), y: CHAO + f.y - rnd(0, 70), vx: 0, vy: -0.6, v: 20, cor: '#b04bff', tam: 2 });
@@ -7623,8 +7654,9 @@ const LENTO = { soma: 0, n: 0 };
 function vigiarLentidao(ms) {
   if (G.batata !== 'auto' || window.PL_LEVE || G.tela === 'carregando' || document.hidden || ms > 400) return;
   LENTO.soma += ms; LENTO.n++;
-  if (LENTO.n >= 120) { const media = LENTO.soma / LENTO.n; LENTO.soma = 0; LENTO.n = 0;
-    if (media > 38) { modoLeve(true); G.avisoLeve = 240; } } }
+  if (LENTO.n >= 90) { const media = LENTO.soma / LENTO.n; LENTO.soma = 0; LENTO.n = 0;
+    if (media > 24 && RES > 2) { RES_MAX = RES - 1; ajustar(); } // 1º passo: menos pixels (a tela continua bonita)
+    else if (media > 38) { modoLeve(true); G.avisoLeve = 240; } } }
 function quadro(agora) {
   requestAnimationFrame(quadro);
   vigiarLentidao(agora - ultimo);
