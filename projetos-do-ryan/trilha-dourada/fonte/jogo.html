@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3a2f8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Trilha Dourada</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1f6f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+#hud{position:fixed;top:env(safe-area-inset-top);left:0;right:0;display:none;justify-content:space-between;align-items:flex-start;padding:12px 18px;color:#fff;font-weight:900;font-size:24px;text-shadow:0 2px 5px #0007;pointer-events:none}
+#hPod{font-size:19px;text-align:center;line-height:1.35}
+#hDir{text-align:right;margin-right:56px}
+#bPausa{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:10px;width:48px;height:48px;padding:0;border-radius:50%;font-size:22px;background:#0004;color:#fff;box-shadow:none;display:none;z-index:3}
+.tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 26px) 20px calc(env(safe-area-inset-bottom) + 26px);box-sizing:border-box;background:linear-gradient(#1c1454d9 0%,#1c145400 34%,#1c145400 58%,#1c1454e0 100%);color:#fff;text-align:center;z-index:4}
+.tela.meio{justify-content:center;background:#1c1454b8}
+.grupo{display:flex;flex-direction:column;align-items:center;gap:12px}
+h1{font-size:48px;margin:0;line-height:1.02;text-shadow:0 4px 0 #b8572a,0 10px 22px #0006;letter-spacing:.5px}
+.sub{font-size:15px;opacity:.85;margin-top:-4px}
+.dica{font-size:16px;line-height:1.5;background:#0004;border-radius:16px;padding:9px 16px}
+.info{font-size:19px;font-weight:800;line-height:1.55}
+.cartao{background:#0005;border-radius:22px;padding:14px 24px}
+button{font:900 26px system-ui,sans-serif;border:0;border-radius:20px;padding:14px 38px;background:#ffd23f;color:#6a3500;box-shadow:0 7px 0 #c48a00;cursor:pointer}
+button:active{transform:translateY(5px);box-shadow:0 2px 0 #c48a00}
+button.peq{font-size:17px;padding:9px 20px;background:#ffffff26;color:#fff;box-shadow:none}
+#novo{color:#ffe14d;font-size:24px;font-weight:900;animation:pisca .5s infinite alternate}
+@keyframes pisca{to{transform:scale(1.12)}}
+#aviso{position:fixed;left:0;right:0;top:21%;text-align:center;font:900 29px system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #b8572a,0 6px 16px #0008;opacity:0;pointer-events:none;padding:0 14px;z-index:2}
+#aviso.mostra{animation:avisa 2.4s ease forwards}
+@keyframes avisa{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+#contagem{position:fixed;inset:0;display:grid;place-items:center;font:900 110px system-ui,sans-serif;color:#ffd23f;text-shadow:0 6px 0 #b8572a,0 12px 30px #0009;pointer-events:none;z-index:2}
+</style>
+</head>
+<body>
+<div id="hud"><span>🪙 <b id="moedas">0</b></span><span id="hPod"></span><span id="hDir"><b id="dist">0</b> m</span></div>
+<button id="bPausa" aria-label="Pausar">⏸</button>
+<div id="aviso"></div>
+<div id="contagem"></div>
+<div class="tela" id="inicio">
+  <div class="grupo"><h1>🌅 Trilha<br>Dourada</h1><div class="sub">Corra do pôr do sol até a noite estrelada</div><div class="info" id="cofre1"></div></div>
+  <div class="grupo">
+    <div class="dica">👆 Deslize ⬅️ ➡️ para trocar de caminho<br>⬆️ pula os troncos · ⬇️ escorrega nos galhos<br>🧲 ímã · 🛡️ escudo · ⭐ moedas em dobro</div>
+    <button id="bJogar">▶ Correr!</button>
+    <button class="peq bSom" id="bSom1"></button>
+    <button class="peq" id="bLembrete" style="display:none"></button>
+  </div>
+</div>
+<div class="tela" id="fim" style="display:none">
+  <div class="grupo"><h1>💥 Opa!</h1><div id="novo" style="display:none">🏆 NOVO RECORDE!</div><div class="info cartao" id="res"></div></div>
+  <div class="grupo"><button id="bDeNovo">↻ Correr de novo</button><button class="peq" id="bMenu2">🏠 Menu</button></div>
+</div>
+<div class="tela meio" id="pausa" style="display:none">
+  <div class="grupo"><h1>⏸ Pausa</h1><div class="info" id="pausaInfo"></div>
+    <button id="bContinuar">▶ Continuar</button><button class="peq bSom" id="bSom2"></button><button class="peq" id="bMenu">🏠 Menu</button></div>
+</div>
+<div id="erro" style="display:none;position:fixed;left:10px;right:10px;bottom:10px;z-index:9;background:#b00020;color:#fff;font:14px system-ui;padding:10px;border-radius:10px;white-space:pre-wrap"></div>
+<script>
+window.addEventListener('error', function (e) { var d = document.getElementById('erro'); d.style.display = 'block'; d.textContent = '⚠️ Erro: ' + (e.message || e) + (e.lineno ? ' (linha ' + e.lineno + ')' : '') + '\nTire um print e mande pro Claude!'; });
+</script>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+'use strict';
+// =====================================================================
+// 🌅 TRILHA DOURADA — corra no pôr do sol e pegue as moedas!
+// =====================================================================
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let ren; try { ren = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { document.body.innerHTML = '<div style="padding:30px;font:20px system-ui;color:#fff;text-align:center">😢 Este navegador não conseguiu abrir o 3D.<br><br>Abra o arquivo no <b>Chrome</b> (ou Safari no iPhone).</div>'; throw e; }
+ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(innerWidth, innerHeight);
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(ren.domElement);
+const cena = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 220);
+addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+
+// ---------- céu (muda do pôr do sol para a noite, amanhecer e dia) ----------
+function textura(w, h, desenha, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; } return t; }
+const ceuCv = document.createElement('canvas'); ceuCv.width = 2; ceuCv.height = 256; const ceuG = ceuCv.getContext('2d');
+const texCeu = new THREE.CanvasTexture(ceuCv); cena.background = texCeu;
+function pintaCeu(cs) { const gr = ceuG.createLinearGradient(0, 0, 0, 256); [0, 0.4, 0.7, 1].forEach((p, i) => gr.addColorStop(p, '#' + cs[i].getHexString())); ceuG.fillStyle = gr; ceuG.fillRect(0, 0, 2, 256); texCeu.needsUpdate = true; }
+cena.fog = new THREE.Fog(0xffa77a, 30, 110);
+const hemi = new THREE.HemisphereLight(0xffe0c0, 0x6a4a8a, 0.95); cena.add(hemi);
+const sol = new THREE.DirectionalLight(0xffcf9a, 1.15); sol.position.set(-6, 12, -10); sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); sol.shadow.bias = -0.0008;
+cena.add(sol);
+const luzFrente = new THREE.DirectionalLight(0xfff0e0, 0.5); luzFrente.position.set(1, 5, 12); cena.add(luzFrente); // ilumina o corredor de costas
+// o sol (ou a lua) lá no fundo, com brilho
+const brilho = textura(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(0.25, 'rgba(255,220,150,.9)'); gr.addColorStop(1, 'rgba(255,160,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+const sprSol = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, fog: false, depthWrite: false })); sprSol.scale.set(60, 60, 1); sprSol.position.set(8, 14, -190); cena.add(sprSol);
+// estrelas (aparecem à noite)
+const NE = 300, posE = new Float32Array(NE * 3);
+for (let i = 0; i < NE; i++) { const az = rnd(-1.4, 1.4), el = rnd(0.12, 1.3), r = 185; posE[i * 3] = r * Math.cos(el) * Math.sin(az); posE[i * 3 + 1] = r * Math.sin(el) - 10; posE[i * 3 + 2] = -r * Math.cos(el) * Math.cos(az); }
+const geoE = new THREE.BufferGeometry(); geoE.setAttribute('position', new THREE.BufferAttribute(posE, 3));
+const estrelas = new THREE.Points(geoE, new THREE.PointsMaterial({ map: brilho, color: 0xffffff, size: 2.4, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); cena.add(estrelas);
+// montanhas roxas e nuvens
+for (let i = 0; i < 9; i++) { const h = rnd(18, 38); const m = new THREE.Mesh(new THREE.ConeGeometry(rnd(16, 26), h, 5), new THREE.MeshPhongMaterial({ color: i % 2 ? 0x7a4f9a : 0x8f5aa0, flatShading: true, shininess: 0 })); m.position.set((i - 4) * 26 + rnd(-6, 6), h / 2 - 2, -170 - rnd(0, 20)); cena.add(m); }
+const matNuvem = new THREE.MeshPhongMaterial({ color: 0xffe4d0, emissive: 0x6a3a50, flatShading: true, shininess: 0 });
+for (let i = 0; i < 7; i++) { const n = new THREE.Group(); for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(2.5, 4.5), 1), matNuvem); b.position.set(k * 3.2 - 5, rnd(-0.8, 0.8), rnd(-1, 1)); b.scale.y = 0.6; n.add(b); } n.position.set(rnd(-70, 70), rnd(22, 38), rnd(-160, -120)); cena.add(n); }
+// as 4 fases do dia (cores de tudo)
+const FASES = [
+  { nome: '🌅 Pôr do sol', ceu: ['#2b2478', '#9b4ca0', '#ff8a5c', '#ffd9a0'], nevoa: '#ffa77a', hc: '#ffe0c0', hg: '#6a4a8a', hi: 0.95, sc: '#ffcf9a', si: 1.15, spr: '#ffffff', nuv: '#ffe4d0', nuvE: '#6a3a50', lua: 0, est: 0 },
+  { nome: '🌙 Anoiteceu! Olha as estrelas', ceu: ['#03051a', '#10153e', '#24256a', '#3c316c'], nevoa: '#2a2a5a', hc: '#9aa8ff', hg: '#1c1a3a', hi: 0.45, sc: '#b8c8ff', si: 0.4, spr: '#cfdcff', nuv: '#4a4a7a', nuvE: '#141030', lua: 1, est: 1 },
+  { nome: '🌄 Amanheceu!', ceu: ['#3d5fa8', '#8aa8e0', '#ffc3a0', '#ffe6c2'], nevoa: '#f8c8a8', hc: '#fff0e0', hg: '#6a7a6a', hi: 0.95, sc: '#ffe2c0', si: 1.1, spr: '#ffffff', nuv: '#ffe0d8', nuvE: '#5a3a40', lua: 0, est: 0.15 },
+  { nome: '☀️ Que dia lindo!', ceu: ['#2a78d4', '#5fa8ee', '#a8d4fa', '#e2f2ff'], nevoa: '#c4e2fb', hc: '#ffffff', hg: '#5a7a4a', hi: 1.0, sc: '#fffaf0', si: 1.25, spr: '#ffffff', nuv: '#ffffff', nuvE: '#3a3a4a', lua: 0, est: 0 },
+];
+const C = c => new THREE.Color(c);
+for (const f of FASES) { f.C = { ceu: f.ceu.map(C), nevoa: C(f.nevoa), hc: C(f.hc), hg: C(f.hg), sc: C(f.sc), spr: C(f.spr), nuv: C(f.nuv), nuvE: C(f.nuvE) }; }
+const tmpCeu = [C(0), C(0), C(0), C(0)], SEG_DIA = 450; let ultFase = 0, ultK = -1, faseAnunciada = 0;
+function aplicaFase(dist) {
+  const f = dist / SEG_DIA, i = Math.floor(f) % 4, k = suave(0.65, 1, f - Math.floor(f)), A = FASES[i], B = FASES[(i + 1) % 4];
+  if (i === ultFase && Math.abs(k - ultK) < 0.004) return i;
+  ultFase = i; ultK = k;
+  for (let n = 0; n < 4; n++) tmpCeu[n].copy(A.C.ceu[n]).lerp(B.C.ceu[n], k); pintaCeu(tmpCeu);
+  cena.fog.color.copy(A.C.nevoa).lerp(B.C.nevoa, k); hemi.color.copy(A.C.hc).lerp(B.C.hc, k); hemi.groundColor.copy(A.C.hg).lerp(B.C.hg, k);
+  hemi.intensity = A.hi + (B.hi - A.hi) * k; sol.color.copy(A.C.sc).lerp(B.C.sc, k); sol.intensity = A.si + (B.si - A.si) * k;
+  luzFrente.intensity = 0.5 * (0.6 + 0.4 * (sol.intensity / 1.15));
+  sprSol.material.color.copy(A.C.spr).lerp(B.C.spr, k); const lua = A.lua + (B.lua - A.lua) * k; sprSol.scale.setScalar(60 - lua * 36);
+  matNuvem.color.copy(A.C.nuv).lerp(B.C.nuv, k); matNuvem.emissive.copy(A.C.nuvE).lerp(B.C.nuvE, k);
+  estrelas.material.opacity = A.est + (B.est - A.est) * k;
+  return i;
+}
+
+// ---------- chão: trilha de terra e grama (a textura anda, parece que você corre) ----------
+const TRILHA_W = 7.4, LANES = [-2.2, 0, 2.2], COMP = 220;
+const texTerra = textura(256, 256, (g, w, h) => { g.fillStyle = '#b07a48'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(150,95,50,.25)' : 'rgba(255,225,170,.3)'; g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 4), rnd(1, 4)); }
+  for (let i = 0; i < 14; i++) { g.fillStyle = ['#b98a5c', '#c9b49a', '#a77c55'][i % 3]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(3, 8), rnd(2, 6), 0, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(120,70,30,.18)'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 0, 4, h); }, 1, 34);
+const texGrama = textura(256, 256, (g, w, h) => { g.fillStyle = '#5fae4a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = ['#4e9a3e', '#73c25a', '#86cf63', '#3f8a35'][i % 4]; g.fillRect(Math.random() * w, Math.random() * h, 2, rnd(3, 7)); }
+  for (let i = 0; i < 30; i++) { g.fillStyle = ['#ffe14d', '#ff7aa8', '#ffffff', '#b88cff'][i % 4]; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2.5, 0, 7); g.fill(); } }, 8, 34);
+function chao(w, x, tex) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, COMP), new THREE.MeshLambertMaterial({ map: tex })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0, -COMP / 2 + 15); m.receiveShadow = true; cena.add(m); return m; }
+chao(TRILHA_W, 0, texTerra); chao(70, -TRILHA_W / 2 - 35, texGrama); chao(70, TRILHA_W / 2 + 35, texGrama.clone()).material.map.needsUpdate = true;
+const texGrama2 = cena.children[cena.children.length - 1].material.map;
+for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, COMP), new THREE.MeshLambertMaterial({ color: 0xa8865f })); b.position.set(s * (TRILHA_W / 2 + 0.1), 0.09, -COMP / 2 + 15); b.receiveShadow = true; cena.add(b); }
+
+// ---------- enfeites que passam: árvores, flores e vagalumes ----------
+const enfeites = [];
+const matTronco = new THREE.MeshLambertMaterial({ color: 0x7a4a2a }), coresCopa = [0x3f9a48, 0x58b04a, 0x2f8a52, 0xe08a3a, 0xd9584a];
+const geoTr = new THREE.CylinderGeometry(0.22, 0.32, 2, 7), geoCopa = new THREE.IcosahedronGeometry(1.4, 0), geoFlor = new THREE.SphereGeometry(0.16, 6, 5);
+for (let i = 0; i < 46; i++) {
+  const a = new THREE.Group(), s = rnd(0.8, 1.5);
+  const t = new THREE.Mesh(geoTr, matTronco); t.position.y = 1; t.castShadow = true; a.add(t);
+  const cor = coresCopa[(Math.random() * coresCopa.length) | 0];
+  for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(geoCopa, new THREE.MeshPhongMaterial({ color: cor, flatShading: true, shininess: 0 })); c.position.set(rnd(-0.5, 0.5), 2.4 + k * 0.7, rnd(-0.5, 0.5)); c.scale.setScalar(1 - k * 0.25); c.castShadow = true; a.add(c); }
+  a.scale.setScalar(s); a.userData.lado = i % 2 ? 1 : -1;
+  a.position.set(a.userData.lado * rnd(6, 24), 0, rnd(-COMP + 20, 12)); cena.add(a); enfeites.push(a);
+}
+for (let i = 0; i < 70; i++) { const f = new THREE.Mesh(geoFlor, new THREE.MeshLambertMaterial({ color: [0xffe14d, 0xff6fa0, 0xffffff, 0xb88cff, 0xff8a3d][i % 5], emissive: 0x332211 })); f.position.set((i % 2 ? 1 : -1) * rnd(4.3, 7), 0.16, rnd(-COMP + 20, 12)); f.userData.lado = 0; cena.add(f); enfeites.push(f); }
+// vagalumes dourados (brilham mais à noite)
+const NV = 120, posV = new Float32Array(NV * 3);
+for (let i = 0; i < NV; i++) { posV[i * 3] = rnd(-20, 20); posV[i * 3 + 1] = rnd(0.5, 6); posV[i * 3 + 2] = rnd(-90, 10); }
+const geoV = new THREE.BufferGeometry(); geoV.setAttribute('position', new THREE.BufferAttribute(posV, 3));
+const vagalumes = new THREE.Points(geoV, new THREE.PointsMaterial({ map: brilho, size: 0.45, color: 0xffe9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); cena.add(vagalumes);
+
+// ---------- o corredor (boneco simples, só aparece se o modelo realista não carregar) ----------
+const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75 }, o || {}));
+const jog = new THREE.Group(), corpo = new THREE.Group(); jog.add(corpo); cena.add(jog);
+function parte(geo, mat, x, y, z, pai) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; pai.add(m); return m; }
+const pele = M(0xf2c39b), moletom = M(0xff6b3d), calca = M(0x2f4d9e), tenis = M(0xffffff), cabelo = M(0x3b2416), mochila = M(0xffc83d);
+parte(new THREE.CylinderGeometry(0.3, 0.34, 0.72, 16), moletom, 0, 1.12, 0, corpo);
+parte(new THREE.SphereGeometry(0.29, 20, 16), pele, 0, 1.74, 0, corpo);
+parte(new THREE.SphereGeometry(0.305, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cabelo, 0, 1.77, 0.02, corpo);
+parte(new THREE.BoxGeometry(0.46, 0.5, 0.22), mochila, 0, 1.18, 0.3, corpo);
+function membro(x, y, len, mat, mao, maoMat) { const p = new THREE.Group(); p.position.set(x, y, 0); corpo.add(p); parte(new THREE.CylinderGeometry(0.09, 0.08, len, 8), mat, 0, -len / 2, 0, p); parte(mao, maoMat, 0, -len, mao.type === 'BoxGeometry' ? -0.06 : 0, p); return p; }
+const bracos = [membro(-0.4, 1.42, 0.55, moletom, new THREE.SphereGeometry(0.09, 8, 6), pele), membro(0.4, 1.42, 0.55, moletom, new THREE.SphereGeometry(0.09, 8, 6), pele)];
+const pernas = [membro(-0.15, 0.78, 0.66, calca, new THREE.BoxGeometry(0.16, 0.1, 0.28), tenis), membro(0.15, 0.78, 0.66, calca, new THREE.BoxGeometry(0.16, 0.1, 0.28), tenis)];
+const sombraFake = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); sombraFake.rotation.x = -Math.PI / 2; sombraFake.position.y = 0.02; cena.add(sombraFake);
+
+// ---------- personagem realista: modelo 3D com pele, esqueleto e corrida de gente de verdade ----------
+const pose = new THREE.Group(); jog.add(pose);
+let heroi = null, mixer = null, acCorre = null, acParada = null;
+function usaPersonagem(g) {
+  heroi = g.scene;
+  heroi.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+    for (const m of [].concat(o.material)) { for (const k of ['map', 'emissiveMap']) if (m[k]) { m[k].encoding = THREE.LinearEncoding; m[k].needsUpdate = true; } m.needsUpdate = true; }
+  });
+  // camiseta clara (textura repintada pelo fonte/roupa.py) e sem brilho de metal, que deixava a roupa escura
+  heroi.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) vestir(m); });
+  mixer = new THREE.AnimationMixer(heroi);
+  acCorre = mixer.clipAction(THREE.AnimationClip.parse(CLIPES.Run)); acParada = mixer.clipAction(THREE.AnimationClip.parse(CLIPES.Idle));
+  acParada.play(); mixer.update(0); heroi.updateMatrixWorld(true);
+  let cabeca = null; heroi.traverse(o => { if (o.isBone && /Head$/.test(o.name)) cabeca = o; });
+  const yCab = cabeca ? cabeca.getWorldPosition(new THREE.Vector3()).y : 1.6;
+  heroi.scale.multiplyScalar(1.62 / yCab); heroi.rotation.y = Math.PI;
+  pose.add(heroi); corpo.visible = false;
+  if (EST.modo === 'jogo') correr();
+}
+function vestir(m) {
+  const t = new THREE.TextureLoader().load(window.ROUPA_B64 ? 'data:image/png;base64,' + window.ROUPA_B64 : 'roupa.png', () => { m.needsUpdate = true; });
+  t.flipY = false; t.encoding = THREE.LinearEncoding; if (m.map) { t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; }
+  m.map = t; m.metalness = 0; m.metalnessMap = null; m.roughness = 0.82; m.roughnessMap = null; m.needsUpdate = true;
+}
+function correr() { if (!mixer) return; acParada.fadeOut(0.25); acCorre.reset().setEffectiveWeight(1).fadeIn(0.25).play(); }
+function parar() { if (!mixer) return; acCorre.fadeOut(0.3); acParada.reset().fadeIn(0.3).play(); }
+function carregaPersonagem() {
+  try {
+    const L = new THREE.GLTFLoader();
+    if (window.MODELO_B64) { const bin = Uint8Array.from(atob(window.MODELO_B64), c => c.charCodeAt(0)).buffer; L.parse(bin, '', usaPersonagem, e => console.warn(e)); }
+    else fetch('clipes.json').then(r => r.json()).then(c => { window.CLIPES = c; L.load('personagem.glb', usaPersonagem); });
+  } catch (e) { console.warn('personagem', e); }
+}
+// bolha do escudo em volta do corredor
+const bolha = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 16), new THREE.MeshBasicMaterial({ color: 0x66ddff, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
+bolha.position.y = 1.0; bolha.visible = false; jog.add(bolha);
+
+// brilhinhos quando pega moeda
+const NB = 120, posB = new Float32Array(NB * 3).fill(-999), velB = new Float32Array(NB * 3), vidaB = new Float32Array(NB); let iB = 0;
+const geoB = new THREE.BufferGeometry(); geoB.setAttribute('position', new THREE.BufferAttribute(posB, 3));
+const brilhos = new THREE.Points(geoB, new THREE.PointsMaterial({ map: brilho, size: 0.4, color: 0xffe066, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); brilhos.frustumCulled = false; cena.add(brilhos);
+function explode(p, n = 9) { for (let k = 0; k < n; k++) { const i = iB++ % NB; posB[i * 3] = p.x; posB[i * 3 + 1] = p.y; posB[i * 3 + 2] = p.z; velB[i * 3] = rnd(-3, 3); velB[i * 3 + 1] = rnd(2, 6); velB[i * 3 + 2] = rnd(-2, 3); vidaB[i] = 0.55; } }
+
+// ---------- poderes: 🧲 ímã, 🛡️ escudo e ⭐ moedas em dobro ----------
+function estrelaGeo(R, r, prof) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? r : R; if (i) s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: prof, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }); g.center(); return g; }
+function fazPoder(tipo) {
+  const g = new THREE.Group();
+  if (tipo === 'ima') { const u = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.13, 8, 18, Math.PI), M(0xe8323c, { emissive: 0x550000, roughness: 0.4 })); u.rotation.z = Math.PI; g.add(u);
+    for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 10), M(0xeeeeee, { metalness: 0.6, roughness: 0.3 })); t.position.set(s * 0.35, 0.1, 0); g.add(t); } }
+  else if (tipo === 'escudo') { g.add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), new THREE.MeshStandardMaterial({ color: 0x5ad8ff, emissive: 0x1a6a9a, transparent: true, opacity: 0.55, roughness: 0.1 })));
+    g.add(new THREE.Mesh(estrelaGeo(0.22, 0.1, 0.06), M(0xffffff, { emissive: 0x88ccff }))); }
+  else g.add(new THREE.Mesh(estrelaGeo(0.5, 0.22, 0.14), M(0xffd23f, { emissive: 0xaa6600, metalness: 0.4, roughness: 0.3 })));
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: { ima: 0xff7070, escudo: 0x70d8ff, dobro: 0xffe070 }[tipo], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); aura.scale.set(2, 2, 1); g.add(aura);
+  g.visible = false; g.userData.tipo = tipo; cena.add(g); return g;
+}
+const POD_INFO = { ima: ['🧲', 10, '🧲 Ímã! As moedas vêm até você'], escudo: ['🛡️', 15, '🛡️ Escudo! Protege de 1 batida'], dobro: ['⭐', 10, '⭐ Moedas em dobro!'] };
+const PODER = { ima: fazPoder('ima'), escudo: fazPoder('escudo'), dobro: fazPoder('dobro') };
+let pickup = null;
+
+// marca do recorde: um portal dourado no lugar do seu recorde
+const portal = new THREE.Group();
+{ const ouro = M(0xffd23f, { metalness: 0.5, roughness: 0.3, emissive: 0x553300 });
+  for (const s of [-1, 1]) parte(new THREE.CylinderGeometry(0.12, 0.14, 4.3, 8), ouro, s * (TRILHA_W / 2 + 0.3), 2.15, 0, portal);
+  const tx = textura(512, 96, (c, w, h) => { c.fillStyle = '#c2185b'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd23f'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8); c.font = '900 52px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('🏆 SEU RECORDE', w / 2, h / 2 + 3); });
+  const fx = new THREE.Mesh(new THREE.PlaneGeometry(TRILHA_W + 0.8, 1.2), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); fx.position.y = 3.9; portal.add(fx); }
+portal.visible = false; cena.add(portal);
+
+// ---------- moedas e obstáculos ----------
+const geoMoeda = new THREE.CylinderGeometry(0.36, 0.36, 0.09, 24); geoMoeda.rotateX(Math.PI / 2);
+const matMoeda = M(0xffc21a, { metalness: 0.55, roughness: 0.28, emissive: 0x7a4a00 });
+const matEstrela = new THREE.MeshBasicMaterial({ color: 0xfff3a0 });
+const moedas = [], obst = [];
+function pegaMoeda() { let c = moedas.find(m => !m.visible); if (!c) { c = new THREE.Mesh(geoMoeda, matMoeda); c.castShadow = true; const e = new THREE.Mesh(new THREE.CircleGeometry(0.16, 5), matEstrela); e.position.z = 0.05; c.add(e); const e2 = e.clone(); e2.position.z = -0.05; e2.rotation.y = Math.PI; c.add(e2); cena.add(c); moedas.push(c); } c.visible = true; c.scale.setScalar(1); c.userData.pega = 0; return c; }
+const FAB = {
+  tronco: () => { const g = new THREE.Group(); const t = parte(new THREE.CylinderGeometry(0.36, 0.36, 1.9, 12), M(0x8a5530), 0, 0.36, 0, g); t.rotation.z = Math.PI / 2; for (const s of [-1, 1]) { const a = parte(new THREE.CircleGeometry(0.33, 12), M(0xe8c08a), s * 0.96, 0.36, 0, g); a.rotation.y = s * Math.PI / 2; } parte(new THREE.SphereGeometry(0.12, 6, 5), M(0x5fae4a), 0.3, 0.72, 0.1, g); return g; },
+  galho: () => { const g = new THREE.Group(); for (const s of [-1, 1]) parte(new THREE.CylinderGeometry(0.1, 0.12, 1.9, 8), M(0x7a4a2a), s * 0.95, 0.95, 0, g); parte(new THREE.BoxGeometry(2.1, 0.32, 0.32), M(0x8a5530), 0, 1.6, 0, g);
+    for (let i = 0; i < 7; i++) parte(new THREE.SphereGeometry(0.13, 6, 5), M([0xff6fa0, 0xffe14d, 0xffffff, 0xb88cff][i % 4], { emissive: 0x221111 }), -0.9 + i * 0.3, 1.42, 0.17, g); return g; },
+  pedra: () => { const g = new THREE.Group(); const p = parte(new THREE.DodecahedronGeometry(0.95, 0), M(0x8d7fa6, { flatShading: true }), 0, 0.8, 0, g); p.scale.set(1, 0.9, 0.8); parte(new THREE.DodecahedronGeometry(0.4, 0), M(0x7a6d94, { flatShading: true }), 0.7, 0.3, 0.3, g); parte(new THREE.SphereGeometry(0.25, 6, 5), M(0x5fae4a, { flatShading: true }), -0.4, 1.55, 0, g); return g; },
+};
+function pegaObst(tipo) { let o = obst.find(x => !x.visible && x.userData.tipo === tipo); if (!o) { o = FAB[tipo](); o.userData.tipo = tipo; cena.add(o); obst.push(o); } o.visible = true; return o; }
+
+// ---------- jogo ----------
+const EST = { modo: 'inicio', vel: 13, dist: 0, moedas: 0, falta: 3, lane: 1, x: 0, y: 0, vy: 0, desl: 0, fase: 0, batida: 0, treme: 0, inv: 0, cont: 0, contN: 0, meta: 0, portal: 0,
+  pod: { ima: 0, escudo: 0, dobro: 0 } };
+let recorde = 0, cofre = 0, somLigado = true;
+try { recorde = +localStorage.getItem('trilha-recorde') || 0; cofre = +localStorage.getItem('trilha-cofre') || 0; somLigado = localStorage.getItem('trilha-som') !== '0'; } catch (e) { }
+function mostraCofre() { $('cofre1').innerHTML = `🪙 Cofre: ${cofre} &nbsp; 🏆 Recorde: ${recorde}`; }
+mostraCofre();
+function aviso(txt) { const a = $('aviso'); a.textContent = txt; a.classList.remove('mostra'); void a.offsetWidth; a.classList.add('mostra'); }
+const Z_NASCE = -100;
+function fileira() {
+  const livre = (Math.random() * 3) | 0, r = Math.random(), z = Z_NASCE;
+  const linhaMoedas = (lane, n, arco) => { for (let i = 0; i < n; i++) { const c = pegaMoeda(); c.position.set(LANES[lane], arco ? 0.9 + Math.sin(i / (n - 1) * Math.PI) * 1.7 : 0.9, z - i * 1.7); c.userData.lane = lane; } };
+  if (EST.dist < 40) { linhaMoedas(livre, 5); return; } // começo tranquilo
+  if (EST.dist > 100 && !pickup && Math.random() < 0.12) {
+    const op = Object.keys(PODER).filter(k => EST.pod[k] <= 0);
+    if (op.length) { pickup = PODER[op[(Math.random() * op.length) | 0]]; pickup.position.set(LANES[livre], 1.1, z + 2.5); pickup.visible = true; }
+  }
+  if (r < 0.3) { const l = (livre + 1 + ((Math.random() * 2) | 0)) % 3; colocaObst(['tronco', 'galho', 'pedra'][(Math.random() * 3) | 0], l, z); linhaMoedas(livre, 5); }
+  else if (r < 0.55) { for (let l = 0; l < 3; l++) if (l !== livre) colocaObst(Math.random() < 0.5 ? 'pedra' : 'tronco', l, z); linhaMoedas(livre, 5); }
+  else if (r < 0.75) { const tipo = Math.random() < 0.5 ? 'tronco' : 'galho'; for (let l = 0; l < 3; l++) colocaObst(tipo, l, z); if (tipo === 'tronco') linhaMoedas(livre, 5, true); }
+  else if (r < 0.9) { colocaObst('tronco', livre, z - 3.4); linhaMoedas(livre, 5, true); }
+  else { for (let l = 0; l < 3; l++) linhaMoedas(l, 3); }
+}
+function colocaObst(tipo, lane, z) { const o = pegaObst(tipo); o.position.set(LANES[lane], 0, z); o.userData.lane = lane; }
+function limpaPista() {
+  for (const m of moedas) m.visible = false; for (const o of obst) o.visible = false;
+  for (const k in PODER) PODER[k].visible = false; pickup = null; portal.visible = false;
+  Object.assign(EST.pod, { ima: 0, escudo: 0, dobro: 0 }); $('hPod').textContent = '';
+}
+function telas(qual) { for (const id of ['inicio', 'fim', 'pausa']) $(id).style.display = id === qual ? 'flex' : 'none'; $('hud').style.display = qual ? 'none' : 'flex'; $('bPausa').style.display = qual ? 'none' : 'block'; }
+function comecar() {
+  audio(); limpaPista(); correr();
+  Object.assign(EST, { modo: 'jogo', vel: 13, dist: 0, moedas: 0, falta: 1, lane: 1, x: 0, y: 0, vy: 0, desl: 0, batida: 0, inv: 0, meta: recorde, portal: 0 });
+  faseAnunciada = 0; jog.rotation.set(0, 0, 0); pose.visible = true; telas(null); atualizaHud();
+}
+function irMenu() { limpaPista(); parar(); Object.assign(EST, { modo: 'inicio', dist: 0, lane: 1, x: 0, y: 0, vy: 0, desl: 0 }); jog.rotation.set(0, 0, 0); pose.visible = true; mostraCofre(); telas('inicio'); }
+function pausar() { if (EST.modo !== 'jogo' && EST.modo !== 'contagem') return false; EST.modo = 'pausa'; $('contagem').textContent = ''; $('pausaInfo').innerHTML = `🪙 ${EST.moedas} moedas · 📏 ${Math.floor(EST.dist)} m`; telas('pausa'); return true; }
+function continuar() { if (EST.modo !== 'pausa') return; audio(); telas(null); $('bPausa').style.display = 'none'; EST.modo = 'contagem'; EST.cont = 3; EST.contN = 0; }
+// botão VOLTAR do celular: pausa, continua ou volta ao menu. Responde false quando é para sair do app.
+function voltar() { if (EST.modo === 'jogo' || EST.modo === 'contagem') return pausar(); if (EST.modo === 'pausa') { continuar(); return true; } if (EST.modo === 'fim' || EST.modo === 'batida') { irMenu(); return true; } return false; }
+function atualizaHud() { $('moedas').textContent = EST.moedas; $('dist').textContent = Math.floor(EST.dist); }
+function bater() {
+  if (EST.modo !== 'jogo') return;
+  EST.modo = 'batida'; EST.batida = 0; EST.treme = 0.4; EST.vy = 6; som(180, 0.5, 'sawtooth', 0.18, 40); vibra(140);
+  const pontos = Math.floor(EST.dist) + EST.moedas * 10, novo = pontos > recorde;
+  cofre += EST.moedas; if (novo) recorde = pontos;
+  try { localStorage.setItem('trilha-recorde', recorde); localStorage.setItem('trilha-cofre', cofre); } catch (e) { }
+  avisaApp();
+  $('bPausa').style.display = 'none';
+  setTimeout(() => {
+    if (EST.modo !== 'batida') return;
+    $('res').innerHTML = `🪙 ${EST.moedas} moedas<br>📏 ${Math.floor(EST.dist)} metros<br>⭐ ${pontos} pontos<br><small>🏆 Recorde: ${recorde} · Cofre: ${cofre} 🪙</small>`;
+    parar(); jog.rotation.x = 0; pose.visible = true; EST.modo = 'fim'; EST.y = 0; EST.vy = 0;
+    $('novo').style.display = novo ? 'block' : 'none'; telas('fim'); mostraCofre();
+    if (novo) [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => som(f, 0.18, 'triangle', 0.1), i * 110));
+  }, 900);
+}
+function vibra(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
+// ---------- comandos: deslizar o dedo ou setas do teclado ----------
+function mover(dir) {
+  if (EST.modo !== 'jogo') return;
+  if (dir === 'esq' && EST.lane > 0) { EST.lane--; som(520, 0.07, 'triangle', 0.08); }
+  if (dir === 'dir' && EST.lane < 2) { EST.lane++; som(520, 0.07, 'triangle', 0.08); }
+  if (dir === 'cima' && EST.y < 0.05) { EST.vy = 9.5; EST.desl = 0; som(330, 0.22, 'triangle', 0.14, 700); }
+  if (dir === 'baixo') { EST.desl = 0.75; if (EST.y > 0.05) EST.vy = -14; som(380, 0.2, 'sawtooth', 0.05, 140); }
+}
+let toque = null;
+addEventListener('touchstart', e => { const t = e.changedTouches[0]; toque = { x: t.clientX, y: t.clientY, usado: false }; }, { passive: true });
+addEventListener('touchmove', e => { if (!toque || toque.usado) return; const t = e.changedTouches[0], dx = t.clientX - toque.x, dy = t.clientY - toque.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 28) { toque.usado = true; mover(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'esq' : 'dir') : (dy < 0 ? 'cima' : 'baixo')); } }, { passive: true });
+addEventListener('keydown', e => { const k = e.key;
+  if (k === 'ArrowLeft' || k === 'a') mover('esq'); else if (k === 'ArrowRight' || k === 'd') mover('dir'); else if (k === 'ArrowUp' || k === 'w' || k === ' ') mover('cima'); else if (k === 'ArrowDown' || k === 's') mover('baixo');
+  else if (k === 'Escape' || k === 'p') voltar(); else if (k === 'Enter' && (EST.modo === 'inicio' || EST.modo === 'fim')) comecar(); });
+$('bJogar').onclick = comecar; $('bDeNovo').onclick = comecar; $('bPausa').onclick = pausar; $('bContinuar').onclick = continuar;
+$('bMenu').onclick = irMenu; $('bMenu2').onclick = irMenu;
+for (const b of document.querySelectorAll('.bSom')) b.onclick = alternaSom;
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pausar(); if (AC) AC.suspend(); } else if (AC) AC.resume(); });
+
+// ---------- sons (feitos na hora, sem arquivos) ----------
+let AC = null, SAIDA = null;
+function audio() { try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); SAIDA = AC.createGain(); SAIDA.connect(AC.destination); } SAIDA.gain.value = somLigado ? 1 : 0; if (AC.state === 'suspended') AC.resume(); } catch (e) { } }
+function som(f, d, tipo, v, f2) { if (!AC || !somLigado) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(SAIDA); o.start(t); o.stop(t + d + 0.02); }
+function alternaSom() { somLigado = !somLigado; try { localStorage.setItem('trilha-som', somLigado ? '1' : '0'); } catch (e) { } audio(); botoesSom(); }
+function botoesSom() { for (const b of document.querySelectorAll('.bSom')) b.textContent = somLigado ? '🔊 Som ligado' : '🔇 Som desligado'; }
+botoesSom();
+// ---------- lembretes no celular (só no app de Android) ----------
+function avisaApp() { try { if (window.AppTrilha) AppTrilha.salva(recorde, cofre); } catch (e) { } }
+function botaoLembrete() { try { if (!window.AppTrilha) return; const b = $('bLembrete'); b.style.display = ''; b.textContent = AppTrilha.ligados() ? '🔔 Lembretes ligados' : '🔕 Lembretes desligados'; } catch (e) { } }
+$('bLembrete').onclick = () => { try { const on = !AppTrilha.ligados(); AppTrilha.liga(on); aviso(on ? '🔔 Vou te chamar todo dia às 17:30!' : '🔕 Lembretes desligados'); } catch (e) { } botaoLembrete(); };
+botaoLembrete(); avisaApp();
+const MUSICA = [523, 659, 784, 1047, 784, 659, 587, 698, 880, 698, 587, 494]; let tNota = 0, iNota = 0;
+
+// ---------- laço principal ----------
+let ultimo = performance.now(), relogio = 0, camMix = 1, textoPod = '';
+const camA = new THREE.Vector3(), camB = new THREE.Vector3(), olhoA = new THREE.Vector3(), olhoB = new THREE.Vector3(), tmpV = new THREE.Vector3();
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
+  // pausa e contagem 3, 2, 1: tudo congelado
+  if (EST.modo === 'pausa' || EST.modo === 'contagem') {
+    if (EST.modo === 'contagem') { EST.cont -= dt; const n = Math.ceil(EST.cont);
+      if (n !== EST.contN) { EST.contN = n; $('contagem').textContent = n > 0 ? n : 'JÁ!'; som(n > 0 ? 660 : 990, 0.15, 'triangle', 0.12); }
+      if (EST.cont <= -0.35) { EST.modo = 'jogo'; $('contagem').textContent = ''; $('bPausa').style.display = 'block'; } }
+    ren.render(cena, cam); return;
+  }
+  relogio += dt;
+  const jogando = EST.modo === 'jogo', vel = jogando ? EST.vel : EST.modo === 'batida' ? Math.max(0, EST.vel * (1 - EST.batida * 3)) : 0;
+  if (jogando) { EST.vel = Math.min(30, EST.vel + dt * 0.28); EST.dist += vel * dt; atualizaHud(); }
+  const passo = vel * dt;
+  // dia e noite
+  const fase = aplicaFase(EST.dist);
+  if (jogando && fase !== faseAnunciada) { faseAnunciada = fase; aviso(FASES[fase].nome); }
+  // o mundo anda na sua direção
+  texTerra.offset.y += passo / (COMP / 34); texGrama.offset.y += passo / (COMP / 34); texGrama2.offset.y += passo / (COMP / 34);
+  for (const a of enfeites) { a.position.z += passo; if (a.position.z > 14) { a.position.z -= COMP - 10; if (a.userData.lado) a.position.x = a.userData.lado * rnd(6, 24); } }
+  for (let i = 0; i < NV; i++) { posV[i * 3 + 2] += passo * 0.9; posV[i * 3 + 1] += Math.sin(relogio * 2 + i) * 0.004; if (posV[i * 3 + 2] > 10) posV[i * 3 + 2] -= 100; }
+  geoV.attributes.position.needsUpdate = true; vagalumes.material.opacity = (0.6 + Math.sin(relogio * 3) * 0.3) * (0.7 + estrelas.material.opacity * 0.6);
+  if (jogando) { EST.falta -= passo; if (EST.falta <= 0) { fileira(); EST.falta = rnd(10, 13) + EST.vel * 0.12; } }
+  // corredor: troca de caminho, pulo e escorregão
+  EST.x += (LANES[EST.lane] - EST.x) * Math.min(1, dt * 14);
+  EST.vy -= 28 * dt; EST.y = Math.max(0, EST.y + EST.vy * dt); if (EST.y === 0 && EST.vy < 0) EST.vy = 0;
+  if (EST.desl > 0) EST.desl -= dt;
+  const deslizando = EST.desl > 0 && EST.y < 0.05;
+  jog.position.set(EST.x, EST.y, 0); jog.rotation.z = (EST.x - LANES[EST.lane]) * 0.18;
+  corpo.rotation.x += ((deslizando ? 1.15 : 0) - corpo.rotation.x) * Math.min(1, dt * 16); corpo.position.y += ((deslizando ? -0.55 : 0) - corpo.position.y) * Math.min(1, dt * 16);
+  EST.fase += dt * (vel * 0.55 + 2);
+  const s = Math.sin(EST.fase), noAr = EST.y > 0.05;
+  pernas[0].rotation.x = noAr ? -0.9 : s * 0.95; pernas[1].rotation.x = noAr ? 0.4 : -s * 0.95;
+  bracos[0].rotation.x = noAr ? -2.4 : -s * 0.9; bracos[1].rotation.x = noAr ? -2.4 : s * 0.9;
+  if (!noAr && !deslizando) corpo.position.y += Math.abs(Math.cos(EST.fase)) * 0.06 - 0.03;
+  // corpo realista: deita para escorregar, pernas abertas no pulo
+  pose.rotation.x += ((deslizando ? 1.0 : 0) - pose.rotation.x) * Math.min(1, dt * 14);
+  pose.position.z = deslizando ? 0.3 : 0;
+  if (mixer) { acCorre.timeScale = jogando ? (noAr ? 0.15 : Math.min(1.7, 0.85 + vel / 30)) : 0.4; mixer.update(dt); }
+  sombraFake.position.x = EST.x; sombraFake.scale.setScalar(Math.max(0.4, 1 - EST.y * 0.25));
+  if (EST.modo === 'batida') { EST.batida += dt; jog.rotation.x = Math.min(1.4, EST.batida * 4); }
+  // piscando depois que o escudo salvou
+  if (EST.inv > 0) { EST.inv -= dt; pose.visible = EST.inv <= 0 || Math.floor(EST.inv * 12) % 2 === 0; }
+  // brilhinhos
+  for (let i = 0; i < NB; i++) { if (vidaB[i] <= 0) continue; vidaB[i] -= dt; velB[i * 3 + 1] -= 14 * dt; posB[i * 3] += velB[i * 3] * dt; posB[i * 3 + 1] += velB[i * 3 + 1] * dt; posB[i * 3 + 2] += (velB[i * 3 + 2] + vel) * dt; if (vidaB[i] <= 0) posB[i * 3 + 1] = -999; }
+  geoB.attributes.position.needsUpdate = true;
+  // poderes
+  if (jogando) { let txt = ''; for (const k in EST.pod) { if (EST.pod[k] > 0) { EST.pod[k] -= dt; if (EST.pod[k] > 0) txt += (txt ? '<br>' : '') + POD_INFO[k][0] + ' ' + Math.ceil(EST.pod[k]); } } if (txt !== textoPod) { textoPod = txt; $('hPod').innerHTML = txt; } }
+  bolha.visible = EST.pod.escudo > 0 && EST.modo === 'jogo'; if (bolha.visible) { bolha.scale.setScalar(1 + Math.sin(relogio * 6) * 0.04); bolha.position.y = deslizando ? 0.5 : 1.0; }
+  if (pickup && pickup.visible) {
+    pickup.position.z += passo; pickup.rotation.y += dt * 3; pickup.position.y = 1.1 + Math.sin(relogio * 4) * 0.15;
+    if (pickup.position.z > 8) { pickup.visible = false; pickup = null; }
+    else if (jogando && Math.abs(pickup.position.z) < 0.8 && Math.abs(pickup.position.x - EST.x) < 1 && Math.abs(pickup.position.y - (EST.y + 1.1)) < 1.3) {
+      const k = pickup.userData.tipo; EST.pod[k] = POD_INFO[k][1]; explode(pickup.position, 16); aviso(POD_INFO[k][2]);
+      som(440, 0.4, 'triangle', 0.15, 1320); vibra(30); pickup.visible = false; pickup = null;
+    }
+  }
+  // portal do recorde
+  if (jogando && EST.meta > 80 && !EST.portal && EST.dist > EST.meta - 95) { portal.visible = true; portal.position.z = -(EST.meta - EST.dist); EST.portal = 1; }
+  if (portal.visible) { portal.position.z += passo; if (EST.portal === 1 && portal.position.z > 0) { EST.portal = 2; aviso('🏆 Passou o seu recorde!'); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => som(f, 0.16, 'triangle', 0.1), i * 100)); explode(tmpV.set(EST.x, 2.5, -1), 30); } if (portal.position.z > 14) portal.visible = false; }
+  // moedas: giram, vêm e são pegas
+  const valor = EST.pod.dobro > 0 ? 2 : 1;
+  for (const c of moedas) {
+    if (!c.visible) continue;
+    if (c.userData.pega > 0) { c.userData.pega -= dt; c.position.y += dt * 9; c.scale.multiplyScalar(0.9); if (c.userData.pega <= 0) c.visible = false; continue; }
+    c.position.z += passo; c.rotation.y += dt * 4;
+    if (EST.pod.ima > 0 && jogando && c.position.z > -18 && c.position.z < 1.5) { const k = Math.min(1, dt * 7); c.position.x += (EST.x - c.position.x) * k; c.position.y += (EST.y + 1.1 - c.position.y) * k; c.position.z += dt * 14; }
+    if (c.position.z > 8) { c.visible = false; continue; }
+    if (jogando && Math.abs(c.position.z) < 0.7 && Math.abs(c.position.x - EST.x) < 0.9 && Math.abs(c.position.y - (EST.y + (deslizando ? 0.5 : 1.1))) < 1.1) {
+      c.userData.pega = 0.3; EST.moedas += valor; explode(c.position, valor === 2 ? 14 : 9); som(988, 0.07, 'square', 0.05); setTimeout(() => som(valor === 2 ? 1568 : 1319, 0.14, 'square', 0.05), 60);
+    }
+  }
+  // obstáculos: tronco (pula), galho (escorrega), pedra (desvia)
+  for (const o of obst) {
+    if (!o.visible) continue;
+    o.position.z += passo; if (o.position.z > 10) { o.visible = false; continue; }
+    if (!jogando || EST.inv > 0 || Math.abs(o.position.z) > 0.55 || Math.abs(o.position.x - EST.x) > 1.05) continue;
+    const t = o.userData.tipo;
+    if ((t === 'tronco' && EST.y < 0.7) || (t === 'galho' && !deslizando) || t === 'pedra') {
+      if (EST.pod.escudo > 0) { EST.pod.escudo = 0; EST.inv = 1.2; o.visible = false; explode(tmpV.copy(o.position).setY(0.9), 30); aviso('🛡️ O escudo te salvou!'); som(300, 0.35, 'square', 0.1, 900); vibra(60); EST.treme = 0.2; }
+      else bater();
+    }
+  }
+  // música alegrinha enquanto corre
+  if (jogando && AC) { tNota -= dt; if (tNota <= 0) { tNota = 0.2; som(MUSICA[iNota++ % MUSICA.length] / 2, 0.18, 'triangle', 0.03); } }
+  // câmera: atrás do corredor no jogo, de frente para ela no menu
+  if (EST.treme > 0) EST.treme -= dt;
+  const tr = EST.treme > 0 ? (Math.random() - 0.5) * EST.treme : 0;
+  const menu = EST.modo === 'inicio' || EST.modo === 'fim';
+  camMix += ((menu ? 1 : 0) - camMix) * Math.min(1, dt * (menu ? 1.6 : 3.2));
+  const mx = suave(0, 1, camMix), ang = 0.45 + Math.sin(relogio * 0.25) * 0.35;
+  camA.set(EST.x * 0.55 + tr, 3.6 + EST.y * 0.35, 6.8); olhoA.set(EST.x * 0.4, 1.3 + EST.y * 0.25, -8);
+  camB.set(EST.x + Math.sin(ang) * 3.6, 1.45, -Math.cos(ang) * 3.6); olhoB.set(EST.x, 1.05, 0);
+  cam.position.copy(camA).lerp(camB, mx); cam.lookAt(tmpV.copy(olhoA).lerp(olhoB, mx));
+  sol.position.set(EST.x - 6, 12, -6); sol.target.position.set(EST.x, 0, -4); sol.target.updateMatrixWorld();
+  ren.render(cena, cam);
+}
+aplicaFase(0);
+requestAnimationFrame(quadro);
+carregaPersonagem();
+window.__trilha = { EST, mover, comecar, pausar, continuar, voltar, irMenu, PODER, aplicaFase, get heroi() { return heroi; }, get pickup() { return pickup; }, set pickup(v) { pickup = v; }, get moedas() { return moedas.filter(m => m.visible).length; } };
+</script>
+</body>
+</html>

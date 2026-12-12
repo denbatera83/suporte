@@ -1,0 +1,424 @@
+<title>Mundo Voxel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Nunito:wght@700;800&display=swap">
+<style>
+  /* Layout: mundo 3D na tela toda; mira no centro; barra de blocos embaixo; controles de toque nos cantos */
+  :root { --ceu: #8fc8ff; --painel: rgba(18,24,34,.78); --borda: rgba(255,255,255,.22); --texto: #f2f6fb; --sub: #b9c6d6; --sel: #ffd23d;
+    --pixel: "Silkscreen", "Courier New", monospace; --corpo: "Nunito", system-ui, sans-serif; color-scheme: dark; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ceu); color: var(--texto); font-family: var(--corpo); touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas#mundo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .mira { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; z-index: 3; }
+  .mira::before, .mira::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+  .mira::before { left: 10px; top: 0; width: 2px; height: 22px; } .mira::after { top: 10px; left: 0; width: 22px; height: 2px; }
+  .info { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); z-index: 4; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; font: 700 12px/1.5 var(--pixel); pointer-events: none; }
+  .info b { font-size: 14px; color: var(--sel); }
+  .ajuda { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); z-index: 4; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; font: 700 12px/1.55 var(--corpo); color: var(--sub); max-width: 260px; }
+  .ajuda b { color: var(--texto); }
+  .barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; gap: 6px; background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 6px; }
+  .barra button { width: 54px; height: 54px; border-radius: 8px; border: 2px solid transparent; background: rgba(255,255,255,.06); padding: 6px; cursor: pointer; display: grid; place-items: center; position: relative; }
+  .barra button canvas { width: 34px; height: 34px; image-rendering: pixelated; }
+  .barra button[aria-pressed="true"] { border-color: var(--sel); background: rgba(255,210,61,.18); }
+  .barra button span { position: absolute; top: 2px; left: 5px; font: 700 10px var(--pixel); color: var(--sub); }
+  .barra button:focus-visible, .toque button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .toque { position: fixed; z-index: 5; display: grid; gap: 6px; }
+  .toque button { width: 54px; height: 54px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: 800 20px var(--corpo); }
+  .toque button:active { background: rgba(255,255,255,.25); }
+  #mover { left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 76px); grid-template-columns: repeat(3, 54px); }
+  #acoes { right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 76px); grid-template-columns: 76px; }
+  #acoes button { width: 76px; font-size: 14px; }
+  #acoes .rem { background: rgba(217,59,84,.85); } #acoes .add { background: rgba(46,180,100,.85); }
+  @media (hover: hover) and (pointer: fine) { .toque { display: none; } }
+  @media (max-width: 600px) { .ajuda { display: none; } .barra button { width: 44px; height: 44px; } .barra button canvas { width: 28px; height: 28px; } }
+</style>
+
+<canvas id="mundo" aria-label="Mundo de blocos em 3D"></canvas>
+<div class="mira" aria-hidden="true"></div>
+<div class="info" id="info">Blocos: <b id="nblocos">0</b><br>Mirando: <span id="mirando">nada</span></div>
+<div class="ajuda"><b>Computador:</b> clique na tela para olhar com o mouse · <b>WASD</b> anda · <b>Espaço</b> sobe · <b>Shift</b> desce · <b>clique esquerdo</b> remove · <b>clique direito</b> adiciona · <b>1–5</b> escolhe o bloco<br><b>Celular:</b> arraste para olhar e use os botões</div>
+<div class="barra" id="barra" role="toolbar" aria-label="Escolher bloco"></div>
+<div class="toque" id="mover" aria-label="Andar">
+  <button data-k="sobe" aria-label="Subir">⤒</button><button data-k="w" aria-label="Frente">▲</button><button data-k="desce" aria-label="Descer">⤓</button>
+  <button data-k="a" aria-label="Esquerda">◀</button><button data-k="s" aria-label="Trás">▼</button><button data-k="d" aria-label="Direita">▶</button>
+</div>
+<div class="toque" id="acoes"><button class="rem" id="b-rem">⛏️ Tirar</button><button class="add" id="b-add">🧱 Pôr</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+// ---------- texturas de 16×16 pontinhos (sem borrar) ----------
+function pixel(desenha, semente) {
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+  let s = semente * 7919 + 13; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  desenha(g, r); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.encoding = THREE.sRGBEncoding; t.canvas = c; return t;
+}
+const ruido = (g, r, cores) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = cores[Math.floor(r() * cores.length)]; g.fillRect(x, y, 1, 1); } };
+const TERRA = ['#8a5a3c', '#7b4f33', '#946446', '#6e4630'], VERDE = ['#62c04c', '#58b545', '#6fcc58', '#4fa83f'], PEDRA = ['#8f919b', '#80828c', '#9a9ca6', '#74767f'];
+const L = t => new THREE.MeshLambertMaterial({ map: t });
+const tTerra = pixel((g, r) => ruido(g, r, TERRA), 2), tGramaL = pixel((g, r) => { ruido(g, r, TERRA); for (let x = 0; x < 16; x++) { const h = 3 + Math.floor(r() * 3); for (let y = 0; y < h; y++) { g.fillStyle = VERDE[Math.floor(r() * 4)]; g.fillRect(x, y, 1, 1); } } }, 4);
+const tGramaT = pixel((g, r) => ruido(g, r, VERDE), 3), tPedra = pixel((g, r) => ruido(g, r, PEDRA), 5);
+const tMadeira = pixel((g, r) => { for (let x = 0; x < 16; x++) { const b = x % 5 === 0 ? '#5e3d22' : x % 2 ? '#7a5230' : '#86603a'; for (let y = 0; y < 16; y++) { g.fillStyle = r() < 0.15 ? '#6a4628' : b; g.fillRect(x, y, 1, 1); } } }, 8);
+const tTabua = pixel((g, r) => { ruido(g, r, ['#c89a5e', '#b98b52', '#d3a76a']); g.fillStyle = '#7a5230'; [3, 7, 11, 15].forEach(y => g.fillRect(0, y, 16, 1)); }, 9);
+const mTerra = L(tTerra), mGramaL = L(tGramaL);
+// tipos de bloco (o "prefab" do Unity): faces +x, -x, +y, -y, +z, -z
+const TIPOS = [
+  { nome: 'Grama', mat: [mGramaL, mGramaL, L(tGramaT), mTerra, mGramaL, mGramaL], icone: tGramaL },
+  { nome: 'Terra', mat: mTerra, icone: tTerra },
+  { nome: 'Pedra', mat: L(tPedra), icone: tPedra },
+  { nome: 'Madeira', mat: L(tMadeira), icone: tMadeira },
+  { nome: 'Tábua', mat: L(tTabua), icone: tTabua }
+];
+
+// ---------- cena ----------
+const canvas = document.getElementById('mundo');
+const R = new THREE.WebGLRenderer({ canvas, antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.outputEncoding = THREE.sRGBEncoding;
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0x8fc8ff); cena.fog = new THREE.Fog(0x8fc8ff, 30, 70);
+cena.add(new THREE.HemisphereLight(0xffffff, 0x556070, 0.95)); const sol = new THREE.DirectionalLight(0xffffff, 0.7); sol.position.set(8, 20, 5); cena.add(sol);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
+camera.position.set(10, 7.5, 27); camera.rotation.order = 'YXZ';
+let yaw = 0, pitch = -0.32;
+const geo = new THREE.BoxGeometry(1, 1, 1);
+const chao = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x4f8a3a })); chao.rotation.x = -Math.PI / 2; chao.position.y = -0.5; cena.add(chao);
+
+// ================= VoxelBlock =================
+// guarda a posição do bloco no grid (como o componente VoxelBlock)
+class VoxelBlock { constructor(gridPosition) { this.gridPosition = gridPosition.clone(); } }
+
+// ================= VoxelWorld =================
+class VoxelWorld {
+  constructor(largura = 20, profundidade = 20, altura = 4) {
+    this.largura = largura; this.profundidade = profundidade; this.altura = altura;
+    this.blocos = new Map(); // Dictionary<Vector3Int, GameObject>
+    this.grupo = new THREE.Group(); cena.add(this.grupo);
+  }
+  chave(p) { return p.x + ',' + p.y + ',' + p.z; }
+  Start() { this.CriarMundo(); }
+  CriarMundo() {
+    for (let x = 0; x < this.largura; x++) for (let z = 0; z < this.profundidade; z++) for (let y = 0; y < this.altura; y++)
+      this.AdicionarBloco(new THREE.Vector3(x, y, z), y === this.altura - 1 ? 0 : y === 0 ? 2 : 1); // grama em cima, pedra embaixo
+  }
+  AdicionarBloco(posicao, tipo = 0) {
+    const k = this.chave(posicao); if (this.blocos.has(k)) return;
+    const novoBloco = new THREE.Mesh(geo, TIPOS[tipo].mat); // Instantiate(blocoPrefab, posicao, ...)
+    novoBloco.position.copy(posicao); novoBloco.userData.voxel = new VoxelBlock(posicao);
+    this.grupo.add(novoBloco); this.blocos.set(k, novoBloco); atualizaInfo();
+  }
+  RemoverBloco(posicao) {
+    const k = this.chave(posicao); if (!this.blocos.has(k)) return;
+    this.grupo.remove(this.blocos.get(k)); this.blocos.delete(k); atualizaInfo(); // Destroy(...)
+  }
+  ExisteBloco(posicao) { return this.blocos.has(this.chave(posicao)); }
+}
+
+// ================= VRBlockInteraction =================
+class VRBlockInteraction {
+  constructor(vrCamera, mundo) { this.vrCamera = vrCamera; this.mundo = mundo; this.distanciaMaxima = 8; this.raycaster = new THREE.Raycaster(); this.botaoRemover = false; this.botaoAdicionar = false; this.tipo = 0; this.contorno = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)), new THREE.LineBasicMaterial({ color: 0x111111 })); this.contorno.visible = false; cena.add(this.contorno); }
+  Update() {
+    // raio do centro da câmera para a frente, até distanciaMaxima
+    this.raycaster.set(this.vrCamera.position, this.vrCamera.getWorldDirection(new THREE.Vector3())); this.raycaster.far = this.distanciaMaxima;
+    const impacto = this.raycaster.intersectObjects(this.mundo.grupo.children, false)[0];
+    const remover = this.botaoRemover, adicionar = this.botaoAdicionar; this.botaoRemover = this.botaoAdicionar = false; // "WasPressedThisFrame"
+    if (!impacto) { this.contorno.visible = false; document.getElementById('mirando').textContent = 'nada'; return; }
+    const bloco = impacto.object.userData.voxel; if (!bloco) return;
+    this.contorno.visible = true; this.contorno.position.copy(bloco.gridPosition);
+    const g = bloco.gridPosition; document.getElementById('mirando').textContent = `(${g.x}, ${g.y}, ${g.z})`;
+    if (remover) { this.mundo.RemoverBloco(bloco.gridPosition); som(180); }
+    if (adicionar) {
+      const normal = impacto.face.normal.clone().transformDirection(impacto.object.matrixWorld);
+      const ponto = impacto.point.clone().add(normal.multiplyScalar(0.5)); // impacto.point + impacto.normal * 0.5f
+      const novaPosicao = new THREE.Vector3(Math.round(ponto.x), Math.round(ponto.y), Math.round(ponto.z)); // Mathf.RoundToInt
+      const dentro = Math.abs(novaPosicao.x - camera.position.x) < 0.6 && Math.abs(novaPosicao.z - camera.position.z) < 0.6 && novaPosicao.y > camera.position.y - 1.9 && novaPosicao.y < camera.position.y + 0.6;
+      if (!this.mundo.ExisteBloco(novaPosicao) && !dentro) { this.mundo.AdicionarBloco(novaPosicao, this.tipo); som(420); }
+    }
+  }
+}
+
+const mundo = new VoxelWorld(20, 20, 4);
+const interacao = new VRBlockInteraction(camera, mundo);
+function atualizaInfo() { document.getElementById('nblocos').textContent = mundo ? mundo.blocos.size : 0; }
+mundo.Start();
+
+// ---------- som curtinho ----------
+let ac = null; function som(f) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f / 2, t + 0.08); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.12); } catch (e) {} }
+
+// ---------- barra de blocos ----------
+const barra = document.getElementById('barra');
+TIPOS.forEach((t, i) => {
+  const b = document.createElement('button'); b.setAttribute('aria-label', t.nome); b.title = t.nome; b.innerHTML = `<span>${i + 1}</span>`;
+  const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(t.icone.canvas, 0, 0); b.appendChild(c);
+  b.onclick = () => escolhe(i); barra.appendChild(b);
+});
+function escolhe(i) { interacao.tipo = i; [...barra.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); }
+escolhe(0);
+
+// ---------- controles ----------
+const TECLAS = new Set();
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); TECLAS.add(k); if (k >= '1' && k <= '5') escolhe(+k - 1); if (k === ' ') e.preventDefault(); });
+addEventListener('keyup', e => TECLAS.delete(e.key.toLowerCase()));
+addEventListener('blur', () => TECLAS.clear());
+const olha = (dx, dy) => { yaw -= dx * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.004)); };
+// computador: clique trava o mouse (olhar); sem trava, arrastar também olha
+let arrasta = null;
+canvas.addEventListener('mousedown', e => { arrasta = { x: e.clientX, y: e.clientY, moveu: 0, botao: e.button }; if (document.pointerLockElement !== canvas && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (er) {} } });
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) olha(e.movementX, e.movementY); else if (arrasta) { olha(e.clientX - arrasta.x, e.clientY - arrasta.y); arrasta.moveu += Math.abs(e.clientX - arrasta.x) + Math.abs(e.clientY - arrasta.y); arrasta.x = e.clientX; arrasta.y = e.clientY; } });
+addEventListener('mouseup', e => { if (arrasta && (arrasta.moveu < 6 || document.pointerLockElement === canvas)) { if (e.button === 0) interacao.botaoRemover = true; if (e.button === 2) interacao.botaoAdicionar = true; } arrasta = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+// celular: arrastar o dedo olha; botões andam e põem/tiram blocos
+let dedo = null;
+canvas.addEventListener('touchstart', e => { const t = e.changedTouches[0]; dedo = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: true });
+canvas.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (dedo && t.identifier === dedo.id) { olha((t.clientX - dedo.x) * 1.4, (t.clientY - dedo.y) * 1.4); dedo.x = t.clientX; dedo.y = t.clientY; } e.preventDefault(); }, { passive: false });
+canvas.addEventListener('touchend', () => { dedo = null; });
+document.querySelectorAll('#mover button').forEach(b => { const k = b.dataset.k, on = e => { e.preventDefault(); TECLAS.add(k); }, off = () => TECLAS.delete(k); b.addEventListener('pointerdown', on); ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, off)); });
+document.getElementById('b-rem').addEventListener('pointerdown', e => { e.preventDefault(); interacao.botaoRemover = true; });
+document.getElementById('b-add').addEventListener('pointerdown', e => { e.preventDefault(); interacao.botaoAdicionar = true; });
+
+// ---------- a cada quadro ----------
+let antes = performance.now();
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
+  const w = innerWidth, h = innerHeight; if (canvas.width !== Math.floor(w * R.getPixelRatio()) || canvas.height !== Math.floor(h * R.getPixelRatio())) { R.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  camera.rotation.set(pitch, yaw, 0);
+  const frente = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), lado = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), v = new THREE.Vector3();
+  if (TECLAS.has('w') || TECLAS.has('arrowup')) v.add(frente); if (TECLAS.has('s') || TECLAS.has('arrowdown')) v.sub(frente);
+  if (TECLAS.has('d') || TECLAS.has('arrowright')) v.add(lado); if (TECLAS.has('a') || TECLAS.has('arrowleft')) v.sub(lado);
+  if (TECLAS.has(' ') || TECLAS.has('sobe')) v.y += 1; if (TECLAS.has('shift') || TECLAS.has('desce')) v.y -= 1;
+  if (v.lengthSq()) camera.position.addScaledVector(v.normalize(), dt * 6);
+  camera.position.y = Math.max(0.6, camera.position.y);
+  interacao.Update();
+  R.render(cena, camera);
+}
+requestAnimationFrame(quadro);
+window.__mundo = mundo; window.__interacao = interacao; // para testes
+})();
+</script>
+<!--RS-PAD-->
+<script>
+const rsVis = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+const rsJogando = () => document.body.classList.contains('jogando');
+let rsBloco = 0; const rsTroca = n => d => { if (d) { rsBloco = (rsBloco + n + 5) % 5; rsPad.toque(String(rsBloco + 1)); } };
+window.RS_PAD = { jogando: () => true, travar: true, olhar: 600,
+  botoes: { A: ' ', B: 'Shift', RT: 'mouse0', X: 'mouse0', LT: 'mouse2', Y: 'mouse2', LB: rsTroca(-1), RB: rsTroca(1) } };
+</script>
+<script>
+/* RYAN STATION · Controle universal
+   Transforma o controle de videogame em teclado e mouse para jogos que só entendem teclado e mouse.
+   Cada jogo diz os seus botões em window.RS_PAD (antes deste arquivo):
+   {
+     jogando: () => true/false,       // true = no meio do jogo (analógicos andam e olham); false = menus (o controle escolhe os botões da tela)
+     mover: 'wasd' | 'setas' | 'toques' | (x, y) => {},   // analógico esquerdo e setinhas; 'toques' = um toque de seta por empurrão
+     olhar: 900 | (dx, dy) => {},     // analógico direito: pixels de mouse por segundo, ou uma função
+     botoes: { A: ' ', B: 'e', X: 'mouse0', RT: 'mouse0', LT: 'mouse2', LB: 'r', RB: ..., Y: ..., LS: 'Shift', RS: ..., START: 'pausa' },
+         // valor: nome de tecla ('w', ' ', 'Shift', 'Escape', 'ArrowUp'...), 'mouse0' / 'mouse2', 'pausa', ou (apertou) => {}
+     tela: () => elemento,            // onde o mouse "clica" e trava (padrão: o maior canvas)
+     travar: true,                    // pede a trava do mouse sozinho quando o jogo não tem botões na tela
+     arrastar: '#grade > *',          // elementos em que o A segura e arrasta (caça-palavras)
+     voltar: () => {},                // botão B nos menus (padrão: tecla Escape)
+     prefere: '#botao',              // botão que já começa escolhido nos menus
+     olharVel: 900                    // velocidade quando olhar é uma função
+   } */
+(() => {
+  'use strict';
+  const C = Object.assign({ jogando: () => !!document.pointerLockElement, mover: 'wasd', olhar: 900, botoes: {}, travar: false }, window.RS_PAD || {});
+  const agora = () => performance.now();
+  let ultimoPad = -1e9;
+  const usandoPad = () => agora() - ultimoPad < 5000;
+
+  // ---------------- trava de mouse "de mentira" (o navegador só trava o mouse depois de um clique de verdade) ----------------
+  const reqOrig = Element.prototype.requestPointerLock, sairOrig = Document.prototype.exitPointerLock;
+  const descTrava = Object.getOwnPropertyDescriptor(Document.prototype, 'pointerLockElement');
+  let virt = null;
+  const avisaTrava = () => { document.documentElement.style.cursor = virt ? 'none' : ''; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0); };
+  if (descTrava && reqOrig) {
+    Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, enumerable: true, get() { return virt || descTrava.get.call(this); } });
+    Element.prototype.requestPointerLock = function (...a) {
+      if (usandoPad()) { if (virt !== this) { virt = this; avisaTrava(); } return Promise.resolve(); }
+      return reqOrig.apply(this, a);
+    };
+    Document.prototype.exitPointerLock = function () { if (virt) { virt = null; avisaTrava(); return; } return sairOrig.call(this); };
+  }
+  // mexeu no mouse ou no teclado de verdade: volta ao normal
+  addEventListener('mousedown', e => { if (!e.isTrusted) return; ultimoPad = -1e9; limparFoco();
+    if (virt) { const el = virt; virt = null; try { const p = reqOrig.call(el); if (p && p.catch) p.catch(() => avisaTrava()); } catch (er) { avisaTrava(); } } }, true);
+  addEventListener('keydown', e => { if (e.isTrusted && e.key !== 'F1') { ultimoPad = -1e9; limparFoco(); } }, true);
+
+  // ---------------- teclas e mouse de mentira ----------------
+  const CODIGOS = { ' ': ['Space', 32], Shift: ['ShiftLeft', 16], Escape: ['Escape', 27], Enter: ['Enter', 13], Tab: ['Tab', 9],
+    ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39] };
+  function infoTecla(k) { if (CODIGOS[k]) return CODIGOS[k]; if (/^[a-z]$/i.test(k)) return ['Key' + k.toUpperCase(), k.toUpperCase().charCodeAt(0)]; if (/^[0-9]$/.test(k)) return ['Digit' + k, 48 + +k]; return [k, 0]; }
+  const presas = new Set();
+  function tecla(k, desce) {
+    if (desce && presas.has(k)) return; if (!desce && !presas.has(k)) return;
+    desce ? presas.add(k) : presas.delete(k);
+    const [code, kc] = infoTecla(k);
+    const ev = new KeyboardEvent(desce ? 'keydown' : 'keyup', { key: k, code, bubbles: true, cancelable: true });
+    try { Object.defineProperty(ev, 'keyCode', { get: () => kc }); Object.defineProperty(ev, 'which', { get: () => kc }); } catch (e) {}
+    (document.body || document.documentElement).dispatchEvent(ev);
+  }
+  const toque = k => { tecla(k, true); setTimeout(() => tecla(k, false), 60); };
+  function tela() { if (virt) return virt; if (C.tela) { const t = C.tela(); if (t) return t; } let m = null, a = 0; document.querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(), x = r.width * r.height; if (x > a) { a = x; m = c; } }); return m || document.body; }
+  const mouseApertado = new Set();
+  function mouse(bt, desce) {
+    if (desce === mouseApertado.has(bt)) return; desce ? mouseApertado.add(bt) : mouseApertado.delete(bt);
+    const el = tela(), r = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, view: window, button: bt, buttons: desce ? (bt === 2 ? 2 : 1) : 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    el.dispatchEvent(new MouseEvent(desce ? 'mousedown' : 'mouseup', o));
+    if (!desce && bt === 2) el.dispatchEvent(new MouseEvent('contextmenu', o));
+  }
+  function olhar(dx, dy) {
+    if (typeof C.olhar === 'function') return C.olhar(dx, dy);
+    const el = tela(), r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, view: window, movementX: dx, movementY: dy, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+  }
+  function pausa() { tecla('Escape', true); setTimeout(() => { tecla('Escape', false); if (virt) document.exitPointerLock(); }, 60); }
+  function soltarTudo() { [...presas].forEach(k => tecla(k, false)); [...mouseApertado].forEach(b => mouse(b, false)); if (typeof C.mover === 'function') C.mover(0, 0); }
+
+  // ---------------- menus: o controle escolhe os botões da tela ----------------
+  const css = document.createElement('style');
+  css.textContent = '.rs-pad-foco{outline:4px solid #4fd1ff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(79,209,255,.3),0 0 26px rgba(79,209,255,.75)!important;position:relative;z-index:5}';
+  const por = () => document.head.appendChild(css); if (document.head) por(); else addEventListener('DOMContentLoaded', por);
+  const SEL = 'button, a[href], [role=button], [role=checkbox], [role=switch], select, summary, [onclick]' + (C.arrastar ? ', ' + C.arrastar : '') + (C.extra ? ', ' + C.extra : '');
+  let foco = null;
+  function limparFoco() { if (foco) foco.classList.remove('rs-pad-foco'); foco = null; }
+  function consoleAberto() { const m = document.getElementById('rs-menu'); return m && !m.hidden; }
+  function visivel(el) {
+    if (el.disabled || el.closest('[hidden], #rs-menu, #rs-toast')) return false;
+    const r = el.getBoundingClientRect(); if (r.width < 6 || r.height < 6) return false;
+    const arr = C.arrastar && el.matches(C.arrastar); const s0 = getComputedStyle(el); if (s0.visibility === 'hidden' || +s0.opacity < 0.05 || (s0.pointerEvents === 'none' && !arr)) return false;
+    if (r.bottom < 2 || r.right < 2 || r.top > innerHeight - 2 || r.left > innerWidth - 2) return !!el.closest('[style*=overflow], main, section, div') && r.right > 0 && r.left < innerWidth;  // fora da tela: dá para rolar até ele
+    const cx = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), cy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+    const t = document.elementFromPoint(cx, cy); if (!t) return false;
+    if (!(t === el || el.contains(t) || (C.arrastar && t.closest(C.arrastar.split('>')[0].trim()) && el.matches(C.arrastar)))) return false;
+    return true;
+  }
+  const candidatos = () => [...document.querySelectorAll(SEL)].filter(visivel);
+  const PREFERE = /jogar|continuar|come[cç]ar|entrar|correr|iniciar|ok\b|pronto|de novo/i;
+  function marcar(el) { if (foco === el) return; limparFoco(); foco = el; if (!el) return; el.classList.add('rs-pad-foco'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+  function garantirFoco(lista) { if (foco && lista.includes(foco)) return foco; const pref = C.prefere ? lista.find(b => b.matches(C.prefere)) : null; const p = pref || lista.find(b => PREFERE.test(b.textContent || '')) || lista[0] || null; marcar(p); return p; }
+  function andarFoco(dx, dy) {
+    const lista = candidatos(); if (!lista.length) return; if (!foco || !lista.includes(foco)) { garantirFoco(lista); return; }
+    const a = foco.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let melhor = null, nota = 1e9;
+    for (const b of lista) { if (b === foco) continue; const r = b.getBoundingClientRect(), bx = r.left + r.width / 2, by = r.top + r.height / 2;
+      const p = (bx - ax) * dx + (by - ay) * dy, o = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx); if (p <= 4) continue;
+      const n = p + o * 2.2; if (n < nota) { nota = n; melhor = b; } }
+    if (melhor) { marcar(melhor); if (arrasto) moverArrasto(melhor); }
+  }
+  // segurar o A em cima de uma letra do caça-palavras = arrastar o dedo
+  let arrasto = null;
+  const centro = el => { const r = el.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; };
+  function pont(tipo, el) { const alvo = el.closest(C.arrastar.split('>')[0].trim()) || el; alvo.dispatchEvent(new PointerEvent(tipo, Object.assign({ bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, buttons: tipo === 'pointerup' ? 0 : 1 }, centro(el)))); }
+  function moverArrasto(el) { if (C.arrastar && el.matches(C.arrastar)) pont('pointermove', el); }
+  function apertarA(desce) {
+    if (desce) { const lista = candidatos(); const el = garantirFoco(lista); if (!el) return;
+      if (C.arrastar && el.matches(C.arrastar)) { arrasto = el; pont('pointerdown', el); return; }
+      el.click(); }
+    else if (arrasto) { pont('pointerup', foco || arrasto); arrasto = null; }
+  }
+
+  // ---------------- leitura do controle ----------------
+  const NOMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'SELECT', 'START', 'LS', 'RS', 'CIMA', 'BAIXO', 'ESQ', 'DIR', 'HOME'];
+  const lerN = k => { try { const v = localStorage.getItem(k); return v === null ? null : +v; } catch (e) { return null; } };
+  let antes = {}, modoAntes = null, repete = { d: null, t: 0 }, ultimoT = agora(), dirAntes = null, menuMoveu = false;
+  function lerPad() {
+    const ps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const g = ps.find(p => p.mapping === 'standard') || ps[0]; if (!g) return null;
+    const b = {}; NOMES.forEach((n, i) => { const x = g.buttons[i]; b[n] = !!x && (x.pressed || x.value > 0.5); });
+    const bA = lerN('rs-bA'), bB = lerN('rs-bB'); if (bA !== null && g.buttons[bA]) b.A = g.buttons[bA].pressed; if (bB !== null && g.buttons[bB]) b.B = g.buttons[bB].pressed;
+    const z = v => Math.abs(v || 0) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+    return { b, lx: z(g.axes[0]), ly: z(g.axes[1]), rx: z(g.axes[2]), ry: z(g.axes[3]) };
+  }
+  function acao(v, desce) {
+    if (v == null) return;
+    if (typeof v === 'function') return v(desce);
+    if (Array.isArray(v)) return v.forEach(x => acao(x, desce));
+    if (v === 'mouse0') return mouse(0, desce); if (v === 'mouse2') return mouse(2, desce);
+    if (v === 'pausa') { if (desce) pausa(); return; }
+    tecla(v, desce);
+  }
+  let moverAntes = { x: 0, y: 0 };
+  function mover(x, y) {
+    if (typeof C.mover === 'function') return C.mover(x, y);
+    const L = C.mover === 'setas' || C.mover === 'toques' ? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] : ['w', 's', 'a', 'd'];
+    const q = { [L[0]]: y < -0.45, [L[1]]: y > 0.45, [L[2]]: x < -0.45, [L[3]]: x > 0.45 };
+    if (C.mover === 'toques') { const ant = { [L[0]]: moverAntes.y < -0.45, [L[1]]: moverAntes.y > 0.45, [L[2]]: moverAntes.x < -0.45, [L[3]]: moverAntes.x > 0.45 };
+      for (const k in q) if (q[k] && !ant[k]) toque(k); moverAntes = { x, y }; return; }
+    for (const k in q) tecla(k, q[k]);
+  }
+  function quadro() {
+    requestAnimationFrame(quadro);
+    const t = agora(), dt = Math.min(0.05, (t - ultimoT) / 1000); ultimoT = t;
+    const p = lerPad(); if (!p) return;
+    const { b } = p; const mexeu = Object.values(b).some(Boolean) || Math.abs(p.lx) + Math.abs(p.ly) + Math.abs(p.rx) + Math.abs(p.ry) > 0;
+    if (mexeu) ultimoPad = t;
+    if (!usandoPad()) { antes = b; return; }
+    if (consoleAberto() || b.SELECT) { if (modoAntes !== 'console') soltarTudo(); modoAntes = 'console'; antes = b; return; }
+    const sobe = n => b[n] && !antes[n], desce = n => !b[n] && antes[n];
+    let jogando = false; try { jogando = !!C.jogando(); } catch (e) {}
+    const modo = jogando ? 'jogo' : 'menu';
+    if (modo !== modoAntes) { soltarTudo(); limparFoco(); arrasto = null; moverAntes = { x: 0, y: 0 }; if (modo === 'jogo') antes = Object.assign({}, b); }
+    modoAntes = modo;
+    if (modo === 'jogo') {
+      let x = p.lx, y = p.ly; if (b.ESQ) x = -1; if (b.DIR) x = 1; if (b.CIMA) y = -1; if (b.BAIXO) y = 1;
+      mover(x, y);
+      if (C.travar && !document.pointerLockElement) { const el = tela(); el.requestPointerLock && el.requestPointerLock(); }
+      if (C.olhar && (p.rx || p.ry)) { const v = typeof C.olhar === 'number' ? C.olhar : (C.olharVel || 900); olhar(p.rx * Math.abs(p.rx) * v * dt, p.ry * Math.abs(p.ry) * v * 0.75 * dt); }
+      for (const n of NOMES) { if (n === 'SELECT' || n === 'HOME' || ['CIMA', 'BAIXO', 'ESQ', 'DIR'].includes(n) && !C.botoes[n]) continue; if (sobe(n)) acao(C.botoes[n], true); else if (desce(n)) acao(C.botoes[n], false); }
+    } else {
+      // menus
+      let d = null; if (b.CIMA || p.ly < -0.55) d = 'c'; else if (b.BAIXO || p.ly > 0.55) d = 'b'; else if (b.ESQ || p.lx < -0.55) d = 'e'; else if (b.DIR || p.lx > 0.55) d = 'd';
+      if (d && (d !== repete.d || t > repete.t)) { repete = { d, t: t + (d !== repete.d ? 380 : 150) }; andarFoco(d === 'e' ? -1 : d === 'd' ? 1 : 0, d === 'c' ? -1 : d === 'b' ? 1 : 0); }
+      if (!d) repete.d = null;
+      if (!foco && candidatos().length) garantirFoco(candidatos());
+      if (sobe('A') || sobe('START')) apertarA(true); if (desce('A') || desce('START')) apertarA(false);
+      if (sobe('B')) { if (C.voltar) C.voltar(); else toque('Escape'); }
+      if (C.travar && !foco && sobe('A') && !document.pointerLockElement) { const el = tela(); el.requestPointerLock && el.requestPointerLock(); }
+    }
+    antes = b;
+  }
+  // foco que sumiu da tela (o menu fechou)
+  setInterval(() => { if (foco && !visivel(foco)) limparFoco(); let j = false; try { j = !!C.jogando(); } catch (e) {} if (C.travar && usandoPad() && !consoleAberto() && !document.pointerLockElement && !j && !candidatos().length) { const el = tela(); el.requestPointerLock && el.requestPointerLock(); } }, 400);
+  requestAnimationFrame(quadro);
+  window.rsPad = { tecla, toque, mouse, olhar, usandoPad, soltarTudo };
+})();
+</script>
+<!--/RS-PAD-->
+<script>
+/* RYAN STATION: menu do console dentro do jogo — segure SELECT + START (ou o botão do meio, ou F1 / Home) */
+(() => {
+  const ler = k => { try { const v = localStorage.getItem(k); return v === null ? null : +v; } catch (e) { return null; } };
+  const orig = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  let aberto = false, sel = 0, segura = 0, ant = {}, dirAnt = '', dirT = 0, hat = -1;
+  navigator.getGamepads = () => aberto ? [null, null, null, null] : orig(); // o jogo não "ouve" o controle enquanto o menu está aberto
+  const css = document.createElement('style'); css.textContent = `#rs-menu[hidden]{display:none!important}#rs-menu{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(2,4,14,.82);font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+    #rs-menu .cx{width:min(90vw,440px);background:#0e1426;border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:22px;display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+    #rs-menu h2{margin:0 0 6px;font-weight:300;letter-spacing:.3em;font-size:16px;color:#cfd9ff}#rs-menu button{font:700 18px "Segoe UI",system-ui,sans-serif;text-align:left;padding:14px 18px;border-radius:12px;border:2px solid transparent;background:rgba(255,255,255,.07);color:#fff;cursor:pointer}
+    #rs-menu button.s{background:#fff;color:#0a0f24;border-color:#7aa6ff;box-shadow:0 0 20px rgba(120,170,255,.6)}#rs-menu p{margin:6px 0 0;color:#a8b3cc;font-size:13px}
+    #rs-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483001;background:rgba(8,12,30,.88);color:#fff;font:700 14px system-ui,sans-serif;padding:8px 16px;border-radius:999px;border:1px solid rgba(120,160,255,.6);pointer-events:none;transition:opacity 1.2s}`;
+  const menu = document.createElement('div'); menu.id = 'rs-menu'; menu.hidden = true;
+  menu.innerHTML = '<div class="cx"><h2>RYAN STATION</h2><button data-a="voltar">▶ Voltar ao jogo</button><button data-a="inicio">🏠 Ir para a tela inicial</button><button data-a="botoes" hidden>🎮 Configurar controle deste jogo</button><button data-a="sair">⏻ Sair do jogo</button><p>✕/A escolhe · ○/B volta ao jogo</p></div>';
+  const toast = document.createElement('div'); toast.id = 'rs-toast'; toast.textContent = '🎮 Segure SELECT + START para abrir o menu do RYAN STATION';
+  const por = () => { document.head.appendChild(css); document.body.appendChild(menu); document.body.appendChild(toast); setTimeout(() => { toast.style.opacity = 0; }, 6000); }; if (document.body) por(); else addEventListener('DOMContentLoaded', por);
+  const botoes = () => [...menu.querySelectorAll('button')].filter(b => !b.hidden);
+  const marcar = () => botoes().forEach((b, i) => b.classList.toggle('s', i === sel));
+  const tecla = k => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true }); window.dispatchEvent(e); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true })), 50); };
+  function abrir() { if (aberto) return; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} tecla('Escape'); aberto = true; sel = 0; menu.querySelector('[data-a=botoes]').hidden = !window.rsArrumarBotoes; menu.hidden = false; marcar(); ant = { a: true, b: true }; }
+  function fechar() { aberto = false; menu.hidden = true; setTimeout(() => { const c = [...document.querySelectorAll('button')].find(b => /continuar/i.test(b.textContent) && b.offsetParent !== null && !b.closest('#rs-menu')); if (c) c.click(); }, 60); }
+  function fazer(a) { if (a === 'voltar') fechar(); if (a === 'inicio') location.href = '../index.html#inicio'; if (a === 'botoes') { aberto = false; menu.hidden = true; window.rsArrumarBotoes(); } if (a === 'sair') { try { window.close(); } catch (e) {} setTimeout(() => { location.href = '../index.html#inicio'; }, 300); } }
+  menu.addEventListener('click', e => { const b = e.target.closest('button'); if (b) fazer(b.dataset.a); });
+  addEventListener('keydown', e => { if (!e.isTrusted) return; if (e.key === 'F1' || e.key === 'Home') { e.preventDefault(); aberto ? fechar() : abrir(); return; }
+    if (!aberto) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'ArrowDown') { sel = (sel + 1) % botoes().length; marcar(); } if (e.key === 'ArrowUp') { sel = (sel + botoes().length - 1) % botoes().length; marcar(); } if (e.key === 'Enter' || e.key === ' ') fazer(botoes()[sel].dataset.a); if (e.key === 'Escape') fechar(); }, true);
+  setInterval(() => { let pads = []; try { pads = [...orig()].filter(Boolean); } catch (e) {} let ctrl = false, a = false, b = false, d = '';
+    const bA = ler('rs-bA'), bB = ler('rs-bB');
+    for (const g of pads) { const p = i => g.buttons[i] && g.buttons[i].pressed; const nS = window.rsBotaoNum ? window.rsBotaoNum('SEL') : null, nT = window.rsBotaoNum ? window.rsBotaoNum('ST') : null; if ((p(nS !== null ? nS : 8) && p(nT !== null ? nT : 9)) || p(16)) ctrl = true; const std = g.mapping === 'standard';
+      if (bA !== null ? p(bA) : (std ? p(0) : (p(2) || p(0)))) a = true; if (bB !== null ? p(bB) : p(1)) b = true;
+      const ax = g.axes; for (let i = 0; i < ax.length; i++) if (Math.abs(ax[i]) > 1.05) hat = i; let dd = '';
+      if (hat >= 0 && Math.abs(ax[hat]) <= 1.02) { const v = ax[hat]; dd = v < -0.85 || v > 0.85 ? 'cima' : (v > -0.3 && v < 0.3 ? 'baixo' : ''); }
+      if (p(12) || (ax[1] || 0) < -0.6) dd = 'cima'; if (p(13) || (ax[1] || 0) > 0.6) dd = 'baixo'; if (dd) d = dd; }
+    const ag = performance.now(); if (window.rsEnsinando) ctrl = false; if (ctrl) { if (!segura) segura = ag; else if (segura > 0 && ag - segura > 350) { segura = -1; aberto ? fechar() : abrir(); } } else segura = 0;
+    if (!aberto || window.rsEnsinando) { ant = {}; return; }
+    if (d && (d !== dirAnt || dirT <= 0)) { const n = botoes().length; sel = (sel + (d === 'baixo' ? 1 : n - 1)) % n; marcar(); dirT = d === dirAnt ? 2 : 3; } dirAnt = d; dirT--;
+    if (a && !ant.a) fazer(botoes()[sel].dataset.a); if (b && !ant.b) fechar(); ant = { a, b }; }, 100);
+})();
+</script>
