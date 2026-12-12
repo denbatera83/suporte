@@ -29,6 +29,7 @@ function abrirNavegador(arg) {
   const bVoltar = bt('voltar', '', () => voltar(), '', 'Voltar'), bAvancar = bt('voltar', '', () => avancar(), 'nav-avancar', 'Avançar');
   const bRecarregar = bt('atualizar', '', () => recarregar(), '', 'Recarregar'), bCasa = h('button', { class: 'bt', type: 'button', title: 'Página inicial', 'aria-label': 'Página inicial', html: ic('navegador') });
   bCasa.onclick = () => casa();
+  const bEstrela = bt('', '⭐ Pôr na área de trabalho', () => porNaMesa(), 'nav-estrela', 'Criar um ícone deste site na área de trabalho');
   const area = h('div', { class: 'nav-area' });
   const busca = h('input', { class: 'campo nav-busca', type: 'text', placeholder: 'Pesquise qualquer coisa...', 'aria-label': 'Pesquisar', autocomplete: 'off', spellcheck: 'false' });
   const atalho = (txt, icone, alvo) => { const b = h('button', { class: 'nav-atalho', type: 'button', html: icone + `<span>${esc(txt)}</span>` }); b.onclick = () => ir(alvo); return b; };
@@ -39,10 +40,10 @@ function abrirNavegador(arg) {
       atalho('YouTube', '<svg viewBox="0 0 48 48" class="ic"><rect x="4" y="10" width="40" height="28" rx="9" fill="#ff3b3b"/><path d="M20 17l12 7-12 7z" fill="#fff"/></svg>', 'youtube'),
       atalho('YouTube Kids', '<svg viewBox="0 0 48 48" class="ic"><rect x="4" y="10" width="40" height="28" rx="9" fill="#ff8a3d"/><path d="M20 17l12 7-12 7z" fill="#fff"/><circle cx="38" cy="12" r="6" fill="#ffd23d"/></svg>', 'youtube kids'),
       atalho('Pesquisar', '<svg viewBox="0 0 48 48" class="ic"><circle cx="24" cy="24" r="20" fill="#4d8dff"/><circle cx="21" cy="21" r="8" stroke="#fff" stroke-width="4" fill="none"/><path d="M27 27l8 8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>', null)),
-    h('p', { class: 'nav-nota', text: NAV_PROG ? 'Busca Segura e YouTube com Modo Restrito ligados.' : 'Busca Segura ligada. No RyanOS.html o YouTube abre numa aba nova; no programa RyanOS.exe ele abre aqui dentro.' }));
+    h('p', { class: 'nav-nota', text: NAV_PROG ? 'Busca Segura e YouTube com Modo Restrito ligados. O que você baixar vai para a pasta Downloads do pendrive.' : 'Busca Segura ligada. No RyanOS.html o YouTube abre numa aba nova e o que você baixar vai para o computador; no programa RyanOS.exe tudo abre aqui dentro e os downloads vão para o pendrive.' }));
   const aviso2 = h('div', { class: 'nav-msg', hidden: true });
   area.append(pagCasa, aviso2);
-  j.corpo.append(h('div', { class: 'ferr nav-barra' }, bVoltar, bAvancar, bRecarregar, bCasa, end, bt('lupa', 'Ir', () => ir(end.value), 'pri')), area);
+  j.corpo.append(h('div', { class: 'ferr nav-barra' }, bVoltar, bAvancar, bRecarregar, bCasa, end, bt('lupa', 'Ir', () => ir(end.value), 'pri'), bEstrela), area);
   busca.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ir(busca.value); } });
   end.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ir(end.value); } });
   end.addEventListener('focus', () => end.select());
@@ -104,6 +105,20 @@ function abrirNavegador(arg) {
     const w = window.open(url, '_blank', 'noopener');
     mensagem(`${ic('navegador')}<b>${w === null ? 'O navegador não deixou abrir a aba.' : 'Abriu numa aba nova do navegador!'}</b><span>Este site não deixa abrir dentro do Ryan OS no RyanOS.html. No programa RyanOS.exe ele abre aqui dentro.</span>`);
     const b = bt('novaAba', 'Abrir de novo', () => window.open(url, '_blank', 'noopener'), 'pri'); aviso2.append(b);
+  }
+  async function porNaMesa() {
+    if (st.naCasa || !st.url || !aviso2.hidden) { aviso('Abra um site primeiro, depois aperte a estrela.', 'info'); return; }
+    let url = st.url, titulo = '';
+    if (st.wv) { try { url = st.wv.getURL() || url; titulo = st.wv.getTitle() || ''; } catch (e) {} }
+    if (ehNetflix(url)) { aviso('A Netflix continua bloqueada no Ryan Navegador.', 'erro'); return; }
+    if (!FS.raiz || FS.soLer) { aviso('Abra o seu pendrive primeiro (Meu Pendrive): o atalho fica guardado nele.', 'info'); return; }
+    if (!titulo || /^https?:/.test(titulo)) { try { titulo = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { titulo = 'Site'; } }
+    const n = await perguntarNome('Nome do ícone na área de trabalho', titulo.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 50), false); if (!n) return;
+    try {
+      const d = await pastaMesa(), nome = await nomeLivre(d, n.replace(/[\\/:*?"<>|]/g, ' ').trim() + '.url', false);
+      await gravar(d, nome, `[InternetShortcut]\r\nURL=${url}\r\n`);
+      emit('mudou', null); aviso(`⭐ "${n}" está na área de trabalho! Dois cliques nele abrem o site.`, 'ok', 5000);
+    } catch (e) { aviso(msgErro(e), 'erro'); }
   }
   function voltar() {
     if (!aviso2.hidden) { if (st.wv && st.url) mostrar('pagina'); else casa(); return; }

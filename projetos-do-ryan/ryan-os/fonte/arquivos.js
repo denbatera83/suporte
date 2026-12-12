@@ -271,6 +271,7 @@ async function salvarDoc(st, dados, { pasta, ext: e, como }) {
 async function abrirArquivo(x, ctx = {}) {
   const e = ext(x.name);
   try {
+    if (e === 'url') return abrirAtalhoSite(x);
     if (IMG.has(e)) return abrirImagem(x, ctx.irmaos);
     if (AUD.has(e)) return abrirMusica({ arquivos: ctx.irmaos ? ctx.irmaos.filter(i => AUD.has(ext(i.name))) : [x], tocar: x });
     if (VID.has(e)) return abrirVideo(x);

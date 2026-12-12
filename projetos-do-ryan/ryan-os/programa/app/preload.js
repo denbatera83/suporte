@@ -63,5 +63,7 @@ contextBridge.exposeInMainWorld('ryanNativo', {
   telaCheia: () => pede('tela-cheia'),
   sair: () => { salvarJa(); ipcRenderer.send('sair'); },
   aoPedirSair: f => { ipcRenderer.on('pedir-sair', () => f()); },
+  aoDownload: f => { ipcRenderer.on('download', (e, d) => f(d)); },
+  respostaDownload: (id, sim) => pede('download-resposta', id, sim),
   aoTelaCheia: f => { ipcRenderer.on('tela-cheia', (e, v) => f(!!v)); },
 });

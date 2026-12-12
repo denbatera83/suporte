@@ -16,6 +16,7 @@ const PALAVRAS = {
   memoria: 'espaco tamanho cheio livre',
   config: 'papel de parede fundo nome tema cores controle opcoes ajustes',
   navegador: 'internet google youtube site pesquisar navegar',
+  escudo: 'antivirus virus proteger seguranca quarentena',
   ajuda: 'duvida como usar'
 };
 const semAcento = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

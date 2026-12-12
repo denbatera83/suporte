@@ -179,7 +179,7 @@ function navegadorSeguro() {
   const sn = session.fromPartition('persist:navegador'); // fica em RyanOS/dados (pendrive)
   sn.setUserAgent(sn.getUserAgent().replace(/\s(Electron|ryanos|ryan-os)\/\S+/gi, ''));
   sn.setPermissionRequestHandler((wc, perm, ok) => ok(['fullscreen', 'clipboard-sanitized-write'].includes(perm)));
-  sn.on('will-download', e => e.preventDefault()); // nada é baixado para o computador
+  sn.on('will-download', baixarNoPendrive); // só coisas seguras, para a pasta Downloads do pendrive
   // Netflix bloqueada; Google sempre com Busca Segura
   sn.webRequest.onBeforeRequest({ urls: ['*://*.netflix.com/*', '*://netflix.com/*', '*://*.nflxvideo.net/*', '*://*.google.com/search*', '*://*.google.com.br/search*'] }, (d, cb) => {
     if (NETFLIX.test(new URL(d.url).hostname)) return cb({ cancel: true });
@@ -191,6 +191,52 @@ function navegadorSeguro() {
     d.requestHeaders['YouTube-Restrict'] = 'Moderate'; cb({ requestHeaders: d.requestHeaders });
   });
 }
+// ---------- downloads do Ryan Navegador: só coisas seguras, para o pendrive ----------
+const PODE_BAIXAR = new Set('png jpg jpeg gif webp bmp svg mp3 ogg oga wav m4a aac flac opus weba mp4 webm mkv mov avi m4v pdf txt md csv json srt html htm'.split(' '));
+const PROGRAMAS = /\.(exe|bat|cmd|com|msi|apk|vbs|vbe|js|jse|wsf|wsh|scr|pif|ps1|lnk|hta|cpl|jar|reg|dll|sys|sh|run|bin|appimage|deb|rpm)$/i;
+const extDe = n => ((n.match(/\.([^.]+)$/) || [])[1] || '').toLowerCase();
+function motivoBloqueio(nome) {
+  if (/\.(jpe?g|png|gif|bmp|webp|pdf|docx?|txt|mp3|mp4|wav|html?)\s*\.[a-z0-9]{2,8}$/i.test(nome) && PROGRAMAS.test(nome)) return 'nome disfarçado (parece foto ou arquivo comum, mas é programa)';
+  if (PROGRAMAS.test(nome)) return 'é um programa, e programas não podem ser baixados no Ryan Navegador';
+  if (!PODE_BAIXAR.has(extDe(nome))) return 'esse tipo de arquivo não pode ser baixado (só fotos, músicas, vídeos, PDFs, textos e jogos .html)';
+  return null;
+}
+async function olharPorDentro(p) {
+  const fh = await fs.promises.open(p, 'r'), b = Buffer.alloc(4);
+  try { await fh.read(b, 0, 4, 0); } finally { await fh.close(); }
+  if (b[0] === 0x4d && b[1] === 0x5a) return 'por dentro é um programa (.exe) disfarçado';
+  if (b[0] === 0x7f && b.toString('latin1', 1, 4) === 'ELF') return 'por dentro é um programa disfarçado';
+  if (b[0] === 0x50 && b[1] === 0x4b) return 'por dentro é um arquivo compactado (pode esconder programas)';
+  return null;
+}
+const limpaNomeDl = n => (String(n || 'arquivo').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[.\s]+/, '').trim().slice(0, 120) || 'arquivo');
+function nomeLivreFs(dir, nome) { const m = nome.match(/^(.*?)(\.[^.]*)?$/); let n = nome, i = 2; while (fs.existsSync(path.join(dir, n))) n = `${m[1]} (${i++})${m[2] || ''}`; return n; }
+const DLS = new Map(); let dlId = 0;
+const avisaDl = d => { if (jan && !jan.isDestroyed()) jan.webContents.send('download', d); };
+function baixarNoPendrive(e, item) {
+  const nome = limpaNomeDl(item.getFilename()), motivo = motivoBloqueio(nome);
+  if (motivo) { e.preventDefault(); avisaDl({ tipo: 'bloqueado', nome, motivo }); return; }
+  const id = ++dlId, tmp = path.join(TEMP, `baixando-${id}-${Date.now()}`);
+  fs.mkdirSync(TEMP, { recursive: true });
+  item.setSavePath(tmp); item.pause(); DLS.set(id, item);
+  avisaDl({ tipo: 'perguntar', id, nome, tam: item.getTotalBytes() });
+  item.on('done', async (ev, estado) => {
+    DLS.delete(id);
+    try {
+      if (estado !== 'completed') { if (estado !== 'cancelled') avisaDl({ tipo: 'falhou', nome }); return; }
+      const m2 = await olharPorDentro(tmp);
+      if (m2) { avisaDl({ tipo: 'bloqueado', nome, motivo: m2 + ' (o Escudo do Ryan não guardou)' }); return; }
+      const pasta = /^html?$/.test(extDe(nome)) ? 'Jogos' : 'Downloads', dir = path.join(RAIZ, pasta);
+      await fs.promises.mkdir(dir, { recursive: true });
+      const final = nomeLivreFs(dir, nome);
+      try { await fs.promises.rename(tmp, path.join(dir, final)); } catch (er) { await fs.promises.copyFile(tmp, path.join(dir, final)); }
+      avisaDl({ tipo: 'pronto', nome: final, pasta, rel: pasta + '/' + final });
+    } catch (er) { avisaDl({ tipo: 'falhou', nome }); }
+    finally { fs.promises.rm(tmp, { force: true }).catch(() => {}); }
+  });
+}
+ipcMain.handle('download-resposta', (ev, id, sim) => { const it = DLS.get(id); if (!it) return false; if (sim) it.resume(); else it.cancel(); return true; });
+
 app.on('web-contents-created', (ev, wc) => {
   // a página do Ryan OS só pode criar <webview> do navegador, sem poderes especiais
   wc.on('will-attach-webview', (e, prefs, params) => {

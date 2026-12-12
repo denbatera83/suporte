@@ -58,7 +58,7 @@ async function lerMesa() {
 function entradasMesa() {
   return [
     ...Object.keys(APPS).filter(id => !APPS[id].escondido).map(id => ({ chave: 'a:' + id, app: id, nome: APPS[id].nome, html: ic(id === 'lixeira' && LIXO.qtd ? 'lixeiraCheia' : APPS[id].icone) })),
-    ...MESA.arqs.map(e => ({ chave: 'f:' + e.nome, arq: e, nome: e.nome, html: icArquivo(e.nome, e.pasta) })),
+    ...MESA.arqs.map(e => ({ chave: 'f:' + e.nome, arq: e, nome: e.pasta ? e.nome : e.nome.replace(/\.url$/i, ''), html: icArquivo(e.nome, e.pasta) })),
   ];
 }
 function desenharMesa() {

@@ -27,7 +27,9 @@ function desenharNotif() {
   for (const n of NOTIF.lista) {
     const d = new Date(n.q), hoje = d.toDateString() === new Date().toDateString();
     const quando = (hoje ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    lista.append(h('div', { class: 'notif-item ' + (n.tipo || 'info'), html: `<i></i><div><span>${esc(n.t)}</span><small>${esc(quando)}</small></div>` }));
+    const el = h('div', { class: 'notif-item ' + (n.tipo || 'info'), html: `<i></i><div><span>${esc(n.t)}</span><small>${esc(quando)}</small></div>` });
+    if (n.abrir) { const b = bt('abrir', 'Abrir', () => { alternarNotif(false); abrirBaixado(n.abrir); }, 'pri'); $('div', el).append(b); }
+    lista.append(el);
   }
 }
 function alternarNotif(abrir) {
