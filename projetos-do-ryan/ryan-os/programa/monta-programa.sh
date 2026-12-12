@@ -65,11 +65,12 @@ echo "== 7. página, script do Puppy e LEIA-ME"
 cp "$RYAN/RyanOS.html" "$PEN/RyanOS/"
 cp "$RYAN/pendrive/iniciar-ryanos.sh" "$PEN/RyanOS/"
 cp "$RYAN/pendrive/LEIA-ME.txt" "$PEN/"
+python3 "$RYAN/pendrive/faz-ryan-ico.py" "$PEN"   # figura do pendrive no Windows (autorun.inf só com icon= e label=)
 
 echo "== 8. zips"
 rm -f "$SAIDA"/RyanOS-*.zip
-(cd "$PEN" && zip -q -9 -r "$SAIDA/RyanOS-Windows.zip" RyanOS.exe RyanOS/windows RyanOS/RyanOS.html RyanOS/dados Jogos LEIA-ME.txt)
+(cd "$PEN" && zip -q -9 -r "$SAIDA/RyanOS-Windows.zip" RyanOS.exe RyanOS/windows RyanOS/RyanOS.html RyanOS/dados Jogos LEIA-ME.txt ryan.ico autorun.inf)
 (cd "$PEN" && zip -q -9 -r -y "$SAIDA/RyanOS-Linux.zip" "Ryan OS (Linux).sh" RyanOS/linux RyanOS/RyanOS.html RyanOS/iniciar-ryanos.sh RyanOS/dados Jogos LEIA-ME.txt)
-(cd "$PEN" && zip -q -9 -r -y "$SAIDA/RyanOS-Completo.zip" RyanOS.exe "Ryan OS (Linux).sh" RyanOS Jogos LEIA-ME.txt)  # Windows e Linux juntos, tudo na raiz
+(cd "$PEN" && zip -q -9 -r -y "$SAIDA/RyanOS-Completo.zip" RyanOS.exe "Ryan OS (Linux).sh" RyanOS Jogos LEIA-ME.txt ryan.ico autorun.inf)  # Windows e Linux juntos, tudo na raiz
 du -sh "$PEN/RyanOS/windows" "$PEN/RyanOS/linux" "$SAIDA"/RyanOS-*.zip
 echo "Pronto: $SAIDA"

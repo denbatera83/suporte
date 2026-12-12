@@ -12,7 +12,7 @@ const ehDoRyanOS = (caminho, nome) => !caminho.length && /^(RyanOS|RyanOS\.exe|R
 
 // por que este arquivo é suspeito? (null = parece ok)
 async function examinar(nome, caminho, h) {
-  if (!caminho.length && nome.toLowerCase() === 'autorun.inf') return 'autorun.inf: faz programas abrirem sozinhos quando o pendrive é ligado';
+  if (!caminho.length && nome.toLowerCase() === 'autorun.inf') return olharAutorun(h);
   if (DISFARCE.test(nome)) return 'nome disfarçado: parece um arquivo comum, mas é um programa';
   if (/\.lnk$/i.test(nome)) return 'atalho do Windows (vírus de pendrive criam atalhos falsos no lugar das pastas)';
   if (PROG_EXT.test(nome)) return (nome.startsWith('.') ? 'programa escondido' : 'programa') + ` (.${ext(nome)}) solto no pendrive`;
@@ -21,6 +21,25 @@ async function examinar(nome, caminho, h) {
     try { const b = new Uint8Array(await (await lerArquivo(h)).slice(0, 2).arrayBuffer()); if (b[0] === 0x4d && b[1] === 0x5a) return `parece .${e}, mas por dentro é um programa (.exe) disfarçado`; } catch (er) {}
   }
   return null;
+}
+// autorun.inf que só tem icon= (um .ico) e label= é seguro: só troca a figura e o nome do pendrive
+async function olharAutorun(h) {
+  let txt = '';
+  try { const f = await lerArquivo(h); if (f.size > 4096) return 'autorun.inf grande demais (pode esconder comandos)'; txt = await f.text(); }
+  catch (e) { return 'autorun.inf: não deu para ler'; }
+  let perigo = false, estranho = false;
+  for (let l of txt.replace(/^﻿/, '').split(/\r?\n/)) {
+    l = l.trim(); if (!l || l.startsWith(';')) continue;
+    if (/^\[.*\]$/.test(l)) { if (!/^\[autorun\]$/i.test(l)) estranho = true; continue; }
+    const m = l.match(/^([^=]+?)\s*=\s*(.*)$/); if (!m) { estranho = true; continue; }
+    const k = m[1].trim().toLowerCase(), v = m[2].replace(/^"|"$/g, '').trim();
+    if (k === 'label') continue;
+    if (k === 'icon' && /^[^:*?"<>|]+\.ico(\s*,\s*-?\d+)?$/i.test(v)) continue;
+    if (/^(open|shellexecute|shell|action|usedriveicon)/.test(k) || k === 'icon') perigo = true; else estranho = true;
+  }
+  if (perigo) return 'autorun.inf: faz programas abrirem sozinhos quando o pendrive é ligado';
+  if (estranho) return 'autorun.inf com comandos que o Escudo não conhece';
+  return { seguro: '✅ autorun.inf seguro: só troca a figura do pendrive' };
 }
 async function listarTudo(d, caminho, res, prof) {
   let it; try { it = await listar(d); } catch (e) { return res; }
@@ -81,13 +100,13 @@ function abrirEscudo() {
   const topo = h('div', { class: 'esc-topo' }), barra = h('div', { class: 'esc-prog', hidden: true, html: '<div class="mem-barra grande"><i style="width:0%"></i></div><span></span>' });
   const bEsc = bt('lupa', 'Escanear o pendrive', () => escanear(), 'pri');
   const achados = h('div', { class: 'esc-lista' }), quar = h('div', { class: 'esc-lista' });
-  let ultimos = null;
+  let ultimos = null, bons = [];
   cx.append(topo, h('div', { class: 'esc-bts' }, bEsc), barra, achados, quar,
     h('p', { class: 'mem-nota', text: 'O Escudo do Ryan procura truques comuns de vírus de pendrive (autorun.inf, atalhos falsos, nomes disfarçados e programas escondidos) e verifica tudo o que é baixado no Ryan Navegador. Ele NÃO substitui o antivírus do computador (Windows Defender).' }));
   function status() {
     const u = CFG.escudo;
     let t = '<b>Escudo do Ryan</b><span>Aperte "Escanear o pendrive" para procurar vírus.</span>', cls = '';
-    if (ultimos !== null) { t = ultimos.length ? `<b>⚠️ Achei ${ultimos.length} ${ultimos.length === 1 ? 'coisa suspeita' : 'coisas suspeitas'}</b><span>Veja a lista abaixo. Ponha na quarentena o que você não conhece.</span>` : '<b>✅ Tudo protegido!</b><span>Não achei nada suspeito no pendrive.</span>'; cls = ultimos.length ? 'alerta' : 'ok'; }
+    if (ultimos !== null) { t = ultimos.length ? `<b>⚠️ Achei ${ultimos.length} ${ultimos.length === 1 ? 'coisa suspeita' : 'coisas suspeitas'}</b><span>Veja a lista abaixo. Ponha na quarentena o que você não conhece.</span>` : '<b>✅ Tudo protegido!</b><span>Não achei nada suspeito no pendrive.</span>'; cls = ultimos.length ? 'alerta' : 'ok'; for (const b of bons) t += `<span class="esc-bom">${esc(b)}</span>`; }
     else if (u && u.quando) t = `<b>${u.achou ? `⚠️ Da última vez achei ${u.achou}` : '✅ Tudo protegido!'}</b><span>Último escaneamento: ${esc(quandoTxt(u.quando))}</span>`;
     topo.className = 'esc-topo ' + cls; topo.innerHTML = ic('escudo') + `<div>${t}</div>`;
   }
@@ -113,10 +132,10 @@ function abrirEscudo() {
     if (ESC.rodando) return; ESC.rodando = true; bEsc.disabled = true;
     const i = $('i', barra), s = $('span', barra); barra.hidden = false; i.style.width = '3%'; s.textContent = 'Contando os arquivos...';
     try {
-      const todos = await listarTudo(FS.raiz, [], [], 0), achou = [];
+      const todos = await listarTudo(FS.raiz, [], [], 0), achou = []; bons = [];
       for (let k = 0; k < todos.length; k++) {
         const x = todos[k], m = await examinar(x.nome, x.caminho, x.h);
-        if (m) achou.push(Object.assign(x, { motivo: m }));
+        if (m && m.seguro) bons.push(m.seguro); else if (m) achou.push(Object.assign(x, { motivo: m }));
         if (k % 40 === 0) { i.style.width = Math.max(3, (k + 1) / todos.length * 100) + '%'; s.textContent = `Olhando ${k + 1} de ${todos.length} arquivos...`; await espera(0); if (!JANS.has(j)) return; }
       }
       i.style.width = '100%'; s.textContent = `Pronto! Olhei ${todos.length} arquivos.`;
