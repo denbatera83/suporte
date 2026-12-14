@@ -159,15 +159,23 @@ function loopPad(t) {
   if (b.SELECT && b.START) { if (!PAD.segST) PAD.segST = t; else if (PAD.segST > 0 && t - PAD.segST > 400) { PAD.segST = -1; if (PAD.noJogo) sairDoJogo(); } } else PAD.segST = 0;
   if (PAD.noJogo) { if (desceu('HOME')) sairDoJogo(); return; }
   if (document.hidden) return;
+  // janela com cartões (Central de Jogos): as setas do controle pulam de cartão em cartão e o A joga
+  const setas = jAtiva && !PAD.segurando && typeof jAtiva.padSetas === 'function' ? jAtiva.padSetas : null;
+  if (setas) {
+    for (const [k, tecla] of [['CIMA', 'ArrowUp'], ['BAIXO', 'ArrowDown'], ['ESQ', 'ArrowLeft'], ['DIR', 'ArrowRight']]) if (desceu(k)) { PAD.modoSetas = true; setas(tecla); }
+    if (p.lx || p.ly) PAD.modoSetas = false;
+    if (desceu('A') && PAD.modoSetas && setas('Enter')) PAD.aUsado = true;
+  }
+  const aLivre = !PAD.aUsado; if (PAD.aUsado && !b.A) PAD.aUsado = false;
   let vx = p.lx, vy = p.ly;
-  if (b.ESQ) vx -= 0.45; if (b.DIR) vx += 0.45; if (b.CIMA) vy -= 0.45; if (b.BAIXO) vy += 0.45;
+  if (!setas) { if (b.ESQ) vx -= 0.45; if (b.DIR) vx += 0.45; if (b.CIMA) vy -= 0.45; if (b.BAIXO) vy += 0.45; }
   const algum = vx || vy || p.rx || p.ry || Object.values(b).some(Boolean);
   if (algum) mostrarCursor();
   const mag = Math.hypot(vx, vy);
   if (mag > 0) { const k = 1150 * (CFG.vel || 1) * Math.pow(Math.min(1, mag), 1.7) / mag; moverCursor(vx * k * dt, vy * k * dt); }
   if (p.rx || p.ry) rolar(p.rx * 900 * dt, p.ry * 900 * dt);
-  if (desceu('A') || desceu('RT')) { if (!PAD.segurando) apertar(); }
-  if ((subiu('A') && !b.RT) || (subiu('RT') && !b.A)) soltar();
+  if ((desceu('A') && aLivre) || desceu('RT')) { if (!PAD.segurando) apertar(); }
+  if ((subiu('A') && aLivre && !b.RT) || (subiu('RT') && !b.A)) soltar();
   if (desceu('X')) duploClique();
   if (desceu('LT')) cliqueDireito();
   if (desceu('B')) voltarPad();

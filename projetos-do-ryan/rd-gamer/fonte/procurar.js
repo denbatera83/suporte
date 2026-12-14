@@ -16,6 +16,7 @@ const PALAVRAS = {
   memoria: 'espaco tamanho cheio livre',
   config: 'papel de parede fundo nome tema cores controle opcoes ajustes',
   navegador: 'internet google youtube site pesquisar navegar',
+  central: 'jogos jogar games central favoritos capa',
   escudo: 'antivirus virus proteger seguranca quarentena',
   ajuda: 'duvida como usar'
 };

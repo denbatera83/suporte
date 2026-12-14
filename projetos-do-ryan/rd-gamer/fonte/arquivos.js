@@ -630,5 +630,6 @@ async function abrirPagina(x, { jogo, cheia, titulo } = {}) {
   fr.addEventListener('load', () => { try { if (jAtiva === j) fr.contentWindow.focus(); } catch (e) {} if (PAD.usando && jAtiva === j) entrarNoJogo(fr, true); });
   fr.srcdoc = txt;
   if (cheia) setTimeout(() => j.telaCheia(), 50);
+  if (jogo && typeof comecarContagem === 'function') try { comecarContagem(j, x.name); } catch (e) {}
   return j;
 }
