@@ -18,12 +18,15 @@ Comédia leve sobre amizade numa escola. Versão para crianças: sem beijo e sem
 5. **O terraço:** no pôr do sol, os dois sentam no banco do terraço, bem longe da grade. A estrela do Bob brilha dourada, e eles batem as mãos fechadas (soquinho de amigos).
    - Frase final: *"A garota nova chegou… e virou a melhor amiga dele."*
 
-## Trailer de 15 segundos (feito no Canva)
+## Vídeo de 30 segundos (feito no Canva)
 | Tempo | Cena | Narrador |
 |---|---|---|
 | 0–3 s | Corredor: a Mirela esbarra no Richard e os papéis voam | "Ela era a nova da escola." |
 | 3–7 s | Sala de aula: o Bob espia da mochila e pisca a estrela | "Ele tinha um segredo." |
 | 7–11 s | Garagem: os dois consertam o Bob e dão risada | "E um esbarrão mudou tudo." |
-| 11–15 s | Terraço no pôr do sol: a estrela brilha dourada e eles fazem o soquinho | (só música) |
+| 11–15 s | Corredor: a Bruna chama o Richard para a festa dela | Bruna: "Richard, vem na minha festa?" |
+| 15–19 s | O Richard olha para a Mirela e recusa | Richard: "Não, valeu. Já combinei com a Mirela." |
+| 19–26 s | A Bruna faz bico, o Bob pula da mochila e dança, e todo mundo ri | (só música) |
+| 26–30 s | Terraço no pôr do sol: a estrela brilha dourada e eles fazem o soquinho | (só música) |
 
 **Parte 2?** O Bob some da garagem, e a Bruna ajuda a encontrar.
