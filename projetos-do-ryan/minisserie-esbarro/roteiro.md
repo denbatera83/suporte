@@ -30,3 +30,19 @@ Comédia leve sobre amizade numa escola. Versão para crianças: sem beijo e sem
 | 26–30 s | Terraço no pôr do sol: a estrela brilha dourada e eles fazem o soquinho | (só música) |
 
 **Parte 2?** O Bob some da garagem, e a Bruna ajuda a encontrar.
+
+---
+
+# Especial de Natal — Parte 1: O Presente
+
+Personagens novos: **Larissa** (cabelo loiro, boina vermelha) e **Ricardo** (cabelo cacheado escuro, jaqueta verde).
+
+1. Richard, Mirela, Larissa e Ricardo andam pela rua toda enfeitada de Natal.
+2. Eles entram numa loja e escolhem um presentinho lindo, com laço vermelho.
+3. Depois vão até a loja de árvores de Natal, cheia de luzes piscando e árvores de todos os tamanhos.
+4. Larissa aponta para uma árvore grande e diz: "Essa é a nossa cara!" Todo mundo ri.
+5. Mas, escondida debaixo da prateleira, Bruna observa os quatro. Ela está com muita raiva, mas não fala nada.
+6. Richard segura a mão de Mirela, e as luzes da árvore piscam.
+7. Texto na tela: *"O Natal chegou… mas nem todo mundo ficou feliz."*
+
+**Vídeo (36 s):** feito de graça a partir das 3 fotos, com movimento, textos e música de Natal original. O limite de IA do Canva acabou e só volta em 1º de janeiro.
