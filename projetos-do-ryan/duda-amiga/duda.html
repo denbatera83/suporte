@@ -145,6 +145,7 @@ body.brava #tela{animation:treme .09s 8 linear}
 @keyframes treme{0%{transform:translate(0,0)}25%{transform:translate(-5px,2px)}50%{transform:translate(4px,-2px)}75%{transform:translate(-3px,-1px)}100%{transform:translate(0,0)}}
 #aviErro{position:fixed;left:10px;right:10px;top:10px;z-index:40;background:#7a1f2b;color:#fff;font-size:12.5px;padding:8px 10px;border-radius:10px;display:none}
 #aviErro.on{display:block}
+body.emburrada #raiva{opacity:.8;transform:scale(.75)}
 </style>
 </head>
 <body>
@@ -531,6 +532,7 @@ async function enviar(texto){
   texto=(texto||'').trim();if(!texto||ocupado)return;
   if(ehXingo(texto)){calar();add(texto,'eu');txt.value='';bravaXingo(texto);return;}
   if(brava&&ehDesculpa(texto)){calar();add(texto,'eu');txt.value='';pazDesculpa();return;}
+  if(xingada){calar();add(texto,'eu');txt.value='';respondeEmburrada(texto);return;}
   if(emChamada&&!tour&&IM.quarto&&ehOnde(texto)){calar();add(texto,'eu');txt.value='';mostrarQuarto();return;}
   ocupado=true;calar();add(texto,'eu');txt.value='';
   var dg=digitando();status('pensando...');caraFeliz=false;
@@ -964,7 +966,7 @@ $('bCfg').onclick=function(){carregaCfg();carregarVozes();desenhaLembra();$('sta
 $('aviso').onclick=$('bCfg').onclick;
 $('bFecha').onclick=function(){$('cfg').classList.remove('on');};
 $('cfg').onclick=function(e){if(e.target===this)this.classList.remove('on');};
-$('bLimpa').onclick=function(){historico=[];guardar('hist',[]);chat.innerHTML='';OFF.zera();add(INICIAL,'duda');$('cfg').classList.remove('on');};
+$('bLimpa').onclick=function(){xingada=false;brava=false;guardar('magoada',false);document.body.classList.remove('brava');document.body.classList.remove('emburrada');cena('parada');historico=[];guardar('hist',[]);chat.innerHTML='';OFF.zera();add(INICIAL,'duda');$('cfg').classList.remove('on');};
 
 // ---------- Microfone ----------
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,ouvindo=false;
@@ -1047,20 +1049,21 @@ function atender(){
   if(rec){maos=true;pintaMaos();}
   var oi=sorteia(['Alô, '+ap()+'! Que bom que tu ligou! Me conta, como é que tá?','Ôxe, chamada de vídeo! Oi, Richard! Fala aí, o que tu tá aprontando, meu rei?','EITA, Richard, meu rei! Atendi! Manda a parada!']);
   if(!rec)oi+=' Teu navegador não tem microfone pra mim, então escreve aí embaixo.';
-  add(oi,'duda',null,true,false);caraFeliz=true;ouvirDepois=true;falar(oi);
+  if(xingada)oi='Hum... o que é? Ainda tô braba contigo. Tô esperando tu pedir desculpa.';
+  add(oi,'duda',null,true,false);caraFeliz=!xingada;ouvirDepois=true;falar(oi);
 }
 function encerrar(daVolta){
   if(!emChamada)return;
   var durou=chT0?$('chTempo').textContent:'';
   emChamada=false;clearTimeout(chAtende);clearInterval(chTimer);chT0=0;
   calar();if(ouvindo&&rec)try{rec.abort();}catch(e){}
-  brava=false;clearTimeout(pazT);document.body.classList.remove('brava');
+  clearTimeout(pazT);document.body.classList.remove('brava');if(xingada)document.body.classList.add('emburrada');else brava=false;
   if(tour){tour=null;aoCalar=null;ocupado=false;}
   paraCam();if(trava)try{trava.release();}catch(e){}trava=null;
   var c=$('chamada'),p=$('palco');c.classList.remove('on');c.classList.remove('tocando');
   if(palcoPai)palcoPai.insertBefore(p,palcoProx);
   maos=maosAntes;pintaMaos();legenda('');document.body.classList.remove('ouvindo');
-  ajusta();cena('parada');
+  ajusta();cena(brava?'bravaP':'parada');
   if(somLigado){bip(480,0,0,0.18,0.1);bip(380,0,0.22,0.25,0.1);}
   add('📹 Chamada de vídeo encerrada'+(durou?' • '+durou:''),'duda',null,false);
   if(!daVolta)try{if(history.state&&history.state.duda==='chamada')history.back();}catch(e){}
@@ -1131,6 +1134,7 @@ function ficaBrava(){
   var b=sorteia(BRONCAS);add(b,'duda',null,true,false);falar(b);
 }
 function agendaPaz(){
+  if(xingada){document.body.classList.remove('brava');document.body.classList.add('emburrada');return;}
   clearTimeout(pazT);
   pazT=setTimeout(function(){
     if(!brava)return;
@@ -1151,12 +1155,19 @@ function bravaXingo(t){
   var l=gorda?sorteia(['Gorda?! Ei! Não se fala assim do corpo de ninguém, viu? Isso é feio demais! Pede desculpa!','Oxe, me chamou de gorda? Que coisa feia, Richard! Ninguém merece ouvir isso. Pede desculpa, visse?'])
     :sorteia(['Ei! Que falta de respeito, Richard! Me xingar? Isso machuca, viu? Pede desculpa!','Ôxe! Que é isso, menino? Xingar não é legal não! Tô braba contigo agora. Hunf!','Oxente! Eu te trato com carinho e tu me xinga? Assim não dá, meu rei! Pede desculpa, visse?']);
   if(brava)l=sorteia(['De novo, Richard? Tô esperando o teu pedido de desculpa, viu?','Hunf! Continuo braba! Só converso direito quando tu pedir desculpa.']);
-  brava=true;xingada=true;ultBronca=Date.now();caraFeliz=false;histCareta=[];
-  document.body.classList.add('brava');cena('bravaP');
+  brava=true;xingada=true;guardar('magoada',true);ultBronca=Date.now();caraFeliz=false;histCareta=[];
+  document.body.classList.remove('emburrada');document.body.classList.add('brava');cena('bravaP');
   add(l,'duda',null,true,false);ouvirDepois=true;falar(l);
 }
+var SECAS=['Hum.','Sei...','Tanto faz.','Não tô afim de papo contigo.','Hunf. Fala com a parede.','Ah é? Que bom pra tu.','Oxe, e eu com isso?','Tô braba ainda, viu?','Hum... e daí?','Não vou responder direito enquanto tu não pedir desculpa.'],nSeca=0,ultSeca='';
+function respondeEmburrada(t){
+  var l;
+  if(ehOnde(t))l='Não vou te mostrar nada não. Tô braba contigo.';
+  else{do{l=sorteia(SECAS);}while(l===ultSeca);ultSeca=l;nSeca++;if(nSeca%3===0)l+=' Tô esperando tua desculpa, viu?';}
+  caraFeliz=false;add(l,'duda',null,true,false);ouvirDepois=true;falar(l);
+}
 function pazDesculpa(){
-  clearTimeout(pazT);brava=false;xingada=false;document.body.classList.remove('brava');cena('parada');
+  clearTimeout(pazT);brava=false;xingada=false;guardar('magoada',false);document.body.classList.remove('brava');document.body.classList.remove('emburrada');cena('parada');
   var l=sorteia(['Tá bom, tá desculpado! Mas não faz mais isso não, viu? Amigo de verdade não xinga.','Hunf... tá bom, eu desculpo. Agora me dá um sorriso aí, meu rei!']);
   add(l,'duda',null,true,false);caraFeliz=true;ouvirDepois=true;falar(l);
 }
@@ -1196,11 +1207,13 @@ function mostrarQuarto(){
 if(historico.length)historico.forEach(function(m){add(m.t,m.q,m.h,false);});else add(INICIAL,'duda');
 if(cfg.prov!=='off'&&!cfg.chave)mostraAviso('semChave');
 cena('parada');
+if(ler('magoada',false)){brava=true;xingada=true;document.body.classList.add('emburrada');cena('bravaP');}
 function saudacao(){var h=new Date().getHours();return (h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', '+ap()+'! Voltei! Manda a parada!';}
 $('comecar').onclick=function(){
   this.remove();
   ajusta();
   if(temVoz)carregarVozes();
+  if(xingada){caraFeliz=false;falar('Hunf. Voltou, é? Ainda tô esperando tu pedir desculpa.');return;}
   caraFeliz=true;falar(historico.length>1?saudacao():INICIAL);
 };
 })();
