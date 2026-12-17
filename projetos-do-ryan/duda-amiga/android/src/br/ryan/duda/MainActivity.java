@@ -97,9 +97,12 @@ public class MainActivity extends Activity {
             js("window.__stt&&(__stt('erro','not-allowed'),__stt('fim'))"); return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("window.__stt&&(__stt('erro','service-not-allowed'),__stt('fim'))"); return; }
-        if (sr == null) {
-            sr = SpeechRecognizer.createSpeechRecognizer(this);
+        if (sr != null) { try { sr.destroy(); } catch (Exception e) { } }
+        final SpeechRecognizer meu = SpeechRecognizer.createSpeechRecognizer(this);
+        sr = meu;
+        {
             sr.setRecognitionListener(new RecognitionListener() {
+                private void js(String c) { if (sr == meu) MainActivity.this.js(c); }
                 public void onReadyForSpeech(Bundle b) { js("window.__stt&&__stt('start')"); }
                 public void onBeginningOfSpeech() { }
                 public void onRmsChanged(float v) { }
@@ -108,7 +111,8 @@ public class MainActivity extends Activity {
                 public void onError(int e) {
                     String n = (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) ? "no-speech"
                         : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "not-allowed"
-                        : (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER) ? "network" : "aborted";
+                        : (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER || e == 10 || e == 11) ? "network"
+                        : (e == 12 || e == 13) ? "language-not-supported" : "aborted";
                     js("window.__stt&&(__stt('erro'," + q(n) + "),__stt('fim'))");
                 }
                 public void onResults(Bundle b) {

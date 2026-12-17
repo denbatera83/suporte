@@ -12,12 +12,12 @@ Object.defineProperty(window,'speechSynthesis',{value:ss,configurable:true,writa
 Object.defineProperty(window,'SpeechSynthesisUtterance',{value:U,configurable:true,writable:true});
 var atual=null;
 function R(){this.lang='pt-BR';this.interimResults=false;this.continuous=false;this.maxAlternatives=1;}
-R.prototype.start=function(){if(atual&&atual!==this)atual.abort();atual=this;A.ouvir();};
+R.prototype.start=function(){var r=this;if(atual&&atual!==r)atual.abort();atual=r;r._ok=false;clearTimeout(r._t);r._t=setTimeout(function(){if(atual===r&&!r._ok){atual=null;try{A.cancelarOuvir();}catch(e){}if(r.onerror)r.onerror({error:'aborted'});if(r.onend)r.onend({});}},6000);A.ouvir();};
 R.prototype.stop=function(){A.pararOuvir();};
 R.prototype.abort=function(){var r=this;A.cancelarOuvir();if(atual===r){atual=null;setTimeout(function(){if(r.onend)r.onend({});},0);}};
 window.__stt=function(tipo,txt){var r=atual;if(!r)return;
- if(tipo==='start'){if(r.onstart)r.onstart({});}
- else if(tipo==='parcial'||tipo==='final'){var fin=tipo==='final';if(!fin&&!r.interimResults)return;if(r.onresult)r.onresult({resultIndex:0,results:[{0:{transcript:txt,confidence:1},isFinal:fin,length:1}]});}
+ if(tipo==='start'){r._ok=true;if(r.onstart)r.onstart({});}
+ else if(tipo==='parcial'||tipo==='final'){r._ok=true;var fin=tipo==='final';if(!fin&&!r.interimResults)return;if(r.onresult)r.onresult({resultIndex:0,results:[{0:{transcript:txt,confidence:1},isFinal:fin,length:1}]});}
  else if(tipo==='erro'){if(r.onerror)r.onerror({error:txt});}
  else if(tipo==='fim'){atual=null;if(r.onend)r.onend({});}};
 Object.defineProperty(window,'SpeechRecognition',{value:R,configurable:true,writable:true});
