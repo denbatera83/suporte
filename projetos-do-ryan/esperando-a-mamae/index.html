@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Esperando a Mamãe</title>
+<style>
+:root { --creme: #fff7ea; --marrom: #5b3a29; --laranja: #ff9f43; --verde: #27ae60; --azul: #3d8bfd; --rosa: #ff6b9d; --painel: rgba(255, 249, 238, .96); --sombra: 0 10px 28px rgba(60, 30, 10, .28); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: "Nunito", "Segoe UI", system-ui, sans-serif; color: var(--marrom); user-select: none; -webkit-user-select: none; touch-action: none; }
+canvas { display: block; }
+[hidden] { display: none !important; }
+button { font-family: inherit; }
+.hud { position: fixed; z-index: 5; pointer-events: none; }
+.cartao { background: var(--painel); border-radius: 18px; box-shadow: var(--sombra); border: 2px solid rgba(255, 255, 255, .8); }
+#h-kid { top: 12px; left: 12px; padding: 10px 14px 12px; width: 240px; }
+#h-kid .nome { font-weight: 900; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+#h-kid .nome i { width: 26px; height: 26px; border-radius: 50%; display: inline-block; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.barras { display: grid; gap: 5px; margin-top: 6px; }
+.bar { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 6px; font-size: 14px; }
+.bar b { height: 11px; border-radius: 9px; background: rgba(91, 58, 41, .15); overflow: hidden; display: block; }
+.bar b s { display: block; height: 100%; border-radius: 9px; transition: width .4s, background .4s; }
+#h-outro { margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(91, 58, 41, .25); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#h-outro .mini { display: inline-flex; gap: 2px; align-items: center; }
+#h-outro .mini.baixo { color: #d63031; font-weight: 900; animation: pisca 1s infinite; }
+@keyframes pisca { 50% { opacity: .4; } }
+#h-tempo { top: 12px; right: 12px; padding: 10px 16px; text-align: right; min-width: 190px; }
+#h-tempo .dia { font-weight: 900; font-size: 20px; }
+#h-tempo .hora { font-size: 15px; }
+#h-tempo .moedas { margin-top: 4px; font-weight: 900; color: #b7791f; font-size: 17px; }
+#h-mao { top: 128px; right: 12px; padding: 8px 14px; font-weight: 800; font-size: 15px; }
+#h-tarefas { top: 176px; right: 12px; padding: 10px 14px; width: 250px; font-size: 14px; }
+#h-tarefas h4 { margin: 0 0 6px; font-size: 15px; }
+#h-tarefas div { padding: 2px 0; }
+#h-tarefas div.ok { color: var(--verde); text-decoration: line-through; opacity: .75; }
+#h-dica { left: 50%; bottom: 26px; transform: translateX(-50%); padding: 10px 22px; font-weight: 900; font-size: 19px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+#h-dica kbd { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: var(--marrom); color: #fff; font: 900 15px system-ui; padding: 0 6px; }
+#h-dica .prog { width: 70px; height: 9px; border-radius: 9px; background: rgba(91, 58, 41, .2); overflow: hidden; }
+#h-dica .prog s { display: block; height: 100%; width: 0; background: var(--laranja); }
+#h-msgs { top: 14px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(92vw, 560px); }
+#h-msgs div { padding: 10px 20px; font-weight: 800; font-size: 16px; text-align: center; animation: entra .35s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes entra { from { opacity: 0; transform: translateY(-14px) scale(.9); } }
+#h-alerta { bottom: 86px; left: 50%; transform: translateX(-50%); padding: 8px 18px; font-weight: 900; color: #c0392b; animation: pisca 1.2s infinite; }
+/* telas */
+.tela { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; }
+#menu { background: linear-gradient(180deg, rgba(255, 190, 120, .35), rgba(40, 20, 60, .55)); }
+#menu .cx { width: min(92vw, 520px); padding: 26px; display: grid; gap: 12px; text-align: center; }
+#menu h1 { margin: 0; font-size: clamp(34px, 6vw, 54px); line-height: 1; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #c0601c, 0 8px 20px rgba(0,0,0,.4); letter-spacing: 1px; }
+#menu h1 small { display: block; font-size: .42em; color: #ffe7c2; text-shadow: 0 2px 0 #9c4a12; margin-top: 8px; letter-spacing: 3px; }
+#menu .sub { color: #fff; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.5); margin: 0 0 6px; }
+.bt { font: 900 19px "Nunito", "Segoe UI", system-ui, sans-serif; padding: 13px 20px; border-radius: 16px; border: 0; background: #fff; color: var(--marrom); cursor: pointer; box-shadow: 0 5px 0 #d9b48c, var(--sombra); transition: transform .1s; }
+.bt:hover { transform: translateY(-2px); }
+.bt.principal { background: linear-gradient(180deg, #ffb35c, #ff8a1f); color: #fff; box-shadow: 0 5px 0 #c0601c, var(--sombra); }
+.bt.pad-foco, .op.pad-foco { outline: 4px solid #3d8bfd; outline-offset: 3px; }
+.mod { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(40, 20, 10, .45); }
+.mod .cx { width: min(94vw, 640px); max-height: 88vh; overflow: auto; padding: 20px; display: grid; gap: 12px; }
+.mod h2 { margin: 0; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+.mod p { margin: 0; line-height: 1.5; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.op { text-align: left; font: 800 15px "Nunito", "Segoe UI", system-ui; padding: 10px 12px; border-radius: 14px; border: 2px solid #f0dcc0; background: #fff; color: var(--marrom); cursor: pointer; display: grid; gap: 3px; }
+.op small { font-weight: 700; color: #8a6a55; font-size: 12.5px; }
+.op[disabled] { opacity: .45; cursor: default; }
+.op .em { font-size: 26px; }
+.linha { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.inv span { background: #fff; border-radius: 12px; padding: 8px 10px; font-weight: 800; border: 2px solid #f0dcc0; }
+#cozinha-mini { display: grid; gap: 10px; }
+#cz-barra { position: relative; height: 34px; border-radius: 17px; background: linear-gradient(90deg, #ffe3a3, #ffd07a 40%, #ff8a5c); overflow: hidden; border: 3px solid #fff; box-shadow: inset 0 2px 6px rgba(0,0,0,.2); }
+#cz-zona { position: absolute; top: 0; bottom: 0; background: rgba(46, 204, 113, .85); border-left: 3px solid #fff; border-right: 3px solid #fff; }
+#cz-agulha { position: absolute; top: -4px; bottom: -4px; width: 8px; margin-left: -4px; background: var(--marrom); border-radius: 4px; }
+#historia { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(20, 10, 30, .6); }
+#historia .papel { width: min(92vw, 560px); padding: 28px 30px; background: #fffdf5 repeating-linear-gradient(180deg, transparent 0 31px, #e3eefc 31px 32px); border-radius: 6px; box-shadow: 0 20px 60px rgba(0,0,0,.5); transform: rotate(-1deg); font-size: 19px; line-height: 32px; }
+#historia .papel h3 { margin: 0 0 8px; font-size: 22px; color: #c0601c; }
+#historia .papel p { margin: 0 0 10px; white-space: pre-line; }
+#historia .papel .assina { text-align: right; font-style: italic; color: #a04a7a; }
+#historia .continuar { margin-top: 10px; font-size: 14px; color: #8a6a55; text-align: center; }
+#fade { position: fixed; inset: 0; z-index: 28; background: #120a20; opacity: 0; pointer-events: none; transition: opacity .8s; display: grid; place-items: center; color: #fff; font-size: 28px; font-weight: 900; }
+#fade.on { opacity: 1; pointer-events: auto; }
+/* toque */
+#toque { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+#toque > * { pointer-events: auto; position: absolute; }
+#joy { left: 26px; bottom: 26px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255, 255, 255, .25); border: 3px solid rgba(255, 255, 255, .6); }
+#joy i { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .85); }
+.tb { width: 70px; height: 70px; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 159, 67, .85); color: #fff; font-size: 26px; font-weight: 900; }
+#t-a { right: 26px; bottom: 40px; width: 88px; height: 88px; font-size: 30px; }
+#t-b { right: 124px; bottom: 26px; background: rgba(61, 139, 253, .85); }
+#t-y { right: 40px; bottom: 140px; background: rgba(255, 107, 157, .85); }
+#t-x { right: 130px; bottom: 112px; background: rgba(39, 174, 96, .85); }
+#t-p { right: 14px; top: 50%; width: 54px; height: 54px; font-size: 20px; background: rgba(91, 58, 41, .7); }
+/* ===== jeito de videogame antigo ===== */
+#tela3d { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; image-rendering: pixelated; image-rendering: crisp-edges; }
+body::after { content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.4)); }
+html, body, button, .bt, .op { font-family: "Lucida Console", "Consolas", "Courier New", monospace !important; }
+.cartao { border-radius: 0 !important; border: 3px solid #3b2416 !important; background: #fff1d0 !important; box-shadow: 5px 5px 0 rgba(0,0,0,.45) !important; }
+.bt { border-radius: 0; border: 3px solid #3b2416; box-shadow: 4px 4px 0 #3b2416; text-transform: uppercase; letter-spacing: 1px; }
+.bt.principal { background: #ff8a1f; box-shadow: 4px 4px 0 #3b2416; }
+.op { border-radius: 0; border: 3px solid #3b2416; box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+.bt.pad-foco, .op.pad-foco { outline: 4px dashed #3d8bfd; animation: pisca .8s steps(2) infinite; }
+.bar b, .bar b s, #h-dica .prog, #h-dica .prog s { border-radius: 0 !important; }
+.bar b { border: 2px solid #3b2416; height: 13px; }
+#h-dica kbd { border-radius: 0; }
+#menu { background: linear-gradient(180deg, rgba(40,20,60,.35), rgba(10,5,20,.75)); }
+#menu h1 { font-family: "Lucida Console", "Consolas", monospace; text-transform: uppercase; letter-spacing: 2px; color: #ffd866; text-shadow: 4px 4px 0 #b3451b, 8px 8px 0 #3b2416; }
+#menu h1 small { color: #9ef0ff; text-shadow: 3px 3px 0 #1d3557; }
+#historia .papel { border-radius: 0; border: 4px solid #3b2416; transform: none; font-family: "Lucida Console", "Consolas", monospace; font-size: 16px; }
+@media (max-width: 700px) { #h-kid { width: 190px; padding: 8px 10px; } #h-tarefas { display: none; } #h-tempo { min-width: 0; padding: 8px 12px; } #h-dica { font-size: 15px; bottom: 120px; } }
+</style>
+</head>
+<body>
+<div class="hud cartao" id="h-kid" hidden><div class="nome"><i id="hk-cor"></i><span id="hk-nome">Lia</span></div>
+  <div class="barras" id="hk-barras"></div><div id="h-outro"></div></div>
+<div class="hud cartao" id="h-tempo" hidden><div class="dia" id="ht-dia">Dia 1</div><div class="hora" id="ht-hora">07:00</div><div class="moedas" id="ht-moedas">🪙 15</div></div>
+<div class="hud cartao" id="h-mao" hidden></div>
+<div class="hud cartao" id="h-tarefas" hidden></div>
+<div class="hud cartao" id="h-dica" hidden></div>
+<div class="hud" id="h-msgs"></div>
+<div class="hud cartao" id="h-alerta" hidden></div>
+
+<div class="tela" id="menu"><div class="cx">
+  <h1>Esperando a Mamãe<small>LIA &amp; THEO</small></h1>
+  <p class="sub">A mamãe saiu e não voltou. Agora os dois irmãos precisam cuidar da casa sozinhos… e descobrir o que aconteceu.</p>
+  <button class="bt principal" id="b-continuar" type="button" hidden>▶ Continuar</button>
+  <button class="bt principal" id="b-novo" type="button">✚ Novo jogo</button>
+  <button class="bt" id="b-como" type="button">📖 Como jogar</button>
+  <button class="bt" id="b-botoes" type="button">🎮 Configurar controle</button>
+</div></div>
+
+<div class="mod" id="painel" hidden><div class="cx cartao"><h2 id="p-tit"></h2><div id="p-corpo"></div><div class="linha"><button class="bt" id="p-fechar" type="button">✕ Fechar</button></div></div></div>
+<div id="historia" hidden><div class="papel"><h3 id="hi-tit"></h3><p id="hi-txt"></p><div class="assina" id="hi-ass"></div><div class="continuar">✕ / ENTER / toque para continuar</div></div></div>
+<div id="fade"></div>
+
+<div id="toque" hidden><div id="joy"><i></i></div>
+  <button class="tb" id="t-a" type="button">✋</button><button class="tb" id="t-b" type="button">🏃</button>
+  <button class="tb" id="t-y" type="button">🔄</button><button class="tb" id="t-x" type="button">⬇</button><button class="tb" id="t-p" type="button">☰</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+// =====================================================================
+// MUNDO: casa, quintal, horta, galinheiro, grama
+// =====================================================================
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const PI = Math.PI;
+
+// ---------- visual de videogame antigo: imagem pequena (poucos pixels), cores limitadas e sem sombras pesadas ----------
+const RETRO = { alt: 240, cores: true }; try { RETRO.alt = +localStorage.getItem('mamae-px') || 240; RETRO.cores = localStorage.getItem('mamae-cores') !== '0'; } catch (e) {}
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1); renderer.shadowMap.enabled = false;
+renderer.domElement.id = 'tela3d'; document.body.prepend(renderer.domElement);
+const cena = new THREE.Scene();
+cena.fog = new THREE.Fog(0x8fd3ff, 34, 85);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+const alvoRetro = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+const posCena = new THREE.Scene(), posCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const posMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: alvoRetro.texture }, niveis: { value: 24 } }, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tex; uniform float niveis; varying vec2 vUv;
+    float bayer(vec2 p){ int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4; float m[16];
+      m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
+      for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16.0 - 0.5; return 0.0; }
+    void main(){ vec3 c = texture2D(tex, vUv).rgb; c = floor(c * niveis + 0.5 + bayer(gl_FragCoord.xy) * 0.9) / niveis; gl_FragColor = vec4(c, 1.0); }` });
+posCena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), posMat));
+function tamanhoRetro() { const h = RETRO.alt, w = Math.round(h * innerWidth / innerHeight); renderer.setSize(w, h, false); alvoRetro.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+tamanhoRetro(); addEventListener('resize', tamanhoRetro);
+function desenhar() { if (RETRO.cores) { renderer.setRenderTarget(alvoRetro); renderer.render(cena, camera); renderer.setRenderTarget(null); renderer.render(posCena, posCam); } else renderer.render(cena, camera); }
+
+const hemi = new THREE.HemisphereLight(0xe4f3ff, 0x6b8f4e, 0.65); cena.add(hemi);
+const sol = new THREE.DirectionalLight(0xfff1d6, 0.9); sol.castShadow = false;
+sol.shadow.mapSize.set(256, 256); Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 }); sol.shadow.bias = -0.0006;
+cena.add(sol); cena.add(sol.target);
+const ambiente = new THREE.AmbientLight(0xffffff, 0.12); cena.add(ambiente);
+
+// ---------- materiais e peças ----------
+const mats = {};
+const M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+function bx(w, h, d, c, x, y, z, pai = cena, op = {}) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
+function cil(rt, rb, h, c, x, y, z, pai = cena, seg = 8, op = {}) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
+function esf(r, c, x, y, z, pai = cena, seg = 8, op = {}) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), op.mat || M(c)); m.position.set(x, y, z); m.castShadow = op.sombra !== false; m.receiveShadow = true; pai.add(m); return m; }
+function grupo(x = 0, y = 0, z = 0, pai = cena) { const g = new THREE.Group(); g.position.set(x, y, z); pai.add(g); return g; }
+function texCanvas(w, h, desenha, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }
+// sombrinha redonda embaixo (igual aos jogos antigos)
+const SOMBRA_MAT = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+function sombraBlob(pai, r = 0.4) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), SOMBRA_MAT); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 1; pai.add(m); return m; }
+
+// ---------- colisão ----------
+const COL = [];
+function col(x1, z1, x2, z2) { COL.push({ x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2) }); }
+function colC(x, z, w, d) { col(x - w / 2, z - d / 2, x + w / 2, z + d / 2); }
+function resolverColisao(p, r = 0.3) {
+  for (let it = 0; it < 2; it++) for (const c of COL) {
+    const cx = clamp(p.x, c.x1, c.x2), cz = clamp(p.z, c.z1, c.z2), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) { if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; }
+      else { const op = [[p.x - c.x1 + r, -1, 0], [c.x2 - p.x + r, 1, 0], [p.z - c.z1 + r, 0, -1], [c.z2 - p.z + r, 0, 1]].sort((a, b) => a[0] - b[0])[0]; p.x += op[1] * op[0]; p.z += op[2] * op[0]; } } }
+}
+const livre = (x, z, r = 0.3) => !COL.some(c => x + r > c.x1 && x - r < c.x2 && z + r > c.z1 && z - r < c.z2);
+
+// ---------- chão ----------
+const chao = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: 0x78b84f }));
+chao.rotation.x = -PI / 2; chao.receiveShadow = true; cena.add(chao);
+const LOTE = { x1: -24, x2: 24, z1: -26, z2: 18 };
+const texGrama = texCanvas(128, 128, (g, w, h) => { g.fillStyle = '#86c45a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${95 + Math.random() * 20},${45 + Math.random() * 20}%,${38 + Math.random() * 18}%)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); } }, [24, 22]);
+const lote = new THREE.Mesh(new THREE.PlaneGeometry(48, 44), new THREE.MeshLambertMaterial({ map: texGrama }));
+lote.rotation.x = -PI / 2; lote.position.set(0, 0.005, -4); lote.receiveShadow = true; cena.add(lote);
+
+const texPiso = texCanvas(128, 128, (g, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#f4ead6' : '#e7d3b0'; g.fillRect(i * 32, j * 32, 32, 32); } g.strokeStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } }, [4.5, 3.5]);
+const texMadeira = (cor1, cor2, rep) => texCanvas(128, 128, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? cor1 : cor2; g.fillRect(0, i * 16, w, 16); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, i * 16 + 15, w, 1); g.fillRect((i * 37) % w, i * 16, 1, 16); } for (let i = 0; i < 200; i++) { g.fillStyle = 'rgba(80,40,10,.06)'; g.fillRect(Math.random() * w, Math.random() * h, 12, 1); } }, rep);
+const texAzulejo = texCanvas(64, 64, (g, w, h) => { g.fillStyle = '#cfeaf3'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16, h); g.moveTo(0, i * 16); g.lineTo(w, i * 16); g.stroke(); } }, [3, 4]);
+function piso(x1, z1, x2, z2, mat) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), mat); m.rotation.x = -PI / 2; m.position.set((x1 + x2) / 2, 0.02, (z1 + z2) / 2); m.receiveShadow = true; cena.add(m); return m; }
+piso(-10, -8, -1, -1, new THREE.MeshLambertMaterial({ map: texPiso }));                       // cozinha
+piso(-1, -8, 10, -1, new THREE.MeshLambertMaterial({ map: texMadeira('#c98d5a', '#bd8150', [3, 2]) }));  // sala
+piso(-10, -1, -2, 6, new THREE.MeshLambertMaterial({ map: texMadeira('#d9a679', '#cf9a6c', [2, 2]) }));  // quarto
+piso(-2, -1, 3, 6, new THREE.MeshLambertMaterial({ map: texAzulejo }));                      // banheiro
+piso(3, -1, 10, 6, new THREE.MeshLambertMaterial({ color: 0xe3e0d2 }));                      // lavanderia
+const COMODOS = [
+  { nome: 'Cozinha', x1: -10, z1: -8, x2: -1, z2: -1 }, { nome: 'Sala', x1: -1, z1: -8, x2: 10, z2: -1 },
+  { nome: 'Quarto', x1: -10, z1: -1, x2: -2, z2: 6 }, { nome: 'Banheiro', x1: -2, z1: -1, x2: 3, z2: 6 }, { nome: 'Lavanderia', x1: 3, z1: -1, x2: 10, z2: 6 }];
+const dentroDeCasa = (x, z) => x > -10 && x < 10 && z > -8 && z < 6;
+const comodoDe = (x, z) => COMODOS.find(c => x >= c.x1 && x <= c.x2 && z >= c.z1 && z <= c.z2);
+
+// ---------- paredes (somem quando ficam na frente da câmera) ----------
+const PAREDES = [];
+function parede(x1, z1, x2, z2, gaps = [], cor = 0xfbeedd) {
+  const H = 2.7, T = 0.2, horiz = z1 === z2, a = horiz ? Math.min(x1, x2) : Math.min(z1, z2), b = horiz ? Math.max(x1, x2) : Math.max(z1, z2);
+  const segs = []; let cur = a; for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { if (g0 > cur) segs.push([cur, g0, 0, H]); segs.push([g0, g1, 2.15, H]); cur = g1; } if (cur < b) segs.push([cur, b, 0, H]);
+  for (const [s0, s1, y0, y1] of segs) { const len = s1 - s0, mid = (s0 + s1) / 2, mat = new THREE.MeshLambertMaterial({ color: cor, transparent: true });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + (y0 ? 0 : T) : T, y1 - y0, horiz ? T : len + (y0 ? 0 : T)), mat);
+    m.position.set(horiz ? mid : x1, (y0 + y1) / 2, horiz ? z1 : mid); m.castShadow = m.receiveShadow = true; cena.add(m); PAREDES.push(m);
+    // rodapé
+    if (!y0) { const r = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + T + 0.02 : T + 0.04, 0.14, horiz ? T + 0.04 : len + T + 0.02), new THREE.MeshLambertMaterial({ color: 0xa8714a, transparent: true })); r.position.set(m.position.x, 0.07, m.position.z); cena.add(r); m.userData.extra = [r];
+      col(horiz ? s0 : x1 - T / 2, horiz ? z1 - T / 2 : s0, horiz ? s1 : x1 + T / 2, horiz ? z1 + T / 2 : s1); } }
+}
+function janela(x, z, horiz, larg = 1.6) { const mat = new THREE.MeshLambertMaterial({ color: 0xa9dcff, emissive: 0x24476b, transparent: true, opacity: 0.9 }), mold = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true });
+  const v = new THREE.Mesh(new THREE.BoxGeometry(horiz ? larg : 0.24, 1.0, horiz ? 0.24 : larg), mat); v.position.set(x, 1.55, z); cena.add(v);
+  const f = new THREE.Mesh(new THREE.BoxGeometry(horiz ? larg + 0.16 : 0.26, 1.16, horiz ? 0.26 : larg + 0.16), mold); f.position.copy(v.position); f.scale.set(1, 1, 1); cena.add(f); f.renderOrder = -1;
+  const p = PAREDES.reduce((m, w) => !m || w.position.distanceTo(v.position) < m.position.distanceTo(v.position) ? w : m, null); if (p) (p.userData.extra = p.userData.extra || []).push(v, f); }
+// externas
+parede(-10, -8, 10, -8, [[-3.2, -1.8]], 0xf6e3c6);           // porta dos fundos (cozinha → quintal)
+parede(-10, 6, 10, 6, [], 0xf6e3c6);
+parede(10, -8, 10, 6, [[-5.4, -4.0]], 0xf6e3c6);              // porta da frente (sala)
+parede(-10, -8, -10, 6, [], 0xf6e3c6);
+// internas
+parede(-10, -1, 10, -1, [[-4.4, -3.2], [-0.2, 1.0], [6.0, 7.2]]);
+parede(-1, -8, -1, -1, [[-6.2, -2.4]]);
+parede(-2, -1, -2, 6);
+parede(3, -1, 3, 6);
+janela(-7.5, -8, true); janela(5, -8, true); janela(2, -8, true); janela(-6, 6, true); janela(6.5, 6, true); janela(-10, -4.5, false); janela(-10, 2.5, false); janela(10, 2.5, false); janela(0.5, 6, true, 1.0);
+// portas abertas (folhas)
+function folha(x, z, rotY, cor = 0x9c6b43) { const g = grupo(x, 0, z); g.rotation.y = rotY; bx(1.3, 2.1, 0.08, cor, 0.65, 1.05, 0, g); esf(0.05, 0xffd166, 1.15, 1.05, 0.08, g, 8); return g; }
+folha(-3.2, -8, -2.0); folha(10, -4.0, -0.4 + PI / 2); folha(-3.2, -1, 2.2, 0xd9b48c); folha(1.0, -1, 2.2, 0xd9b48c); folha(7.2, -1, 2.2, 0xd9b48c);
+// degraus e capacho
+bx(1.8, 0.16, 1.0, 0xbfb6a8, 10.6, 0.08, -4.7, cena, { sombra: false }); bx(1.6, 0.16, 1.0, 0xbfb6a8, -2.5, 0.08, -8.6, cena, { sombra: false });
+bx(1.0, 0.02, 0.6, 0x8b5a3c, 9.4, 0.03, -4.7, cena, { sombra: false });
+
+// telhado (some quando você entra em casa)
+const telhado = grupo(0, 0, -1);
+bx(21.4, 0.25, 15.4, 0xa94a36, 0, 2.82, 0, telhado);
+const tet = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4, 1), M(0xc4593f)); tet.rotation.y = PI / 4; tet.scale.set(21.4 / Math.SQRT2 * 1.02, 2.6, 15.4 / Math.SQRT2 * 1.02); tet.position.y = 2.95 + 1.3; tet.castShadow = true; telhado.add(tet);
+bx(0.7, 1.6, 0.7, 0xb7a99a, 5, 4.0, -2, telhado); // chaminé
+
+// ---------- luzes dos cômodos (acendem à noite) ----------
+const LAMPADAS = COMODOS.map(c => { const l = new THREE.PointLight(0xffd59a, 0, 12, 1.6); l.position.set((c.x1 + c.x2) / 2, 2.3, (c.z1 + c.z2) / 2); cena.add(l);
+  return l; });
+
+// =====================================================================
+// MÓVEIS
+// =====================================================================
+const OBJ = {}; // referências
+// --- cozinha ---
+bx(3.4, 0.92, 0.7, 0xf7f3ea, -8.1, 0.46, -7.6); bx(3.5, 0.06, 0.76, 0x8b6748, -8.1, 0.95, -7.6); colC(-8.1, -7.6, 3.4, 0.7);         // bancada
+bx(0.9, 0.1, 0.5, 0x9aa7b0, -8.6, 0.95, -7.6, cena, { sombra: false }); cil(0.03, 0.03, 0.35, 0xcfd8dc, -8.6, 1.15, -7.82, cena, 8);   // pia
+OBJ.pratos = grupo(-7.6, 0.98, -7.55);
+OBJ.fogao = grupo(-5.9, 0, -7.6); bx(0.95, 0.9, 0.7, 0xeeeeee, 0, 0.45, 0, OBJ.fogao); bx(0.95, 0.04, 0.7, 0x2d3436, 0, 0.92, 0, OBJ.fogao);
+for (const [a, b] of [[-0.22, -0.15], [0.22, -0.15], [-0.22, 0.15], [0.22, 0.15]]) cil(0.11, 0.11, 0.02, 0x636e72, a, 0.95, b, OBJ.fogao, 12);
+cil(0.2, 0.18, 0.2, 0xb33939, 0.22, 1.05, 0.15, OBJ.fogao); colC(-5.9, -7.6, 0.95, 0.7);
+OBJ.fogo = new THREE.PointLight(0xff7b2e, 0, 3); OBJ.fogo.position.set(-5.7, 1.2, -7.4); cena.add(OBJ.fogo);
+OBJ.geladeira = grupo(-9.55, 0, -5.1); bx(0.85, 1.95, 0.85, 0xf4f8fa, 0, 0.975, 0, OBJ.geladeira); bx(0.04, 0.5, 0.05, 0x95a5a6, 0.44, 1.35, 0.3, OBJ.geladeira); bx(0.86, 0.02, 0.86, 0xcfd8dc, 0, 1.3, 0, OBJ.geladeira);
+const bilhete = bx(0.02, 0.28, 0.22, 0xfff36b, 0.44, 1.6, -0.15, OBJ.geladeira, { sombra: false }); colC(-9.55, -5.1, 0.85, 0.85);
+OBJ.despensa = grupo(-9.6, 0, -2.4); bx(0.7, 2.1, 1.3, 0xb5835a, 0, 1.05, 0, OBJ.despensa); bx(0.02, 1.9, 0.02, 0x7a5236, 0.36, 1.05, 0, OBJ.despensa); colC(-9.6, -2.4, 0.7, 1.3);
+OBJ.radio = grupo(-9.3, 0.98, -7.65); bx(0.5, 0.28, 0.22, 0x8e44ad, 0, 0.14, 0, OBJ.radio); cil(0.08, 0.08, 0.03, 0xdddddd, -0.12, 0.15, 0.11, OBJ.radio, 10).rotation.x = PI / 2; cil(0.008, 0.008, 0.5, 0xbbbbbb, 0.18, 0.5, 0, OBJ.radio, 4).rotation.z = 0.4;
+// mesa e cadeiras
+const mesa = grupo(-5.2, 0, -3.6); bx(2.2, 0.08, 1.3, 0xc58b56, 0, 0.78, 0, mesa); for (const [a, b] of [[-1, -0.55], [1, -0.55], [-1, 0.55], [1, 0.55]]) bx(0.08, 0.76, 0.08, 0x8b5a3c, a, 0.38, b, mesa); colC(-5.2, -3.6, 2.2, 1.3);
+bx(1.0, 0.02, 0.5, 0xffffff, 0, 0.83, 0, mesa, { sombra: false });
+function cadeira(x, z, ry) { const g = grupo(x, 0, z); g.rotation.y = ry; bx(0.5, 0.06, 0.5, 0xd35400, 0, 0.47, 0, g); bx(0.5, 0.55, 0.06, 0xd35400, 0, 0.75, -0.22, g); for (const [a, b] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) bx(0.05, 0.45, 0.05, 0x8b5a3c, a, 0.22, b, g); colC(x, z, 0.5, 0.5); }
+cadeira(-5.8, -2.45, PI); cadeira(-4.6, -2.45, PI); cadeira(-5.8, -4.75, 0); cadeira(-4.6, -4.75, 0);
+// --- sala ---
+OBJ.sofa = grupo(4, 0, -7.35); bx(3.4, 0.45, 0.95, 0x5b8bd4, 0, 0.28, 0, OBJ.sofa); bx(3.4, 0.7, 0.25, 0x4a78bd, 0, 0.75, -0.38, OBJ.sofa); bx(0.25, 0.65, 0.95, 0x4a78bd, -1.6, 0.4, 0, OBJ.sofa); bx(0.25, 0.65, 0.95, 0x4a78bd, 1.6, 0.4, 0, OBJ.sofa);
+esf(0.22, 0xffd166, -1.1, 0.68, -0.1, OBJ.sofa, 10).scale.set(1, 0.7, 0.5); esf(0.22, 0xff6b9d, 1.1, 0.68, -0.1, OBJ.sofa, 10).scale.set(1, 0.7, 0.5); colC(4, -7.35, 3.4, 0.95);
+const tapete = new THREE.Mesh(new THREE.CircleGeometry(1.8, 32), new THREE.MeshLambertMaterial({ color: 0xe17055 })); tapete.rotation.x = -PI / 2; tapete.scale.set(1.3, 1, 1); tapete.position.set(4, 0.03, -4.5); tapete.receiveShadow = true; cena.add(tapete);
+OBJ.tv = grupo(4, 0, -1.45); bx(2.2, 0.55, 0.45, 0x6d4c41, 0, 0.28, 0, OBJ.tv); bx(1.8, 1.0, 0.08, 0x1e272e, 0, 1.15, 0.05, OBJ.tv);
+OBJ.tela = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.88), new THREE.MeshBasicMaterial({ color: 0x0b0f14 })); OBJ.tela.position.set(0, 1.15, -0.0); OBJ.tela.rotation.y = PI; OBJ.tv.add(OBJ.tela); colC(4, -1.45, 2.2, 0.45);
+bx(0.9, 0.42, 0.6, 0x8d6e63, 4, 0.21, -5.6); colC(4, -5.6, 0.9, 0.6); // mesinha de centro
+OBJ.telefone = grupo(9.3, 0, -7.4); bx(0.7, 0.7, 0.55, 0x8b5a3c, 0, 0.35, 0, OBJ.telefone); bx(0.3, 0.1, 0.22, 0xc0392b, 0, 0.76, 0, OBJ.telefone); bx(0.34, 0.07, 0.08, 0xc0392b, 0, 0.85, -0.04, OBJ.telefone); colC(9.3, -7.4, 0.7, 0.55);
+bx(0.6, 1.9, 0.35, 0x6d4c41, 9.7, 0.95, -2.2); colC(9.7, -2.2, 0.6, 0.35); // estante
+for (let i = 0; i < 6; i++) bx(0.08, 0.3, 0.22, [0xe74c3c, 0x3498db, 0xf1c40f, 0x2ecc71, 0x9b59b6, 0xe67e22][i], 9.55, 1.1 + (i > 2 ? 0.55 : 0), -2.45 + (i % 3) * 0.2);
+// vasos de planta (precisam de água)
+function vaso(x, z) { const g = grupo(x, 0, z); cil(0.26, 0.2, 0.45, 0xc0703c, 0, 0.225, 0, g); const folhas = grupo(0, 0.45, 0, g); for (let i = 0; i < 7; i++) { const f = esf(0.16, 0x2e8b3a, Math.cos(i) * 0.15, 0.25 + (i % 3) * 0.12, Math.sin(i) * 0.15, folhas, 8); f.scale.set(0.7, 1.4, 0.7); f.rotation.z = Math.cos(i) * 0.5; }
+  const flor = esf(0.1, 0xff5e8a, 0, 0.75, 0, folhas, 8); colC(x, z, 0.5, 0.5); return { g, folhas, flor, agua: 1 }; }
+const VASOS = [vaso(0, -7.5), vaso(8.4, -7.5), vaso(9.4, -3.3)];
+// --- quarto ---
+function cama(x, z, cor) { const g = grupo(x, 0, z); bx(1.15, 0.35, 2.1, 0x8b5a3c, 0, 0.22, 0, g); bx(1.05, 0.2, 2.0, 0xffffff, 0, 0.48, 0, g); bx(1.08, 0.08, 1.4, cor, 0, 0.6, 0.3, g); bx(0.75, 0.14, 0.38, 0xfdfdfd, 0, 0.64, -0.75, g); bx(1.15, 0.8, 0.1, 0x8b5a3c, 0, 0.55, -1.05, g); colC(x, z, 1.15, 2.1); return g; }
+OBJ.camaLia = cama(-9.2, 0.3, 0xff8fb1); OBJ.camaTheo = cama(-9.2, 4.6, 0x74b9ff);
+bx(0.55, 0.55, 0.5, 0xb5835a, -9.3, 0.28, 2.45); colC(-9.3, 2.45, 0.55, 0.5); const abaj = cil(0.12, 0.18, 0.25, 0xfff1c9, -9.3, 0.7, 2.45, cena, 10);
+bx(1.8, 2.1, 0.6, 0xa47148, -4.2, 1.05, 5.6); colC(-4.2, 5.6, 1.8, 0.6); // guarda-roupa
+OBJ.bau = grupo(-5.6, 0, 0); bx(1.1, 0.55, 0.65, 0xd35400, 0, 0.28, 0, OBJ.bau); bx(1.12, 0.1, 0.67, 0xe67e22, 0, 0.58, 0, OBJ.bau); esf(0.15, 0x3498db, -0.2, 0.75, 0, OBJ.bau, 10); bx(0.2, 0.2, 0.2, 0xf1c40f, 0.25, 0.72, 0.05, OBJ.bau); colC(-5.6, 0, 1.1, 0.65);
+const tapQ = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshLambertMaterial({ color: 0xa29bfe })); tapQ.rotation.x = -PI / 2; tapQ.position.set(-6.5, 0.03, 2.5); cena.add(tapQ);
+// --- banheiro ---
+OBJ.chuveiro = grupo(-1.1, 0, 5.1); bx(1.5, 0.08, 1.5, 0xdfe6e9, 0, 0.04, 0, OBJ.chuveiro); cil(0.025, 0.025, 2.1, 0xb2bec3, -0.65, 1.05, 0.65, OBJ.chuveiro, 8); cil(0.14, 0.1, 0.05, 0xb2bec3, -0.4, 2.1, 0.4, OBJ.chuveiro, 12);
+const vidro = bx(0.04, 1.9, 1.5, 0xbfe9ff, 0.75, 0.95, 0, OBJ.chuveiro, { sombra: false, mat: new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.35 }) });
+col(-1.85, 5.6, -0.35, 5.9);
+OBJ.agua = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 240 }, (_, i) => i % 3 === 1 ? Math.random() * 2 : (Math.random() - 0.5) * 0.5), 3)), new THREE.PointsMaterial({ color: 0x9fd9ff, size: 0.05 })); OBJ.agua.position.set(-1.5, 0, 5.5); OBJ.agua.visible = false; cena.add(OBJ.agua);
+OBJ.piaBanho = grupo(2.3, 0, -0.55); bx(0.7, 0.85, 0.45, 0xffffff, 0, 0.42, 0, OBJ.piaBanho); bx(0.5, 0.6, 0.03, 0xd6f0ff, 0, 1.5, -0.22, OBJ.piaBanho); colC(2.3, -0.55, 0.7, 0.45);
+const privada = grupo(2.4, 0, 5.4); cil(0.25, 0.2, 0.45, 0xffffff, 0, 0.22, 0, privada); bx(0.5, 0.55, 0.22, 0xffffff, 0, 0.6, 0.25, privada); colC(2.4, 5.4, 0.55, 0.7);
+// --- lavanderia ---
+OBJ.maquina = grupo(9.4, 0, 5.3); bx(0.85, 0.95, 0.75, 0xf5f6fa, 0, 0.48, 0, OBJ.maquina); const porta = cil(0.26, 0.26, 0.04, 0x74b9ff, 0, 0.5, -0.38, OBJ.maquina, 20); porta.rotation.x = PI / 2; colC(9.4, 5.3, 0.85, 0.75);
+OBJ.tanque = grupo(7.9, 0, 5.4); bx(0.9, 0.9, 0.6, 0xdcdde1, 0, 0.45, 0, OBJ.tanque); cil(0.03, 0.03, 0.3, 0xb2bec3, 0, 1.05, 0.2, OBJ.tanque, 8); colC(7.9, 5.4, 0.9, 0.6);
+OBJ.cesto = grupo(6.2, 0, 5.4); cil(0.32, 0.28, 0.6, 0xc8a165, 0, 0.3, 0, OBJ.cesto, 14); OBJ.roupas = []; for (let i = 0; i < 5; i++) { const r = esf(0.14, [0xff7675, 0x74b9ff, 0xffeaa7, 0x55efc4, 0xfd79a8][i], Math.cos(i * 2) * 0.12, 0.55 + i * 0.06, Math.sin(i * 2) * 0.12, OBJ.cesto, 8); OBJ.roupas.push(r); } colC(6.2, 5.4, 0.6, 0.6);
+bx(1.6, 1.7, 0.4, 0x7f8c8d, 4.2, 0.85, 5.75); colC(4.2, 5.75, 1.6, 0.4); // armário de ferramentas
+// ---------- sujeira e pratos ----------
+const SUJ_MAT = new THREE.MeshLambertMaterial({ color: 0x7a5a3a, transparent: true, opacity: 0.75 });
+const SUJEIRAS = [];
+function novaSujeira(x, z) { if (SUJEIRAS.length >= 12) return; if (x === undefined) { for (let t = 0; t < 30; t++) { const c = COMODOS[(Math.random() * COMODOS.length) | 0]; x = rnd(c.x1 + 0.6, c.x2 - 0.6); z = rnd(c.z1 + 0.6, c.z2 - 0.6); if (livre(x, z, 0.5)) break; } }
+  const g = grupo(x, 0.035, z); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(rnd(0.12, 0.28), 10), SUJ_MAT); m.rotation.x = -PI / 2; m.position.set(rnd(-0.25, 0.25), i * 0.002, rnd(-0.25, 0.25)); g.add(m); }
+  SUJEIRAS.push(g); return g; }
+function tirarSujeira(g) { cena.remove(g); SUJEIRAS.splice(SUJEIRAS.indexOf(g), 1); }
+function desenharPratos(n) { while (OBJ.pratos.children.length) OBJ.pratos.remove(OBJ.pratos.children[0]); for (let i = 0; i < Math.min(n, 8); i++) { const p = cil(0.17, 0.13, 0.03, 0xffffff, (i % 2) * 0.05, i * 0.035, 0, OBJ.pratos, 14); if (i % 3 === 2) esf(0.04, 0xc0703c, 0.05, i * 0.035 + 0.03, 0, OBJ.pratos, 6); } }
+
+// =====================================================================
+// QUINTAL
+// =====================================================================
+// cerca
+const cercaMat = M(0xf5f0e6);
+function cerca(x1, z1, x2, z2, pular) { const horiz = z1 === z2, len = horiz ? Math.abs(x2 - x1) : Math.abs(z2 - z1), n = Math.round(len / 1.2);
+  for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(x1, x2, t), z = lerp(z1, z2, t); if (pular && pular(x, z)) continue; bx(0.12, 1.1, 0.12, 0, x, 0.55, z, cena, { mat: cercaMat }); }
+  const g = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.06, 0.1, horiz ? 0.06 : len), cercaMat); g.position.set((x1 + x2) / 2, 0.85, (z1 + z2) / 2); g.castShadow = true; cena.add(g); const g2 = g.clone(); g2.position.y = 0.45; cena.add(g2);
+  col(x1 - 0.1, z1 - 0.1, x2 + 0.1, z2 + 0.1); }
+cerca(LOTE.x1, LOTE.z1, LOTE.x2, LOTE.z1); cerca(LOTE.x1, LOTE.z2, LOTE.x2, LOTE.z2); cerca(LOTE.x1, LOTE.z1, LOTE.x1, LOTE.z2);
+cerca(LOTE.x2, LOTE.z1, LOTE.x2, -5.9); cerca(LOTE.x2, -3.5, LOTE.x2, LOTE.z2);
+OBJ.portao = grupo(24, 0, -4.7); bx(0.1, 1.2, 2.3, 0x8b5a3c, 0, 0.6, 0, OBJ.portao); for (let i = 0; i < 5; i++) bx(0.12, 1.25, 0.1, 0x6d4c41, 0.02, 0.62, -1 + i * 0.5, OBJ.portao); col(23.9, -5.9, 24.1, -3.5);
+// caminho de pedras
+for (let x = 11.5; x < 23.5; x += 1.1) { const p = cil(0.42, 0.45, 0.05, 0xc9c2b6, x + rnd(-0.1, 0.1), 0.025, -4.7 + rnd(-0.15, 0.15), cena, 9, { sombra: false }); p.receiveShadow = true; }
+for (let z = -9.5; z > -13; z -= 1.1) cil(0.38, 0.4, 0.05, 0xc9c2b6, -2.5, 0.025, z, cena, 9, { sombra: false });
+// caixa de correio
+OBJ.correio = grupo(23.1, 0, -2.6); cil(0.05, 0.05, 1.1, 0x6d4c41, 0, 0.55, 0, OBJ.correio, 6); bx(0.35, 0.3, 0.55, 0xd63031, 0, 1.2, 0, OBJ.correio); OBJ.bandeira = bx(0.03, 0.25, 0.06, 0xffd32a, 0.2, 1.35, 0.15, OBJ.correio, { sombra: false }); colC(23.1, -2.6, 0.4, 0.6);
+// horta: 8 canteiros
+const CANTEIROS = [];
+for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -12 + c * 2.45, z = -15 - r * 2.9, g = grupo(x, 0, z);
+  bx(1.9, 0.3, 0.12, 0x8b5a3c, 0, 0.15, -0.95, g); bx(1.9, 0.3, 0.12, 0x8b5a3c, 0, 0.15, 0.95, g); bx(0.12, 0.3, 1.9, 0x8b5a3c, -0.95, 0.15, 0, g); bx(0.12, 0.3, 1.9, 0x8b5a3c, 0.95, 0.15, 0, g);
+  const terra = bx(1.8, 0.24, 1.8, 0x6b4a2f, 0, 0.12, 0, g, { mat: new THREE.MeshLambertMaterial({ color: 0x6b4a2f }) });
+  const plantas = grupo(0, 0.24, 0, g); CANTEIROS.push({ x, z, g, terra, plantas, tipo: null, cresc: 0, agua: 0.5, seco: 0, morto: false, vis: '' }); }
+const placa = grupo(-13.8, 0, -13.6); cil(0.04, 0.04, 1, 0x6d4c41, 0, 0.5, 0, placa, 6); bx(0.9, 0.45, 0.05, 0xd9b48c, 0, 1.05, 0, placa);
+// torneira
+OBJ.torneira = grupo(-1.2, 0, -9.3); bx(0.2, 1.0, 0.2, 0x95a5a6, 0, 0.5, 0, OBJ.torneira); cil(0.04, 0.04, 0.3, 0xb2bec3, 0, 0.85, 0.15, OBJ.torneira, 8).rotation.x = PI / 2; esf(0.07, 0xd63031, 0, 1.02, 0.05, OBJ.torneira, 8); colC(-1.2, -9.3, 0.3, 0.3);
+const balde = cil(0.22, 0.18, 0.35, 0x0984e3, -0.6, 0.17, -9.1);
+// laranjeira
+OBJ.laranjeira = grupo(8, 0, -17); cil(0.22, 0.3, 2.2, 0x7a5236, 0, 1.1, 0, OBJ.laranjeira, 8);
+for (let i = 0; i < 6; i++) esf(rnd(1.1, 1.5), 0x2f8f3a, Math.cos(i) * 0.9, 2.6 + (i % 3) * 0.4, Math.sin(i) * 0.9, OBJ.laranjeira, 10);
+for (let i = 0; i < 10; i++) esf(0.12, 0xff9f1a, Math.cos(i * 1.7) * 1.5, 2.1 + (i % 4) * 0.4, Math.sin(i * 1.7) * 1.5, OBJ.laranjeira, 8);
+sombraBlob(OBJ.laranjeira, 2.0); colC(8, -17, 0.6, 0.6); OBJ.laranjasChao = grupo(8, 0, -17);
+// galinheiro
+OBJ.galinheiro = grupo(16.5, 0, -20); bx(3, 1.8, 2.2, 0xc0392b, 0, 0.9, 0, OBJ.galinheiro); const tg = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1, 4), M(0x6d4c41)); tg.rotation.y = PI / 4; tg.scale.set(1.2, 1, 0.9); tg.position.y = 2.3; tg.castShadow = true; OBJ.galinheiro.add(tg);
+bx(0.7, 0.9, 0.05, 0x3d1f10, 0, 0.45, 1.11, OBJ.galinheiro); col(15, -21.1, 18, -18.9);
+OBJ.ninho = grupo(18.6, 0, -18.2); bx(0.8, 0.5, 0.7, 0xc8a165, 0, 0.25, 0, OBJ.ninho); const palha = esf(0.34, 0xf6e58d, 0, 0.5, 0, OBJ.ninho, 10); palha.scale.y = 0.35; OBJ.ovos = grupo(0, 0.55, 0, OBJ.ninho); colC(18.6, -18.2, 0.8, 0.7);
+OBJ.comedouro = grupo(14.2, 0, -16.8); bx(1.2, 0.25, 0.4, 0x8b5a3c, 0, 0.18, 0, OBJ.comedouro); OBJ.milho = bx(1.1, 0.05, 0.3, 0xf9ca24, 0, 0.29, 0, OBJ.comedouro, { sombra: false }); colC(14.2, -16.8, 1.2, 0.4);
+// cercadinho das galinhas (só enfeite baixo)
+for (let i = 0; i <= 8; i++) bx(0.08, 0.5, 0.08, 0xf5f0e6, 13 + i * 0.9, 0.25, -15.2);
+// balanço
+OBJ.balanco = grupo(-17, 0, 9); for (const s of [-1, 1]) { const p1 = cil(0.07, 0.07, 2.8, 0xe74c3c, s * 1.1, 1.35, -0.5, OBJ.balanco, 8); p1.rotation.x = 0.35; const p2 = p1.clone(); p2.position.z = 0.5; p2.rotation.x = -0.35; OBJ.balanco.add(p2); }
+cil(0.06, 0.06, 2.4, 0xc0392b, 0, 2.65, 0, OBJ.balanco, 8).rotation.z = PI / 2;
+OBJ.assento = grupo(0, 2.6, 0, OBJ.balanco); for (const s of [-0.3, 0.3]) cil(0.015, 0.015, 2.0, 0x95a5a6, s, -1.0, 0, OBJ.assento, 4); bx(0.75, 0.06, 0.35, 0xf1c40f, 0, -2.0, 0, OBJ.assento);
+col(-18.3, 8.3, -18.0, 9.7); col(-16.0, 8.3, -15.7, 9.7);
+// bola
+OBJ.bola = esf(0.28, 0xffffff, -12, 0.28, 11, cena, 16); const faixa = esf(0.285, 0xe74c3c, 0, 0, 0, OBJ.bola, 16); faixa.scale.set(1, 0.35, 1);
+const bolaV = new THREE.Vector3();
+// canteiro de flores na frente
+for (let i = 0; i < 16; i++) { const x = -9 + i * 1.15; if (x > -3.5 && x < -1) continue; cil(0.02, 0.02, 0.4, 0x27ae60, x, 0.2, 6.5, cena, 4, { sombra: false }); esf(0.13, [0xff6b9d, 0xffd32a, 0xa29bfe, 0xff7675][i % 4], x, 0.45, 6.5, cena, 8); }
+// árvores fora do lote, casas vizinhas, rua
+function arvore(x, z, s = 1) { const sb = sombraBlob(cena, 1.6 * s); sb.position.set(x, 0.03, z); cil(0.25 * s, 0.35 * s, 2.2 * s, 0x6d4c41, x, 1.1 * s, z, cena, 7); for (let i = 0; i < 3; i++) esf((1.4 - i * 0.25) * s, [0x2d8a3e, 0x3aa34c, 0x47b35a][i], x, (2.6 + i * 0.9) * s, z, cena, 9); }
+for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2, r = rnd(34, 46); arvore(Math.cos(a) * r, -4 + Math.sin(a) * r * 0.9, rnd(0.9, 1.5)); }
+arvore(-21, -23, 1.1); arvore(-21.5, 14.5, 1); arvore(20, 15, 1.2);
+function casaVizinha(x, z, cor) { bx(8, 3, 7, cor, x, 1.5, z); const t = new THREE.Mesh(new THREE.ConeGeometry(6.2, 2.4, 4), M(0x8e3b2b)); t.rotation.y = PI / 4; t.scale.set(1, 1, 0.9); t.position.set(x, 4.2, z); t.castShadow = true; cena.add(t); }
+casaVizinha(40, -24, 0xa3d9b1); casaVizinha(40, 14, 0xf6d186);
+const rua = new THREE.Mesh(new THREE.PlaneGeometry(8, 260), M(0x5d5d63)); rua.rotation.x = -PI / 2; rua.position.set(30, 0.01, 0); rua.receiveShadow = true; cena.add(rua);
+for (let z = -120; z < 120; z += 6) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 2.5), M(0xf5f6fa)); f.rotation.x = -PI / 2; f.position.set(30, 0.02, z); cena.add(f); }
+// banquinha da Dona Cida (do lado de fora do portão)
+OBJ.banca = grupo(26.4, 0, -4.7); bx(1, 0.85, 2.2, 0xb5835a, 0, 0.43, 0, OBJ.banca); for (let i = 0; i < 6; i++) esf(0.12, [0xe74c3c, 0xf39c12, 0x27ae60, 0xf1c40f, 0xe67e22, 0xd63031][i], rnd(-0.3, 0.3), 0.95, -0.8 + i * 0.32, OBJ.banca, 8);
+cil(0.04, 0.04, 2.3, 0xdddddd, 0.3, 1.15, 0, OBJ.banca, 6); const guarda = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.6, 10), M(0xff7675)); guarda.position.set(0.3, 2.5, 0); guarda.castShadow = true; OBJ.banca.add(guarda);
+
+// =====================================================================
+// GRAMA QUE CRESCE (cada quadradinho de 1 m tem uma altura)
+// =====================================================================
+function excluiGrama(x, z) {
+  if (x > -10.8 && x < 10.8 && z > -8.8 && z < 6.8) return true;                 // casa
+  if (x > -13.4 && x < -3.1 && z > -19.5 && z < -13.7) return true;              // horta
+  if (x > 10.5 && z > -5.6 && z < -3.8) return true;                           // caminho
+  if (Math.abs(x + 2.5) < 0.8 && z < -8.8 && z > -13.5) return true;            // caminho dos fundos
+  if (x > 14.2 && x < 19.5 && z > -21.8 && z < -17.2) return true;               // galinheiro
+  if (Math.hypot(x - 8, z + 17) < 0.8 || Math.hypot(x + 1.2, z + 9.3) < 0.9) return true;
+  return false; }
+const GRAMA = { cel: [], h: null };
+for (let x = LOTE.x1 + 0.5; x < LOTE.x2; x += 1) for (let z = LOTE.z1 + 0.5; z < LOTE.z2; z += 1) if (!excluiGrama(x, z)) GRAMA.cel.push([x, z]);
+GRAMA.h = new Float32Array(GRAMA.cel.length).fill(0.45);
+GRAMA.idx = new Map(GRAMA.cel.map((c, i) => [Math.floor(c[0]) + ',' + Math.floor(c[1]), i]));
+const geoTufo = (() => { const pos = [], cor = []; for (let i = 0; i < 7; i++) { const x = rnd(-0.5, 0.5), z = rnd(-0.5, 0.5), a = rnd(0, PI), w = 0.12, h = rnd(0.55, 1), dx = Math.cos(a) * w, dz = Math.sin(a) * w, tx = x + rnd(-0.15, 0.15), tz = z + rnd(-0.15, 0.15);
+  pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, tx, h, tz); const b = [0.22, 0.45, 0.14], t = [0.52 + rnd(0, 0.1), 0.82, 0.3]; cor.push(...b, ...b, ...t); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); g.computeVertexNormals(); return g; })();
+GRAMA.mesh = new THREE.InstancedMesh(geoTufo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), GRAMA.cel.length);
+GRAMA.mesh.receiveShadow = true; cena.add(GRAMA.mesh);
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function gramaAtualiza(i) { const [x, z] = GRAMA.cel[i]; _q.setFromAxisAngle(_v.set(0, 1, 0), (i * 2.39) % (PI * 2)); _m4.compose(_v.set(x, 0, z), _q, _s.set(1, Math.max(0.04, GRAMA.h[i]), 1)); GRAMA.mesh.setMatrixAt(i, _m4); }
+function gramaTudo() { for (let i = 0; i < GRAMA.cel.length; i++) gramaAtualiza(i); GRAMA.mesh.instanceMatrix.needsUpdate = true; }
+gramaTudo();
+const gramaBaixa = () => { let n = 0; for (let i = 0; i < GRAMA.h.length; i++) if (GRAMA.h[i] < 0.3) n++; return n / GRAMA.h.length; };
+// aparar perto de um ponto
+function aparar(x, z, r = 0.85) { let n = 0; for (let gx = Math.floor(x - r); gx <= Math.floor(x + r); gx++) for (let gz = Math.floor(z - r); gz <= Math.floor(z + r); gz++) { const i = GRAMA.idx.get(gx + ',' + gz); if (i === undefined) continue; const [cx, cz] = GRAMA.cel[i]; if (Math.hypot(cx - x, cz - z) > r + 0.35) continue; if (GRAMA.h[i] > 0.1) { GRAMA.h[i] = 0.06; gramaAtualiza(i); n++; } } if (n) GRAMA.mesh.instanceMatrix.needsUpdate = true; return n; }
+// pedacinhos de grama voando
+const PED = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(60 * 3), 3)), new THREE.PointsMaterial({ color: 0x6fbf3f, size: 0.08 })); PED.frustumCulled = false; cena.add(PED);
+const pedVel = Array.from({ length: 60 }, () => ({ v: new THREE.Vector3(), t: 0 })); let pedProx = 0;
+function soltarPedacos(x, z) { const p = PED.geometry.attributes.position; for (let k = 0; k < 4; k++) { const i = pedProx++ % 60; p.setXYZ(i, x + rnd(-0.3, 0.3), 0.2, z + rnd(-0.3, 0.3)); pedVel[i].v.set(rnd(-1.5, 1.5), rnd(1.5, 3), rnd(-1.5, 1.5)); pedVel[i].t = 0.8; } }
+function atualizaPedacos(dt) { const p = PED.geometry.attributes.position; for (let i = 0; i < 60; i++) { const s = pedVel[i]; if (s.t <= 0) { p.setY(i, -5); continue; } s.t -= dt; s.v.y -= 9 * dt; p.setXYZ(i, p.getX(i) + s.v.x * dt, Math.max(0.02, p.getY(i) + s.v.y * dt), p.getZ(i) + s.v.z * dt); } p.needsUpdate = true; }
+
+// =====================================================================
+// PESSOAS (Lia, Theo, Mamãe, Dona Cida) e galinhas
+// =====================================================================
+function criarPessoa(o) {
+  const g = grupo(o.x || 0, 0, o.z || 0), s = o.escala || 1, corpo = grupo(0, 0, 0, g); corpo.scale.setScalar(s);
+  const pernaE = grupo(-0.12, 0.62, 0, corpo), pernaD = grupo(0.12, 0.62, 0, corpo);
+  for (const p of [pernaE, pernaD]) { cil(0.075, 0.07, 0.5, o.calca, 0, -0.27, 0, p, 8); bx(0.15, 0.09, 0.24, o.sapato || 0x2d3436, 0, -0.55, 0.04, p); }
+  if (o.vestido) cil(0.2, 0.36, 0.55, o.camisa, 0, 0.66, 0, corpo, 12);
+  cil(0.21, 0.2, 0.5, o.camisa, 0, 0.88, 0, corpo, 12);
+  const bracoE = grupo(-0.27, 1.08, 0, corpo), bracoD = grupo(0.27, 1.08, 0, corpo);
+  for (const b of [bracoE, bracoD]) { cil(0.06, 0.055, 0.45, o.camisa, 0, -0.2, 0, b, 8); esf(0.065, o.pele, 0, -0.45, 0, b, 8); }
+  const cabeca = grupo(0, 1.38, 0, corpo); esf(0.24, o.pele, 0, 0, 0, cabeca, 16);
+  esf(0.035, 0x2d3436, -0.085, 0.03, 0.21, cabeca, 8); esf(0.035, 0x2d3436, 0.085, 0.03, 0.21, cabeca, 8);
+  esf(0.045, 0xff9fb0, -0.15, -0.05, 0.17, cabeca, 8).scale.set(1, 0.6, 0.4); esf(0.045, 0xff9fb0, 0.15, -0.05, 0.17, cabeca, 8).scale.set(1, 0.6, 0.4);
+  const boca = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, PI), M(0x8e3b2b)); boca.position.set(0, -0.07, 0.225); boca.rotation.z = PI; cabeca.add(boca);
+  const cab = esf(0.255, o.cabelo, 0, 0.06, -0.03, cabeca, 16); cab.scale.set(1, 0.9, 1);
+  if (o.tipo === 'menina') { for (const sx of [-1, 1]) { esf(0.11, o.cabelo, sx * 0.27, -0.02, -0.05, cabeca, 10); const r = esf(0.04, 0xff6b9d, sx * 0.22, 0.08, -0.05, cabeca, 8); } esf(0.2, o.cabelo, 0, -0.05, -0.12, cabeca, 10); }
+  if (o.tipo === 'menino') { for (let i = 0; i < 5; i++) esf(0.08, o.cabelo, -0.15 + i * 0.075, 0.24, 0.08 - (i % 2) * 0.05, cabeca, 8); bx(0.36, 0.05, 0.2, o.bone || o.cabelo, 0, 0.18, 0.2, cabeca).rotation.x = -0.25; }
+  if (o.tipo === 'mae') { const c = esf(0.24, o.cabelo, 0, -0.2, -0.12, cabeca, 12); c.scale.set(1, 1.6, 0.8); }
+  if (o.tipo === 'vovo') { esf(0.13, 0xdfe6e9, 0, 0.18, -0.2, cabeca, 10); cab.material = M(0xdfe6e9); const av = bx(0.36, 0.42, 0.04, 0xffffff, 0, 0.8, 0.2, corpo, { sombra: false }); }
+  const mao = grupo(0, -0.48, 0.05, bracoD); sombraBlob(g, 0.36 * s);
+  return { g, corpo, pernaE, pernaD, bracoE, bracoD, cabeca, mao, fase: 0 };
+}
+function animarAndar(p, vel, dt) { p.fase += dt * (4 + vel * 2.4); const a = Math.sin(p.fase) * Math.min(0.7, vel * 0.25);
+  p.pernaE.rotation.x = a; p.pernaD.rotation.x = -a; p.bracoE.rotation.x = -a * 0.8; if (!p.segurando) p.bracoD.rotation.x = a * 0.8; p.corpo.position.y = Math.abs(Math.sin(p.fase)) * Math.min(0.05, vel * 0.02); }
+const galinhas = Array.from({ length: 3 }, (_, i) => { const g = grupo(14 + i * 1.5, 0, -17.5); const c = esf(0.25, 0xffffff, 0, 0.32, 0, g, 10); c.scale.set(0.85, 0.8, 1.15); esf(0.14, 0xffffff, 0, 0.55, 0.22, g, 10); bx(0.05, 0.1, 0.12, 0xe74c3c, 0, 0.7, 0.22, g); const b = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), M(0xf39c12)); b.rotation.x = PI / 2; b.position.set(0, 0.55, 0.38); g.add(b);
+  sombraBlob(g, 0.3); esf(0.02, 0x000000, -0.07, 0.6, 0.32, g, 6); esf(0.02, 0x000000, 0.07, 0.6, 0.32, g, 6); for (const s of [-0.08, 0.08]) cil(0.015, 0.015, 0.2, 0xf39c12, s, 0.1, 0, g, 4); return { g, alvo: new THREE.Vector3(14, 0, -17), t: 0, bica: 0 }; });
+// =====================================================================
+// JOGO: itens, crianças, ferramentas, necessidades, tempo e história
+// =====================================================================
+const ITENS = {
+  arroz: ['Arroz', '🍚'], feijao: ['Feijão', '🫘'], ovo: ['Ovo', '🥚'], pao: ['Pão', '🍞'], leite: ['Leite', '🥛'], laranja: ['Laranja', '🍊'], bolo: ['Bolo da vovó', '🍰'],
+  tomate: ['Tomate', '🍅'], cenoura: ['Cenoura', '🥕'], alface: ['Alface', '🥬'], abobora: ['Abóbora', '🎃'], milho: ['Milho das galinhas', '🌽'],
+  s_alface: ['Semente de alface', '🌱'], s_cenoura: ['Semente de cenoura', '🌱'], s_tomate: ['Semente de tomate', '🌱'], s_abobora: ['Semente de abóbora', '🌱'] };
+const PLANTAS = { alface: { dias: 2, colhe: 2, cor: 0x7bd15a }, cenoura: { dias: 3, colhe: 3, cor: 0xff8c1a }, tomate: { dias: 4, colhe: 4, cor: 0xe74c3c }, abobora: { dias: 5, colhe: 1, cor: 0xf39c12 } };
+const RECEITAS = [
+  { n: 'Ovo frito', e: '🍳', ing: { ovo: 1 }, fome: 28, alegria: 4 },
+  { n: 'Arroz com feijão', e: '🍛', ing: { arroz: 1, feijao: 1 }, fome: 50, alegria: 6 },
+  { n: 'Omelete com tomate', e: '🥚', ing: { ovo: 2, tomate: 1 }, fome: 45, alegria: 10 },
+  { n: 'Salada colorida', e: '🥗', ing: { alface: 1, tomate: 1, cenoura: 1 }, fome: 32, alegria: 12 },
+  { n: 'Sopa de legumes', e: '🍲', ing: { cenoura: 1, abobora: 1, tomate: 1 }, fome: 62, alegria: 14 },
+  { n: 'Purê de abóbora', e: '🥣', ing: { abobora: 1, leite: 1 }, fome: 46, alegria: 10 },
+  { n: 'Suco de laranja', e: '🧃', ing: { laranja: 3 }, fome: 12, alegria: 12 } ];
+const LANCHES = { bolo: [30, 12], pao: [18, 2], leite: [12, 5], laranja: [10, 4], cenoura: [8, 1], tomate: [6, 1], alface: [4, 0] };
+const COMPRA = { arroz: 4, feijao: 4, pao: 3, leite: 3, ovo: 3, milho: 2, s_alface: 2, s_cenoura: 2, s_tomate: 3, s_abobora: 4 };
+const VENDA = { abobora: 9, tomate: 3, cenoura: 2, alface: 2, ovo: 2, laranja: 1 };
+
+const G = { dia: 1, hora: 7, moedas: 15, inv: {}, pratos: 0, cesto: 2, comedouro: 0.3, ovos: 1, laranjas: 2, cozinhou: false, banho: { lia: false, theo: false },
+  evento: null, diario: [], fim: false, mamaeEmCasa: false, estrelas: 0, colhidos: 0, ovosTotal: 0, tarefas: [], musica: true, dicaVista: {} };
+function novoInv() { return { arroz: 2, feijao: 2, ovo: 2, pao: 2, leite: 1, laranja: 0, bolo: 0, tomate: 1, cenoura: 0, alface: 0, abobora: 0, milho: 2, s_alface: 1, s_cenoura: 2, s_tomate: 1, s_abobora: 1 }; }
+G.inv = novoInv();
+
+// ---------- som ----------
+let AC = null, master = null, motor = null, motorG = null;
+function audio() { if (AC) { if (AC.state !== 'running') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.8; master.connect(AC.destination);
+  motor = AC.createOscillator(); motor.type = 'sawtooth'; motor.frequency.value = 62; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; motorG = AC.createGain(); motorG.gain.value = 0; motor.connect(f); f.connect(motorG); motorG.connect(master); motor.start(); } catch (e) {} }
+function tom(f, d = 0.15, tipo = 'sine', v = 0.12, atraso = 0, fim) { if (!AC) return; const t = AC.currentTime + atraso, o = AC.createOscillator(), g = AC.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (fim) o.frequency.exponentialRampToValueAtTime(fim, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05); }
+function ruido(d = 0.6, freq = 1200, v = 0.1, atraso = 0) { if (!AC) return; const t = AC.currentTime + atraso, b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = v; s.buffer = b; s.connect(f); f.connect(g); g.connect(master); s.start(t); }
+const SFX = {
+  pega: () => { tom(660, 0.1, 'triangle', 0.12); tom(990, 0.14, 'triangle', 0.1, 0.07); },
+  ok: () => { [523, 659, 784].forEach((f, i) => tom(f, 0.35, 'sine', 0.09, i * 0.06)); },
+  estrela: () => { [784, 988, 1175, 1568].forEach((f, i) => tom(f, 0.3, 'triangle', 0.08, i * 0.08)); },
+  agua: () => ruido(1.0, 2400, 0.12), varre: () => { ruido(0.25, 1800, 0.12); ruido(0.25, 1600, 0.1, 0.3); },
+  cozinha: () => ruido(1.6, 3500, 0.09), erro: () => tom(160, 0.25, 'square', 0.06),
+  galinha: () => { tom(900, 0.07, 'square', 0.04); tom(1200, 0.07, 'square', 0.04, 0.09); tom(800, 0.1, 'square', 0.04, 0.18); },
+  tel: () => { for (let i = 0; i < 6; i++) tom(i % 2 ? 640 : 800, 0.09, 'square', 0.05, i * 0.1); },
+  passo: () => ruido(0.08, 600, 0.03), chute: () => tom(140, 0.12, 'sine', 0.2, 0, 60),
+  pagina: () => ruido(0.35, 5000, 0.05), porta: () => { tom(220, 0.2, 'triangle', 0.08); tom(180, 0.25, 'triangle', 0.06, 0.12); } };
+// música calminha e passarinhos / grilos
+let notaT = 0; const ESCALA = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+function ambienteSom(dt) { if (!AC || !G.musica || estado !== 'jogo') return; notaT -= dt; if (notaT > 0) return; notaT = 0.55 + Math.random() * 0.5;
+  const noite = G.hora >= 19.5 || G.hora < 6; if (Math.random() < 0.55) tom(ESCALA[(Math.random() * ESCALA.length) | 0] / (noite ? 2 : 1), 1.4, 'sine', 0.025);
+  if (!noite && Math.random() < 0.12) { const b = 2400 + Math.random() * 1200; tom(b, 0.08, 'sine', 0.02, 0, b * 1.3); tom(b * 1.1, 0.08, 'sine', 0.02, 0.12, b * 1.4); }
+  if (noite && Math.random() < 0.35) for (let i = 0; i < 3; i++) tom(4200, 0.03, 'square', 0.006, i * 0.05); }
+
+// ---------- mensagens ----------
+function msg(t, dur = 3200) { const d = document.createElement('div'); d.className = 'cartao'; d.textContent = t; $('h-msgs').appendChild(d); while ($('h-msgs').children.length > 3) $('h-msgs').firstChild.remove(); setTimeout(() => { d.style.transition = 'opacity .5s'; d.style.opacity = 0; setTimeout(() => d.remove(), 500); }, dur); }
+
+// ---------- crianças ----------
+const KIDS = [
+  { id: 'lia', nome: 'Lia', cor: '#ff6b9d', m: criarPessoa({ tipo: 'menina', pele: 0xf3c89c, cabelo: 0x6b3e26, camisa: 0xff6b9d, calca: 0x6c5ce7, sapato: 0xffffff, x: -7.6, z: 0.3, escala: 0.92 }) },
+  { id: 'theo', nome: 'Theo', cor: '#3d8bfd', m: criarPessoa({ tipo: 'menino', pele: 0xf3c89c, cabelo: 0x2d1b12, camisa: 0x3d8bfd, calca: 0x2d3436, bone: 0xe74c3c, x: -7.6, z: 4.4, escala: 0.82 }) }];
+for (const k of KIDS) Object.assign(k, { fome: 75, energia: 90, higiene: 75, alegria: 65, dir: PI / 2, vel: 0, ferr: null, ocupado: 0, anim: '', ai: { estado: 'seguir', caminho: [], alvo: null, t: 0, tarefas: [], aviso: 0 } });
+let ativo = 0; const K = () => KIDS[ativo], OUTRO = () => KIDS[1 - ativo];
+const mamae = criarPessoa({ tipo: 'mae', pele: 0xf3c89c, cabelo: 0x5a3220, camisa: 0x2ecc71, calca: 0xf3c89c, vestido: true, sapato: 0x8e3b2b, x: 30, z: -4.7, escala: 1.12 }); mamae.g.visible = false;
+const cida = criarPessoa({ tipo: 'vovo', pele: 0xe8b98f, cabelo: 0x9e9e9e, camisa: 0x8e44ad, calca: 0xe8b98f, vestido: true, x: 25.7, z: -4.7, escala: 1.02 }); cida.g.rotation.y = -PI / 2;
+
+// ---------- ferramentas ----------
+function fazRegador() { const g = new THREE.Group(); cil(0.16, 0.18, 0.3, 0x27ae60, 0, 0.15, 0, g, 12); const b = cil(0.025, 0.035, 0.38, 0x27ae60, 0, 0.22, 0.2, g, 8); b.rotation.x = 1.0; const a = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 6, 12, PI), M(0x1e8449)); a.position.set(0, 0.3, -0.05); a.rotation.y = PI / 2; g.add(a); return g; }
+function fazVassoura() { const g = new THREE.Group(); cil(0.025, 0.025, 1.3, 0xd35400, 0, 0.65, 0, g, 6); const c = bx(0.36, 0.22, 0.1, 0xf1c40f, 0, 0.0, 0, g); return g; }
+function fazCortador() { const g = new THREE.Group(); bx(0.62, 0.28, 0.75, 0xe74c3c, 0, 0.26, 0, g); bx(0.4, 0.15, 0.4, 0x2d3436, 0, 0.47, 0, g); for (const [a, b] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) { const r = cil(0.1, 0.1, 0.06, 0x222222, a, 0.1, b, g, 10); r.rotation.z = PI / 2; }
+  const h1 = cil(0.02, 0.02, 1.0, 0x7f8c8d, -0.22, 0.65, -0.55, g, 6); h1.rotation.x = -0.7; const h2 = h1.clone(); h2.position.x = 0.22; g.add(h2); const h3 = cil(0.025, 0.025, 0.5, 0x2d3436, 0, 1.02, -0.88, g, 6); h3.rotation.z = PI / 2; return g; }
+const FERR = {
+  regador: { nome: 'Regador', e: '🚿', mesh: fazRegador(), x: -0.5, z: -9.9, agua: 3, max: 6 },
+  vassoura: { nome: 'Vassoura', e: '🧹', mesh: fazVassoura(), x: 3.7, z: 5.3 },
+  cortador: { nome: 'Cortador de grama', e: '🚜', mesh: fazCortador(), x: 12.3, z: -7.4 } };
+for (const f of Object.values(FERR)) { cena.add(f.mesh); f.mesh.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+function posicionarFerramentas() { for (const [id, f] of Object.entries(FERR)) { const dono = KIDS.find(k => k.ferr === id);
+  if (!dono) { if (f.mesh.parent !== cena) cena.add(f.mesh); f.mesh.position.set(f.x, 0, f.z); f.mesh.rotation.set(id === 'vassoura' ? 0.3 : 0, 0, 0); f.mesh.scale.setScalar(1); continue; }
+  if (id === 'cortador') { if (f.mesh.parent !== cena) cena.add(f.mesh); const p = dono.m.g.position; f.mesh.position.set(p.x + Math.sin(dono.dir) * 0.95, 0, p.z + Math.cos(dono.dir) * 0.95); f.mesh.rotation.set(0, dono.dir + PI, 0); }
+  else if (f.mesh.parent !== dono.m.mao) { dono.m.mao.add(f.mesh); f.mesh.position.set(0, id === 'vassoura' ? -0.55 : -0.12, id === 'vassoura' ? 0.1 : 0.05); f.mesh.rotation.set(id === 'vassoura' ? 0 : 0, 0, 0); f.mesh.scale.setScalar(0.85); } } }
+function pegarFerramenta(k, id) { if (k.ferr) soltarFerramenta(k); const dono = KIDS.find(x => x.ferr === id); if (dono) dono.ferr = null; k.ferr = id; SFX.pega(); msg(`${FERR[id].e} ${k.nome} pegou o ${FERR[id].nome.toLowerCase()}`); posicionarFerramentas(); }
+function soltarFerramenta(k) { if (!k.ferr) return; const f = FERR[k.ferr], p = k.m.g.position; f.x = p.x + Math.sin(k.dir) * 0.7; f.z = p.z + Math.cos(k.dir) * 0.7; k.ferr = null; k.m.segurando = false; posicionarFerramentas(); }
+
+// ---------- caminhos (A*) para o irmão andar sozinho ----------
+const GR = { x0: LOTE.x1, z0: LOTE.z1, s: 0.5, w: Math.round((LOTE.x2 - LOTE.x1) / 0.5), h: Math.round((LOTE.z2 - LOTE.z1) / 0.5) };
+GR.b = new Uint8Array(GR.w * GR.h); for (let j = 0; j < GR.h; j++) for (let i = 0; i < GR.w; i++) GR.b[j * GR.w + i] = livre(GR.x0 + (i + 0.5) * GR.s, GR.z0 + (j + 0.5) * GR.s, 0.3) ? 0 : 1;
+const celDe = (x, z) => [clamp(Math.floor((x - GR.x0) / GR.s), 0, GR.w - 1), clamp(Math.floor((z - GR.z0) / GR.s), 0, GR.h - 1)];
+function linhaLivre(a, b) { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.25); for (let i = 1; i < n; i++) { const t = i / n; if (!livre(lerp(a.x, b.x, t), lerp(a.z, b.z, t), 0.28)) return false; } return true; }
+function caminho(ax, az, bx2, bz2) {
+  let [si, sj] = celDe(ax, az), [ei, ej] = celDe(bx2, bz2); const W = GR.w, N = W * GR.h;
+  const achaLivre = (i, j) => { if (!GR.b[j * W + i]) return [i, j]; for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const x = i + di, y = j + dj; if (x >= 0 && y >= 0 && x < W && y < GR.h && !GR.b[y * W + x]) return [x, y]; } return [i, j]; };
+  [si, sj] = achaLivre(si, sj); [ei, ej] = achaLivre(ei, ej);
+  const gS = new Float32Array(N).fill(1e9), de = new Int32Array(N).fill(-1), fechado = new Uint8Array(N), heap = [];
+  const push = (n, f) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top[1]; };
+  const s = sj * W + si, e = ej * W + ei; gS[s] = 0; push(s, 0); let it = 0;
+  while (heap.length && it++ < 9000) { const c = pop(); if (c === e) break; if (fechado[c]) continue; fechado[c] = 1; const ci = c % W, cj = (c / W) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const x = ci + di, y = cj + dj; if (x < 0 || y < 0 || x >= W || y >= GR.h) continue; const n = y * W + x; if (GR.b[n] || fechado[n]) continue;
+      if (di && dj && (GR.b[cj * W + x] || GR.b[y * W + ci])) continue; const g2 = gS[c] + (di && dj ? 1.414 : 1); if (g2 < gS[n]) { gS[n] = g2; de[n] = c; push(n, g2 + Math.hypot(x - ei, y - ej)); } } }
+  if (de[e] < 0 && e !== s) return null;
+  const pts = []; for (let c = e; c !== -1 && c !== s; c = de[c]) pts.push({ x: GR.x0 + (c % W + 0.5) * GR.s, z: GR.z0 + (((c / W) | 0) + 0.5) * GR.s }); pts.reverse(); pts.push({ x: bx2, z: bz2 });
+  const lis = []; let a = { x: ax, z: az }; for (let i = 0; i < pts.length; i++) { if (i === pts.length - 1 || !linhaLivre(a, pts[i + 1])) { lis.push(pts[i]); a = pts[i]; } } return lis; }
+
+// ---------- relógio / dia ----------
+const hhmm = h => { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
+const noite = () => G.hora >= 19 || G.hora < 6;
+const totalInv = () => Object.values(G.inv).reduce((a, b) => a + b, 0);
+function mexer(k, campo, v) { k[campo] = clamp(k[campo] + v, 0, 100); }
+
+// ---------- tarefas do dia ----------
+const TAREFAS = {
+  horta: { t: '🌱 Regar a horta', ok: () => CANTEIROS.filter(c => c.tipo && !c.morto).every(c => c.agua > 0.6) },
+  vasos: { t: '🪴 Regar os vasos da sala', ok: () => VASOS.every(v => v.agua > 0.6) },
+  grama: { t: '🚜 Aparar a grama', ok: () => gramaBaixa() > 0.85 },
+  cozinhar: { t: '🍳 Cozinhar uma refeição', ok: () => G.cozinhou },
+  louca: { t: '🍽️ Lavar a louça', ok: () => G.cozinhou && G.pratos === 0 },
+  galinhas: { t: '🐔 Dar milho às galinhas', ok: () => G.comedouro > 0.6 },
+  varrer: { t: '🧹 Varrer a casa', ok: () => SUJEIRAS.length === 0 },
+  roupa: { t: '👕 Lavar a roupa', ok: () => G.cesto === 0 },
+  banho: { t: '🛁 Banho da Lia e do Theo', ok: () => G.banho.lia && G.banho.theo } };
+function escolherTarefas() { const t = ['horta', 'cozinhar', 'louca', 'galinhas', 'banho']; if (VASOS.some(v => v.agua < 0.6)) t.splice(1, 0, 'vasos'); if (gramaBaixa() < 0.85) t.splice(2, 0, 'grama'); if (SUJEIRAS.length) t.push('varrer'); if (G.cesto >= 3) t.push('roupa'); G.tarefas = t; G.feitas = {}; }
+
+// ---------- plantas: visual ----------
+function visualCanteiro(c) { const chave = c.morto ? 'morto' : c.tipo ? c.tipo + Math.min(3, Math.floor(c.cresc * 3 + (c.cresc >= 1 ? 1 : 0))) : 'vazio'; c.terra.material.color.setHex(c.agua > 0.4 ? 0x4e3420 : 0x8a6a48); if (c.vis === chave) return; c.vis = chave;
+  while (c.plantas.children.length) c.plantas.remove(c.plantas.children[0]); if (!c.tipo && !c.morto) return;
+  const fase = c.morto ? 1 : Math.min(3, Math.floor(c.cresc * 3 + (c.cresc >= 1 ? 1 : 0))), info = PLANTAS[c.tipo] || PLANTAS.alface;
+  for (let i = 0; i < 4; i++) { const x = (i % 2 - 0.5) * 0.8, z = ((i >> 1) - 0.5) * 0.8, g = grupo(x, 0, z, c.plantas);
+    if (c.morto) { const f = esf(0.15, 0x9c7a3c, 0, 0.1, 0, g, 6); f.scale.set(1, 0.5, 1); continue; }
+    if (fase === 0) { esf(0.06, 0x7bd15a, 0, 0.06, 0, g, 6); continue; }
+    const tam = fase === 1 ? 0.5 : fase === 2 ? 0.8 : 1;
+    if (c.tipo === 'alface') { const a = esf(0.24 * tam, 0x6ccf4a, 0, 0.16 * tam, 0, g, 10); a.scale.y = 0.75; if (fase === 3) esf(0.16, 0xa8e67a, 0, 0.26, 0, g, 8); }
+    if (c.tipo === 'cenoura') { for (let j = 0; j < 3; j++) { const f = cil(0.01, 0.03, 0.4 * tam, 0x2ecc71, (j - 1) * 0.05, 0.2 * tam, 0, g, 4); f.rotation.z = (j - 1) * 0.3; } if (fase === 3) { const ce = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 8), M(0xff8c1a)); ce.rotation.x = PI; ce.position.y = 0.04; g.add(ce); } }
+    if (c.tipo === 'tomate') { cil(0.02, 0.025, 0.7 * tam, 0x2e8b3a, 0, 0.35 * tam, 0, g, 5); for (let j = 0; j < 3; j++) esf(0.1 * tam, 0x3aa34c, Math.cos(j * 2) * 0.1, 0.4 * tam + j * 0.1, Math.sin(j * 2) * 0.1, g, 6); if (fase === 3) for (let j = 0; j < 3; j++) esf(0.075, 0xe74c3c, Math.cos(j * 2 + 1) * 0.15, 0.35 + j * 0.12, Math.sin(j * 2 + 1) * 0.15, g, 8); }
+    if (c.tipo === 'abobora') { for (let j = 0; j < 3; j++) { const f = esf(0.14 * tam, 0x3aa34c, Math.cos(j * 2) * 0.15, 0.08, Math.sin(j * 2) * 0.15, g, 6); f.scale.y = 0.5; } if (fase === 3 && i === 0) { const ab = esf(0.32, 0xf39c12, 0.4, 0.22, 0.4, c.plantas, 12); ab.scale.y = 0.75; cil(0.03, 0.03, 0.12, 0x6d4c41, 0.4, 0.5, 0.4, c.plantas, 5); } }
+  } }
+function visualVaso(v) { const a = v.agua; v.folhas.rotation.z = a > 0.3 ? 0 : 0.5; v.folhas.scale.setScalar(a > 0.3 ? 1 : 0.8); v.folhas.children.forEach(f => f.material === v.flor.material || f === v.flor ? 0 : f.material = M(a > 0.3 ? 0x2e8b3a : 0x8a9a3a)); v.flor.visible = a > 0.3; }
+function visualOvosLaranjas() { while (OBJ.ovos.children.length) OBJ.ovos.remove(OBJ.ovos.children[0]); for (let i = 0; i < Math.min(6, G.ovos); i++) { const o = esf(0.07, 0xfdf6e3, Math.cos(i * 1.2) * 0.15, 0.02, Math.sin(i * 1.2) * 0.15, OBJ.ovos, 8); o.scale.y = 1.3; }
+  while (OBJ.laranjasChao.children.length) OBJ.laranjasChao.remove(OBJ.laranjasChao.children[0]); for (let i = 0; i < Math.min(8, G.laranjas); i++) esf(0.12, 0xff9f1a, Math.cos(i * 2.3) * (1 + i % 3 * 0.3), 0.12, Math.sin(i * 2.3) * (1 + i % 3 * 0.3), OBJ.laranjasChao, 8);
+  OBJ.milho.visible = G.comedouro > 0.05; OBJ.milho.scale.x = Math.max(0.05, G.comedouro);
+  OBJ.roupas.forEach((r, i) => r.visible = i < G.cesto); desenharPratos(G.pratos); OBJ.bandeira.rotation.z = G.evento && G.evento.tipo === 'carta' ? -PI / 2 : 0; }
+function visualTudo() { CANTEIROS.forEach(visualCanteiro); VASOS.forEach(visualVaso); visualOvosLaranjas(); gramaTudo(); }
+
+// =====================================================================
+// HISTÓRIA
+// =====================================================================
+const EVENTOS = {
+  2: { tipo: 'radio', aviso: '📻 Tem notícia importante no rádio da cozinha!', tit: '📻 Rádio da Cidade', txt: '"Atenção, ouvintes! A tempestade de anteontem derrubou a PONTE DO RIO GRANDE. A estrada para a cidade está fechada e os telefones da região estão sem linha. As equipes já estão trabalhando."', ass: 'Lia e Theo se olharam: a vovó mora do outro lado do rio…' },
+  3: { tipo: 'telefone', aviso: '📞 O telefone da sala está tocando!', tit: '📞 Trim-trim!', txt: '"Alô? …Lia? Theo? …chhhhh… a ponte… chhh… eu estou bem, meus amores… chhhh… cuidem um do outro… chhhhh…"\n\nA ligação caiu.', ass: 'Mas era a voz da MAMÃE! ❤️' },
+  4: { tipo: 'cida', aviso: '👵 A Dona Cida, a vizinha, está chamando no portão!', tit: '👵 Dona Cida', txt: '"Meus queridos! Fiquei sabendo de tudo: a ponte caiu e a mãe de vocês ficou presa do outro lado, na casa da avó. Ela está bem, viu?\n\nEnquanto a ponte não fica pronta, eu ajudo. Tudo o que vocês plantarem e colherem, eu compro! E tomem 10 moedinhas para começar."', ass: '+10 moedas 🪙', efeito: () => { G.moedas += 10; } },
+  5: { tipo: 'carta', aviso: '📬 Chegou uma carta na caixa de correio!', tit: '💌 Carta da Mamãe', txt: 'Meus amores, Lia e Theo,\n\nO barquinho do correio vai levar esta carta. Estou na casa da vovó, presa porque a ponte caiu na tempestade. Os homens já começaram a consertar!\n\nEstou com tanta saudade… Mandei umas moedinhas. Reguem a horta, cuidem das galinhas e um do outro.', ass: 'Beijos, Mamãe ❤️  (+20 moedas)', efeito: () => { G.moedas += 20; } },
+  7: { tipo: 'radio', aviso: '📻 Notícias novas no rádio!', tit: '📻 Rádio da Cidade', txt: '"Boas notícias! A nova ponte do Rio Grande está ficando pronta mais rápido do que o esperado. Previsão: mais 5 dias!"', ass: 'Faltam só 5 dias! 🎉' },
+  9: { tipo: 'carta', aviso: '📬 Mais uma carta chegou!', tit: '💌 Carta da Vovó', txt: 'Queridos netinhos,\n\nA mãe de vocês fala de vocês o dia inteiro! Eu fiz um bolo de fubá e mandei junto com esta carta, para vocês lancharem.\n\nFaltam poucos dias. Sejam fortes!', ass: 'Vovó Zezé 🍰  (+2 bolos)', efeito: () => { G.inv.bolo += 2; } },
+  11: { tipo: 'telefone', aviso: '📞 O telefone está tocando de novo!', tit: '📞 Mamãe ao telefone!', txt: '"FILHOS! A linha voltou! A ponte ficou PRONTA! Amanhã de manhã, lá pelas 10 horas, eu chego em casa!\n\nEstou tão orgulhosa de vocês…"', ass: 'Amanhã a mamãe chega! Deixem a casa bem bonita! 🏡' },
+  12: { tipo: 'chegada' } };
+function eventoDoDia() { const e = EVENTOS[G.dia]; if (!e || G.fim) return; const novo = Object.assign({ dia: G.dia }, e); G.pend = G.pend || [];
+  if (G.evento && G.evento.tipo !== 'chegada') G.pend.push(novo); else G.evento = novo; if (G.evento.aviso) msg(G.evento.aviso, 6000); }
+function proximoEvento() { G.pend = G.pend || []; if (!G.evento && G.pend.length) { G.evento = G.pend.shift(); if (G.evento.aviso) setTimeout(() => msg(G.evento ? G.evento.aviso : '', 6000), 1500); } }
+function lerEvento() { const e = G.evento; if (!e) return; G.evento = null; if (e.efeito) e.efeito(); G.diario.push({ dia: e.dia, tit: e.tit, txt: e.txt, ass: e.ass }); mostrarHistoria(e.tit, e.txt, e.ass, proximoEvento); SFX.pagina(); visualOvosLaranjas(); salvar(); }
+let historiaFim = null;
+function mostrarHistoria(tit, txt, ass, depois) { $('hi-tit').textContent = tit; $('hi-txt').textContent = txt; $('hi-ass').textContent = ass || ''; $('historia').hidden = false; estadoAntes = estado === 'historia' ? estadoAntes : estado; estado = 'historia'; historiaFim = depois || null; }
+function fecharHistoria() { $('historia').hidden = true; estado = estadoAntes === 'historia' ? 'jogo' : estadoAntes || 'jogo'; const f = historiaFim; historiaFim = null; if (f) f(); }
+let estadoAntes = 'jogo';
+const INTRO = ['Era uma vez dois irmãos', 'Ontem de manhã, a mamãe foi de carro visitar a vovó, do outro lado do Rio Grande.\nAntes de sair, ela disse: "Volto antes do jantar!"\n\nMas a noite chegou… e a mamãe não voltou.\n\nHoje, a Lia e o Theo acordaram sozinhos em casa.', 'Encontraram um bilhete preso na geladeira 👉'];
+const BILHETE = ['📝 Bilhete da Mamãe', 'Lia e Theo,\n\nVou ver a vovó e volto logo. Enquanto isso:\n• reguem a horta e os vasinhos\n• deem milho para as galinhas\n• comam direitinho e tomem banho\n• e cuidem um do outro!', 'Amo vocês, Mamãe ❤️'];
+
+// ---------- chegada da mamãe (final) ----------
+let chegada = null;
+function iniciarChegada() { G.evento = null; mamae.g.visible = true; mamae.g.position.set(27, 0, -4.7); chegada = { t: 0, fase: 0 }; msg('🚗 Um carro parou na frente de casa…', 5000); SFX.porta(); }
+function atualizaChegada(dt) { if (!chegada) return; chegada.t += dt; const p = mamae.g.position, alvo = K().m.g.position;
+  if (chegada.fase === 0) { const dx = (chegada.t < 2 ? 23.2 : alvo.x) - p.x, dz = (chegada.t < 2 ? -4.7 : alvo.z) - p.z, d = Math.hypot(dx, dz);
+    if (chegada.t < 2.2) { p.x = lerp(27, 23.1, Math.min(1, chegada.t / 2)); mamae.g.rotation.y = -PI / 2; animarAndar(mamae, 1.5, dt); if (chegada.t > 1.9) { OBJ.portao.rotation.y = -1.4; } return; }
+    if (d > 1.2) { const v = 2.6; const nx = p.x + dx / d * v * dt, nz = p.z + dz / d * v * dt; p.x = nx; p.z = nz; mamae.g.rotation.y = Math.atan2(dx, dz); animarAndar(mamae, v, dt); }
+    else { chegada.fase = 1; chegada.t = 0; SFX.estrela(); msg('❤️ MAMÃE!!!', 4000); for (const k of KIDS) { k.alegria = 100; } } }
+  else if (chegada.fase === 1) { mamae.bracoE.rotation.x = mamae.bracoD.rotation.x = -1.4; mamae.corpo.rotation.x = 0.15; if (chegada.t > 2.5) { chegada = null; mamae.corpo.rotation.x = 0; mamae.bracoE.rotation.x = mamae.bracoD.rotation.x = 0; OBJ.portao.rotation.y = 0; G.fim = true; G.mamaeEmCasa = true; mostrarFinal(); } } }
+function mostrarFinal() { const t = `Depois de ${G.dia} dias cuidando da casa sozinhos, a mamãe voltou!\n\nEla abraçou os dois bem forte e olhou em volta: a casa, a horta, as galinhas…\n"Vocês cuidaram de tudo. Estou muito orgulhosa!"\n\n⭐ Estrelas das tarefas: ${G.estrelas}\n🥕 Verduras colhidas: ${G.colhidos}\n🥚 Ovos recolhidos: ${G.ovosTotal}\n🪙 Moedas guardadas: ${G.moedas}`;
+  mostrarHistoria('🏡 A MAMÃE VOLTOU!', t, 'FIM 💖  — continue jogando: agora a mamãe também mora aqui!', () => { msg('A mamãe está em casa. Continue cuidando da casa com ela!', 5000); salvar(); }); }
+// mamãe em casa depois do final: passeia pela sala e pela cozinha
+let mamaeAlvo = null, mamaeT = 0;
+function atualizaMamae(dt) { if (!G.mamaeEmCasa || chegada) return; mamaeT -= dt; const p = mamae.g.position;
+  if (!mamaeAlvo || mamaeT <= 0) { const pts = [[-5.2, -2.2], [-6, -6.6], [4, -6.2], [6, -3.5], [-8, -12], [-6, 2.5]]; const q = pts[(Math.random() * pts.length) | 0]; mamaeAlvo = caminho(p.x, p.z, q[0], q[1]) || []; mamaeT = 14; }
+  const a = mamaeAlvo[0]; if (!a) return; const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz); if (d < 0.2) { mamaeAlvo.shift(); return; } p.x += dx / d * 1.8 * dt; p.z += dz / d * 1.8 * dt; mamae.g.rotation.y = Math.atan2(dx, dz); animarAndar(mamae, 1.8, dt); }
+
+// =====================================================================
+// NOVO DIA, DORMIR, DESMAIOS
+// =====================================================================
+let fadeOcupado = false;
+function fade(texto, meio, dur = 1400) { if (fadeOcupado) return; fadeOcupado = true; const f = $('fade'); f.textContent = texto || ''; f.classList.add('on'); setTimeout(() => { try { meio && meio(); } catch (e) { console.error(e); } setTimeout(() => { f.classList.remove('on'); fadeOcupado = false; }, dur); }, 850); }
+function novoDia() {
+  // estrelas pelas tarefas de ontem
+  const feitas = G.tarefas.filter(t => TAREFAS[t].ok()).length; G.estrelas += feitas;
+  G.dia++; G.hora = 6.75; G.cozinhou = false; G.banho = { lia: false, theo: false };
+  for (const k of KIDS) { k.energia = 100; mexer(k, 'fome', -14); mexer(k, 'higiene', -10); mexer(k, 'alegria', feitas * 2 - 4); k.ocupado = 0; k.anim = ''; }
+  for (let i = 0; i < GRAMA.h.length; i++) GRAMA.h[i] = Math.min(1, GRAMA.h[i] + rnd(0.05, 0.09));
+  for (const c of CANTEIROS) { if (!c.tipo || c.morto) { c.agua = Math.max(0, c.agua - 0.5); continue; } if (c.agua > 0.25) { c.cresc = Math.min(1, c.cresc + 1 / PLANTAS[c.tipo].dias); c.seco = 0; } else if (c.cresc < 1) { c.seco++; if (c.seco >= 2) c.morto = true; } c.agua = Math.max(0, c.agua - 0.55); }
+  for (const v of VASOS) v.agua = Math.max(0, v.agua - 0.4);
+  if (G.comedouro > 0.15) { G.ovos = Math.min(6, G.ovos + 2); G.comedouro = Math.max(0, G.comedouro - 0.5); } else msg('🐔 As galinhas estão com fome: sem milho, sem ovos!', 5000);
+  G.laranjas = Math.min(8, G.laranjas + 2); G.cesto = Math.min(5, G.cesto + 2); for (let i = 0; i < 2; i++) novaSujeira();
+  escolherTarefas(); visualTudo(); posicionarKidsNaCama(false);
+  msg(`☀️ Bom dia! Dia ${G.dia}` + (feitas ? `  ·  ⭐ +${feitas} estrelas de ontem` : ''), 5000); if (feitas) SFX.estrela();
+  eventoDoDia(); if (G.evento && G.evento.tipo === 'chegada') msg('🏡 A mamãe chega hoje às 10 horas!', 6000); salvar(); }
+function posicionarKidsNaCama(dormindo) { KIDS[0].m.g.position.set(-7.9, 0, 0.3); KIDS[1].m.g.position.set(-7.9, 0, 4.4); for (const k of KIDS) { k.dir = -PI / 2; k.ai.caminho = []; k.ai.tarefas = []; k.ai.estado = 'seguir'; k.m.g.rotation.set(0, k.dir, 0); } }
+function dormir() { fade('💤 Boa noite, Lia e Theo…', () => { for (const k of KIDS) if (k.ferr === 'cortador') soltarFerramenta(k); novoDia(); }, 1600); }
+function cochilar(k) { fade(`😴 ${k.nome} tirou um cochilo…`, () => { G.hora += 2; mexer(k, 'energia', 45); mexer(k, 'fome', -6); }); }
+function desmaio(k, motivo) { fade(motivo === 'fome' ? `😵 ${k.nome} ficou fraco de fome…` : `😴 ${k.nome} dormiu de cansaço…`, () => {
+  if (motivo === 'fome') { G.hora += 2; for (const c of KIDS) c.fome = Math.max(c.fome, 55); G.moedas = Math.max(0, G.moedas - 5); msg('👵 A Dona Cida ouviu e trouxe uma sopa quentinha. Não esqueçam de comer!', 6000); }
+  else { G.hora += 4; k.energia = 60; } }); }
+
+// =====================================================================
+// PAINÉIS (geladeira, fogão, loja, sementes, despensa, diário)
+// =====================================================================
+let painelAcoes = {};
+function abrirPainel(tit, html, acoes) { $('p-tit').textContent = tit; $('p-corpo').innerHTML = html; painelAcoes = acoes || {}; $('painel').hidden = false; if (estado === 'jogo') estado = 'painel'; focoInicial(); }
+function fecharPainel() { $('painel').hidden = true; cozinhaMini = null; if (estado === 'painel') estado = 'jogo'; }
+$('p-corpo').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && painelAcoes[b.dataset.a]) painelAcoes[b.dataset.a](b.dataset.v); });
+$('p-fechar').addEventListener('click', () => fecharPainel());
+const op = (a, v, em, tit, sub, ok = true) => `<button class="op" type="button" data-a="${a}" data-v="${v}" ${ok ? '' : 'disabled'}><span class="em">${em}</span>${tit}<small>${sub}</small></button>`;
+const invLista = () => `<div class="inv">${Object.entries(G.inv).filter(([, n]) => n > 0).map(([id, n]) => `<span>${ITENS[id][1]} ${ITENS[id][0]}: ${n}</span>`).join('') || '<span>Nada… 😟</span>'}</div>`;
+function painelGeladeira() { const k = K(); abrirPainel(`🧊 Geladeira · ${k.nome} está com ${Math.round(k.fome)}% de barriga cheia`, `<p>Escolha um lanche rápido para o(a) ${k.nome}. Para matar a fome de verdade, cozinhe no fogão!</p><div class="grade">${Object.entries(LANCHES).map(([id, [f, a]]) => op('come', id, ITENS[id][1], ITENS[id][0], `tem ${G.inv[id]} · +${f} barriga${a ? ' · +' + a + ' alegria' : ''}`, G.inv[id] > 0)).join('')}</div>`,
+    { come: id => { G.inv[id]--; const [f, a] = LANCHES[id]; mexer(k, 'fome', f); mexer(k, 'alegria', a); SFX.pega(); msg(`😋 ${k.nome} comeu ${ITENS[id][0].toLowerCase()}`); if (Math.random() < 0.3) novaSujeira(k.m.g.position.x + rnd(-1, 1), k.m.g.position.z + rnd(-1, 1)); painelGeladeira(); } }); }
+let cozinhaMini = null;
+function painelFogao() { if (G.pratos >= 6) { abrirPainel('🍳 Fogão', '<p>Não tem mais prato limpo! 🍽️ Lave a louça na pia primeiro.</p>'); return; }
+  abrirPainel('🍳 Fogão · o que vamos cozinhar?', `<p>A comida dá para os dois irmãos. Escolha a receita:</p><div class="grade">${RECEITAS.map((r, i) => { const tem = Object.entries(r.ing).every(([id, n]) => G.inv[id] >= n); return op('rec', i, r.e, r.n, Object.entries(r.ing).map(([id, n]) => `${ITENS[id][1]}×${n}`).join(' ') + ` · +${r.fome} barriga`, tem); }).join('')}</div>`,
+    { rec: i => iniciarCozinha(RECEITAS[i]) }); }
+function iniciarCozinha(r) { for (const [id, n] of Object.entries(r.ing)) G.inv[id] -= n; SFX.cozinha(); OBJ.fogo.intensity = 2;
+  $('p-tit').textContent = `${r.e} Cozinhando: ${r.n}`; $('p-corpo').innerHTML = `<div id="cozinha-mini"><p>Aperte <b>✕ / ESPAÇO</b> (ou o botão) quando a setinha estiver no <b style="color:#27ae60">VERDE</b> para a comida ficar no ponto!</p><div id="cz-barra"><div id="cz-zona"></div><div id="cz-agulha"></div></div><div class="linha"><button class="bt principal" type="button" data-a="mexe">🥄 AGORA!</button></div></div>`;
+  const z0 = rnd(0.25, 0.6); $('cz-zona').style.left = z0 * 100 + '%'; $('cz-zona').style.width = '20%'; cozinhaMini = { r, z0, t: 0, feito: false }; painelAcoes = { mexe: () => terminarCozinha() }; focoInicial(); }
+function terminarCozinha() { const c = cozinhaMini; if (!c || c.feito) return; c.feito = true; const pos = posAgulha(c.t), ponto = pos >= c.z0 && pos <= c.z0 + 0.2; OBJ.fogo.intensity = 0;
+  const extra = ponto ? 1.25 : 1; for (const k of KIDS) { mexer(k, 'fome', c.r.fome * extra); mexer(k, 'alegria', c.r.alegria + (ponto ? 8 : 0)); }
+  G.cozinhou = true; G.pratos += 2; desenharPratos(G.pratos); if (Math.random() < 0.6) novaSujeira(rnd(-6.5, -4), rnd(-4.6, -2.6)); G.hora += 0.4;
+  if (ponto) SFX.ok(); $('p-corpo').innerHTML = `<p style="font-size:20px;text-align:center">${ponto ? '🤩 Ficou DELICIOSO! No ponto certinho!' : '🙂 Passou um pouquinho do ponto, mas ficou gostoso.'}</p><p style="text-align:center">A Lia e o Theo comeram juntos na mesa: ${c.r.e} ${c.r.n}. (+${Math.round(c.r.fome * extra)} barriga cada)</p><p style="text-align:center;color:#8a6a55">Agora tem louça suja na pia 🍽️</p>`; cozinhaMini = null; focoInicial(); }
+const posAgulha = t => (Math.sin(t * 2.6 - PI / 2) + 1) / 2;
+function painelSementes(c) { abrirPainel('🌱 O que plantar neste canteiro?', `<div class="grade">${Object.keys(PLANTAS).map(p => op('pl', p, ITENS[p][1], ITENS[p][0], `sementes: ${G.inv['s_' + p]} · pronto em ${PLANTAS[p].dias} dias · dá ${PLANTAS[p].colhe}`, G.inv['s_' + p] > 0)).join('')}</div><p>Sem sementes? A Dona Cida vende no portão (das 8h às 18h).</p>`,
+    { pl: p => { G.inv['s_' + p]--; Object.assign(c, { tipo: p, cresc: 0, seco: 0, morto: false }); c.vis = ''; visualCanteiro(c); SFX.pega(); msg(`🌱 Plantou ${ITENS[p][0].toLowerCase()}! Não esqueça de regar todo dia.`); fecharPainel(); } }); }
+function painelLoja(aba = 'comprar') { const comprar = aba === 'comprar';
+  abrirPainel(`👵 Banquinha da Dona Cida · 🪙 ${G.moedas}`, `<div class="linha"><button class="bt ${comprar ? 'principal' : ''}" type="button" data-a="aba" data-v="comprar">🛒 Comprar</button><button class="bt ${comprar ? '' : 'principal'}" type="button" data-a="aba" data-v="vender">💰 Vender</button></div>
+    <div class="grade">${comprar ? Object.entries(COMPRA).map(([id, p]) => op('compra', id, ITENS[id][1], ITENS[id][0], `🪙 ${p} · você tem ${G.inv[id]}`, G.moedas >= p)).join('') : Object.entries(VENDA).map(([id, p]) => op('vende', id, ITENS[id][1], ITENS[id][0], `+🪙 ${p} · você tem ${G.inv[id]}`, G.inv[id] > 0)).join('')}</div>`,
+    { aba: a => painelLoja(a), compra: id => { G.moedas -= COMPRA[id]; G.inv[id]++; SFX.pega(); painelLoja('comprar'); }, vende: id => { G.inv[id]--; G.moedas += VENDA[id]; SFX.pega(); painelLoja('vender'); } }); }
+function painelDespensa() { abrirPainel('🗄️ Despensa e mochila', `${invLista()}<p>🪙 Moedas: <b>${G.moedas}</b> · ⭐ Estrelas: <b>${G.estrelas}</b> · 🥕 Colhidos: <b>${G.colhidos}</b></p>`); }
+function painelDiario() { abrirPainel('📔 Diário dos irmãos', G.diario.length ? G.diario.map(d => `<p><b>Dia ${d.dia} · ${d.tit}</b><br>${d.txt.replace(/\n/g, '<br>')}<br><i>${d.ass || ''}</i></p>`).join('<hr>') : '<p>Ainda não descobriram nada… Fiquem de olho no rádio, no telefone e na caixa de correio!</p>'); }
+function painelIrmao() { const o = OUTRO(); abrirPainel(`🤝 Pedir ajuda para o(a) ${o.nome}`, `<p>${o.nome} pode fazer algumas tarefas sozinho(a) enquanto você faz outras!</p><div class="grade">
+    ${op('t', 'seguir', '🚶', 'Me siga', 'anda junto com você')}${op('t', 'ficar', '✋', 'Fique aqui', 'espera parado(a)')}
+    ${op('t', 'vasos', '🪴', 'Regar os vasos', 'os 3 vasos da sala')}${op('t', 'varrer', '🧹', 'Varrer a casa', `${SUJEIRAS.length} sujeiras`, SUJEIRAS.length > 0)}
+    ${op('t', 'louca', '🍽️', 'Lavar a louça', `${G.pratos} pratos`, G.pratos > 0)}${op('t', 'galinhas', '🐔', 'Cuidar das galinhas', 'põe milho e pega ovos')}
+    ${op('t', 'colher', '🍊', 'Pegar laranjas', `${G.laranjas} no chão`, G.laranjas > 0)}${op('t', 'roupa', '👕', 'Lavar a roupa', `${G.cesto} no cesto`, G.cesto > 0)}</div>`,
+    { t: t => { darTarefa(o, t); fecharPainel(); } }); }
+
+// =====================================================================
+// IRMÃO AUTOMÁTICO
+// =====================================================================
+function darTarefa(k, t) { const ai = k.ai; ai.tarefas = []; ai.caminho = []; ai.estado = t === 'ficar' ? 'parado' : 'seguir';
+  const passo = (x, z, dur, fim, txt) => ai.tarefas.push({ x, z, dur, fim, txt });
+  if (t === 'vasos') VASOS.forEach(v => passo(v.g.position.x, v.g.position.z + (v.g.position.z < -7 ? 0.8 : -0.8), 1.2, () => { v.agua = 1; visualVaso(v); SFX.agua(); }));
+  if (t === 'varrer') [...SUJEIRAS].forEach(s => passo(s.position.x, s.position.z, 1.4, () => { if (SUJEIRAS.includes(s)) { tirarSujeira(s); SFX.varre(); } }));
+  if (t === 'louca') passo(-8.4, -6.8, 3, () => { G.pratos = 0; desenharPratos(0); SFX.agua(); });
+  if (t === 'galinhas') { passo(14.2, -16.0, 1.2, () => { if (G.inv.milho > 0 && G.comedouro < 0.9) { G.inv.milho--; G.comedouro = 1; SFX.galinha(); } else if (!G.inv.milho) msg(`🌽 ${k.nome}: "Acabou o milho! Compra com a Dona Cida?"`); visualOvosLaranjas(); });
+    passo(18.6, -17.3, 1, () => { if (G.ovos) { G.inv.ovo += G.ovos; G.ovosTotal += G.ovos; msg(`🥚 ${k.nome} pegou ${G.ovos} ovos`); G.ovos = 0; visualOvosLaranjas(); } }); }
+  if (t === 'colher') passo(8, -15.8, 1.2, () => { G.inv.laranja += G.laranjas; msg(`🍊 ${k.nome} pegou ${G.laranjas} laranjas`); G.laranjas = 0; visualOvosLaranjas(); });
+  if (t === 'roupa') passo(9.4, 4.5, 2.5, () => { G.cesto = 0; visualOvosLaranjas(); SFX.agua(); });
+  if (ai.tarefas.length) { ai.estado = 'tarefa'; msg(`👍 ${k.nome}: "Pode deixar comigo!"`); } }
+function necessidadeIA(k) { const ai = k.ai; if (ai.estado === 'tarefa' || k.ocupado > 0) return; if (performance.now() < ai.aviso) return;
+  const passo = (x, z, dur, fim, txt) => { ai.tarefas = [{ x, z, dur, fim, txt }]; ai.estado = 'tarefa'; ai.caminho = []; ai.voltar = true; };
+  if (k.fome < 30) { const id = ['bolo', 'pao', 'leite', 'laranja', 'cenoura', 'tomate'].find(i => G.inv[i] > 0);
+    if (id) { passo(-8.9, -5.1, 1.5, () => { if (G.inv[id] > 0) { G.inv[id]--; mexer(k, 'fome', LANCHES[id][0]); msg(`😋 ${k.nome} pegou ${ITENS[id][0].toLowerCase()} na geladeira`); } }); return; }
+    msg(`😢 ${k.nome}: "Estou com fome e não tem lanche! Cozinha alguma coisa?"`, 4500); ai.aviso = performance.now() + 40000; return; }
+  if (k.higiene < 28) { passo(-1.1, 4.9, 3, () => { k.higiene = 100; G.banho[k.id] = true; msg(`🛁 ${k.nome} tomou banho sozinho(a)!`); }); return; }
+  if (k.energia < 20) { passo(-7.9, k.id === 'lia' ? 0.3 : 4.4, 6, () => { mexer(k, 'energia', 40); msg(`😴 ${k.nome} tirou um cochilo`); }); return; }
+  if (k.alegria < 30) { passo(4, -6.4, 5, () => { mexer(k, 'alegria', 25); msg(`📺 ${k.nome} assistiu desenho e ficou feliz`); }); return; } }
+function andarPara(k, x, z, dt, vel = 3) { const ai = k.ai, p = k.m.g.position;
+  if (!ai.caminho.length || !ai.alvo || Math.hypot(ai.alvo.x - x, ai.alvo.z - z) > 1) { ai.caminho = caminho(p.x, p.z, x, z) || [{ x, z }]; ai.alvo = { x, z }; }
+  const a = ai.caminho[0]; if (!a) return true; const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
+  if (d < 0.25) { ai.caminho.shift(); return !ai.caminho.length; }
+  const v = Math.min(vel, d / dt); p.x += dx / d * v * dt; p.z += dz / d * v * dt; resolverColisao(p); k.dir = viraPara(k.dir, Math.atan2(dx, dz), dt * 10); k.vel = v; return false; }
+const viraPara = (a, b, t) => { let d = ((b - a + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI; return a + clamp(d, -t, t); };
+function atualizaIA(k, dt) { const ai = k.ai, p = k.m.g.position, alvo = K().m.g.position; k.vel = 0; if (k.ocupado > 0) { k.ocupado -= dt; return; }
+  necessidadeIA(k);
+  if (ai.estado === 'tarefa') { const t = ai.tarefas[0]; if (!t) { ai.estado = 'seguir'; if (!ai.voltar) msg(`✅ ${k.nome}: "Terminei!"`); ai.voltar = false; SFX.ok(); return; }
+    if (andarPara(k, t.x, t.z, dt, 3.4)) { k.ocupado = t.dur; k.anim = 'trabalhar'; ai.tarefas.shift(); ai.caminho = []; setTimeout(() => { try { t.fim(); } catch (e) {} k.anim = ''; }, t.dur * 1000); } return; }
+  if (ai.estado === 'parado') return;
+  const d = Math.hypot(alvo.x - p.x, alvo.z - p.z); if (d > 2.6) { ai.t -= dt; if (ai.t <= 0 || !ai.caminho.length) { ai.caminho = caminho(p.x, p.z, alvo.x, alvo.z) || []; ai.t = 1.4; ai.alvo = { x: alvo.x, z: alvo.z }; }
+    const a = ai.caminho[0]; if (a) { const dx = a.x - p.x, dz = a.z - p.z, dd = Math.hypot(dx, dz); if (dd < 0.3) ai.caminho.shift(); else { const v = d > 6 ? 4.6 : 3.2; p.x += dx / dd * v * dt; p.z += dz / dd * v * dt; resolverColisao(p); k.dir = viraPara(k.dir, Math.atan2(dx, dz), dt * 10); k.vel = v; } } }
+  else k.dir = viraPara(k.dir, Math.atan2(alvo.x - p.x, alvo.z - p.z), dt * 3); }
+
+// =====================================================================
+// INTERAÇÕES
+// =====================================================================
+const temRegador = k => k.ferr === 'regador', aguaRegador = () => FERR.regador.agua;
+function regar(k, alvo, cb) { if (aguaRegador() <= 0) { msg('🚿 O regador está vazio! Encha na torneira do quintal ou na pia.'); SFX.erro(); return; } FERR.regador.agua--; SFX.agua(); cb(); }
+const INTER = [
+  { x: -9.55, z: -5.1, r: 1.4, nome: () => '🧊 Abrir a geladeira', faz: painelGeladeira },
+  { x: -5.9, z: -7.6, r: 1.3, nome: () => '🍳 Cozinhar no fogão', faz: painelFogao },
+  { x: -8.6, z: -7.6, r: 1.2, nome: k => temRegador(k) && aguaRegador() < FERR.regador.max ? '🚿 Encher o regador' : G.pratos ? `🍽️ Lavar a louça (${G.pratos})` : null, segurar: k => temRegador(k) && aguaRegador() < FERR.regador.max ? 1 : 2.2,
+    faz: k => { if (temRegador(k) && aguaRegador() < FERR.regador.max) { FERR.regador.agua = FERR.regador.max; SFX.agua(); msg('🚿 Regador cheio!'); } else { G.pratos = 0; desenharPratos(0); SFX.agua(); msg('✨ Louça limpinha!'); mexer(k, 'higiene', -3); } } },
+  { x: -9.6, z: -2.4, r: 1.2, nome: () => '🗄️ Ver a despensa', faz: painelDespensa },
+  { x: -9.3, z: -7.6, r: 1.0, nome: () => G.evento && G.evento.tipo === 'radio' ? '📻 Ouvir as notícias!' : '📻 Ligar o rádio', faz: k => { if (G.evento && G.evento.tipo === 'radio') return lerEvento(); G.musica = !G.musica; msg(G.musica ? '🎶 Rádio ligado: musiquinha tocando' : '🔇 Rádio desligado'); mexer(k, 'alegria', 3); } },
+  { x: 9.3, z: -7.4, r: 1.3, nome: () => G.evento && G.evento.tipo === 'telefone' ? '📞 ATENDER O TELEFONE!' : '☎️ Ligar para a mamãe', faz: () => { if (G.evento && G.evento.tipo === 'telefone') return lerEvento(); if (G.fim) msg('☎️ A mamãe está aqui em casa! 😄'); else msg('☎️ …tuuu… tuuu… A linha está muda. 😢'); } },
+  { x: 4, z: -6.6, r: 1.8, nome: () => '📺 Assistir TV no sofá', faz: k => fade(`📺 ${k.nome} assistiu desenho animado…`, () => { G.hora += 1; mexer(k, 'alegria', 28); mexer(k, 'energia', -3); mexer(k, 'fome', -4); }) },
+  ...VASOS.map(v => ({ x: v.g.position.x, z: v.g.position.z, r: 1.1, nome: k => temRegador(k) ? (v.agua < 0.95 ? '💧 Regar o vaso' : '🪴 Vaso já regado') : v.agua < 0.6 ? '🪴 O vaso tem sede (pegue o regador)' : null, segurar: k => temRegador(k) && v.agua < 0.95 ? 0.7 : 0, faz: k => { if (temRegador(k) && v.agua < 0.95) regar(k, v, () => { v.agua = 1; visualVaso(v); }); } })),
+  ...[[OBJ.camaLia, 'lia'], [OBJ.camaTheo, 'theo']].map(([c]) => ({ x: c.position.x, z: c.position.z, r: 1.6, nome: k => G.hora >= 19.5 || G.hora < 5 ? '🛏️ Dormir (até amanhã)' : k.energia < 55 ? '😴 Tirar um cochilo' : '🛏️ Ainda não estou com sono', faz: k => { if (G.hora >= 19.5 || G.hora < 5) dormir(); else if (k.energia < 55) cochilar(k); } })),
+  { x: -5.6, z: 0, r: 1.2, nome: () => '🧸 Brincar com os brinquedos', segurar: () => 1.5, faz: k => { mexer(k, 'alegria', 15); G.hora += 0.3; SFX.ok(); msg(`🧸 ${k.nome} brincou e ficou feliz!`); } },
+  { x: -1.1, z: 5.1, r: 1.3, nome: () => '🛁 Tomar banho', segurar: () => 2.4, faz: k => { k.higiene = 100; G.banho[k.id] = true; SFX.ok(); msg(`🫧 ${k.nome} está cheirosinho(a)!`); }, durante: on => { OBJ.agua.visible = on; } },
+  { x: 2.3, z: -0.55, r: 1.0, nome: () => '🪥 Escovar os dentes', segurar: () => 1.2, faz: k => { mexer(k, 'higiene', 12); msg('🪥 Dentes brilhando!'); } },
+  { x: 9.4, z: 5.3, r: 1.2, nome: () => G.cesto ? `👕 Lavar a roupa (${G.cesto})` : '🧺 Não tem roupa suja', segurar: () => G.cesto ? 2 : 0, faz: () => { if (!G.cesto) return; G.cesto = 0; visualOvosLaranjas(); SFX.agua(); msg('👕 Roupa lavada e cheirosa!'); } },
+  { x: -1.2, z: -9.3, r: 1.3, nome: k => temRegador(k) ? (aguaRegador() < FERR.regador.max ? '🚿 Encher o regador' : '🚿 Regador já está cheio') : '🚰 Torneira (pegue o regador ao lado)', segurar: k => temRegador(k) && aguaRegador() < FERR.regador.max ? 1 : 0, faz: k => { if (temRegador(k)) { FERR.regador.agua = FERR.regador.max; SFX.agua(); msg('🚿 Regador cheio! (6 regadas)'); } } },
+  ...CANTEIROS.map(c => ({ x: c.x, z: c.z, r: 1.45, nome: k => { if (c.morto) return '🥀 Limpar a planta seca'; if (!c.tipo) return '🌱 Plantar uma semente'; const n = ITENS[c.tipo][0]; if (c.cresc >= 1) return `🧺 Colher ${n.toLowerCase()}!`; if (temRegador(k) && c.agua < 0.95) return `💧 Regar ${n.toLowerCase()}`; return `${ITENS[c.tipo][1]} ${n}: ${Math.round(c.cresc * 100)}% · ${c.agua > 0.6 ? 'regado' : c.agua > 0.25 ? 'com sede' : 'SECO!'}`; },
+    segurar: k => c.morto ? 1 : c.tipo && c.cresc < 1 && temRegador(k) && c.agua < 0.95 ? 0.7 : 0,
+    faz: k => { if (c.morto) { Object.assign(c, { tipo: null, morto: false, cresc: 0 }); visualCanteiro(c); return; } if (!c.tipo) return painelSementes(c);
+      if (c.cresc >= 1) { const n = PLANTAS[c.tipo].colhe; G.inv[c.tipo] += n; G.colhidos += n; msg(`🧺 Colheu ${n} ${ITENS[c.tipo][0].toLowerCase()}! ${ITENS[c.tipo][1]}`); SFX.ok(); mexer(k, 'alegria', 6); c.tipo = null; c.cresc = 0; visualCanteiro(c); return; }
+      if (temRegador(k) && c.agua < 0.95) regar(k, c, () => { c.agua = 1; visualCanteiro(c); }); } })),
+  { x: 14.2, z: -16.8, r: 1.4, nome: () => G.comedouro > 0.9 ? '🌽 Comedouro cheio' : G.inv.milho ? '🌽 Pôr milho para as galinhas' : '🌽 Sem milho (compre com a Dona Cida)', faz: () => { if (G.comedouro > 0.9 || !G.inv.milho) return; G.inv.milho--; G.comedouro = 1; visualOvosLaranjas(); SFX.galinha(); msg('🐔 Có-có-có! As galinhas adoraram!'); } },
+  { x: 18.6, z: -18.2, r: 1.4, nome: () => G.ovos ? `🥚 Pegar os ovos (${G.ovos})` : '🪺 Ninho vazio', faz: () => { if (!G.ovos) return; G.inv.ovo += G.ovos; G.ovosTotal += G.ovos; msg(`🥚 Pegou ${G.ovos} ovos!`); G.ovos = 0; visualOvosLaranjas(); SFX.pega(); } },
+  { x: 8, z: -17, r: 2.2, nome: () => G.laranjas ? `🍊 Pegar as laranjas (${G.laranjas})` : '🌳 Sem laranjas no chão hoje', faz: () => { if (!G.laranjas) return; G.inv.laranja += G.laranjas; msg(`🍊 Pegou ${G.laranjas} laranjas!`); G.laranjas = 0; visualOvosLaranjas(); SFX.pega(); } },
+  { x: -17, z: 9, r: 1.6, nome: () => '🎠 Balançar', faz: k => { k.ocupado = 4; k.anim = 'balanco'; k.m.g.position.set(-17, 0, 9); mexer(k, 'alegria', 16); msg(`🎠 Uhuuu! ${k.nome} está se divertindo!`); } },
+  { x: 23.1, z: -2.6, r: 1.4, nome: () => G.evento && G.evento.tipo === 'carta' ? '📬 Ler a carta!' : '📭 Caixa de correio vazia', faz: () => { if (G.evento && G.evento.tipo === 'carta') lerEvento(); } },
+  { x: 23.3, z: -4.7, r: 1.6, nome: () => G.evento && G.evento.tipo === 'cida' && G.hora >= 8 ? '👵 Falar com a Dona Cida!' : G.hora >= 8 && G.hora < 18 ? '👵 Banquinha da Dona Cida (comprar e vender)' : '🚪 Portão (a Dona Cida vem das 8h às 18h)',
+    faz: () => { if (G.evento && G.evento.tipo === 'cida' && G.hora >= 8) return lerEvento(); if (G.hora >= 8 && G.hora < 18) painelLoja(); } } ];
+// ferramentas, bola e sujeiras (mudam de lugar)
+function interDinamicas(k) { const l = [];
+  for (const [id, f] of Object.entries(FERR)) if (k.ferr !== id && !KIDS.some(o => o.ferr === id)) l.push({ x: f.x, z: f.z, r: 1.1, nome: () => `${f.e} Pegar ${f.nome.toLowerCase()}` + (id === 'regador' ? ` (${f.agua}/${f.max})` : ''), faz: kk => pegarFerramenta(kk, id) });
+  for (const s of SUJEIRAS) l.push({ x: s.position.x, z: s.position.z, r: 0.95, nome: kk => kk.ferr === 'vassoura' ? '🧹 Varrer a sujeira' : '🟤 Sujeira! (pegue a vassoura na lavanderia)', segurar: kk => kk.ferr === 'vassoura' ? 1.1 : 0, faz: kk => { if (kk.ferr === 'vassoura') { tirarSujeira(s); SFX.varre(); if (!SUJEIRAS.length) msg('✨ A casa está limpinha!'); } } });
+  l.push({ x: OBJ.bola.position.x, z: OBJ.bola.position.z, r: 1.0, nome: () => '⚽ Chutar a bola', faz: kk => { bolaV.set(Math.sin(kk.dir) * 9, 0, Math.cos(kk.dir) * 9); SFX.chute(); mexer(kk, 'alegria', 3); } });
+  return l; }
+function acharInteracao(k) { const p = k.m.g.position; let melhor = null, mv = 1e9;
+  for (const it of [...INTER, ...interDinamicas(k)]) { const dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz); if (d > it.r) continue; const nome = it.nome(k); if (!nome) continue;
+    const ang = Math.abs(((Math.atan2(dx, dz) - k.dir + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI), s = d + (d > 0.5 ? ang * 0.6 : 0); if (s < mv) { mv = s; melhor = { it, nome }; } }
+  return melhor; }
+
+// ---------- salvar ----------
+function salvar() { try { localStorage.setItem('mamae-save', JSON.stringify({ v: 1, G, ativo, kids: KIDS.map(k => ({ fome: k.fome, energia: k.energia, higiene: k.higiene, alegria: k.alegria, x: k.m.g.position.x, z: k.m.g.position.z, ferr: k.ferr })),
+  can: CANTEIROS.map(c => ({ tipo: c.tipo, cresc: c.cresc, agua: c.agua, seco: c.seco, morto: c.morto })), vasos: VASOS.map(v => v.agua), grama: Array.from(GRAMA.h, h => Math.round(h * 9)).join(''),
+  suj: SUJEIRAS.map(s => [s.position.x, s.position.z]), ferr: Object.fromEntries(Object.entries(FERR).map(([id, f]) => [id, { x: f.x, z: f.z, agua: f.agua }])) })); } catch (e) {} }
+function carregar() { let d; try { d = JSON.parse(localStorage.getItem('mamae-save') || 'null'); } catch (e) {} if (!d) return false;
+  Object.assign(G, d.G); G.inv = Object.assign(novoInv(), d.G.inv); for (const k in G.inv) if (d.G.inv[k] === undefined) G.inv[k] = 0; ativo = d.ativo || 0;
+  d.kids.forEach((s, i) => { Object.assign(KIDS[i], { fome: s.fome, energia: s.energia, higiene: s.higiene, alegria: s.alegria, ferr: s.ferr }); KIDS[i].m.g.position.set(s.x, 0, s.z); });
+  d.can.forEach((s, i) => Object.assign(CANTEIROS[i], s, { vis: '' })); d.vasos.forEach((a, i) => VASOS[i].agua = a);
+  for (let i = 0; i < GRAMA.h.length; i++) GRAMA.h[i] = (+(d.grama[i] || 4)) / 9 || 0.06; [...SUJEIRAS].forEach(tirarSujeira); d.suj.forEach(([x, z]) => novaSujeira(x, z));
+  for (const [id, f] of Object.entries(d.ferr || {})) Object.assign(FERR[id], f);
+  if (G.mamaeEmCasa) { mamae.g.visible = true; mamae.g.position.set(4, 0, -5); } posicionarFerramentas(); visualTudo(); return true; }
+/* RYAN STATION · Configurar controle (scanner) — cada jogo tem a SUA configuração, com os nomes das ações daquele jogo
+   O jogo diz quais ações tem em window.RS_CONTROLE = { jogo, titulo, acoes: [{ k, nome, tipo: 'botao' | 'gatilho' | 'eixo', dica }] } */
+(() => {
+  const orig = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  try { localStorage.removeItem('rs-mapa'); for (const k of Object.keys(localStorage)) if (k.startsWith('rs-ctl:')) localStorage.removeItem(k); } catch (e) {}
+  const cfg = () => window.RS_CONTROLE || { jogo: 'geral', titulo: 'JOGO', acoes: [] };
+  let mapa = null, mapaJogo = null;
+  function lerMapa() { const j = cfg().jogo; if (mapaJogo === j) return mapa; mapaJogo = j; try { mapa = JSON.parse(localStorage.getItem('rs-ctl2:' + j) || 'null'); } catch (e) { mapa = null; } return mapa; }
+  function gravar(m) { mapa = m && Object.keys(m).length ? m : null; mapaJogo = cfg().jogo; try { if (mapa) localStorage.setItem('rs-ctl2:' + mapaJogo, JSON.stringify(mapa)); else localStorage.removeItem('rs-ctl2:' + mapaJogo); } catch (e) {} }
+  const c01 = v => Math.min(1, Math.max(0, v));
+  function valor(g, m) { if (m.hat !== undefined) { const v = g.axes[m.hat]; return v !== undefined && Math.abs(v) <= 1.02 && Math.abs(v - m.hv) < 0.15 ? 1 : 0; } if (m.b !== undefined) { const b = g.buttons[m.b]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }
+    const v = g.axes[m.a]; if (v === undefined || Math.abs(v) > 1.05) return 0; if (m.r !== undefined) return c01((v - m.r) * m.s / Math.max(0.5, 1 - m.r * m.s)); return v * m.s; }
+  // usados pelos jogos
+  window.rsAplicar = (g, r) => { const m = lerMapa(); if (!m || !g) return r; for (const k in m) { if (m[k].eixo) continue; const v = valor(g, m[k]); r[k] = v > 0.5; if (k === 'LT') r.LTv = v; if (k === 'RT') r.RTv = v; } return r; };
+  window.rsEixo = (g, k) => { const m = lerMapa(); if (!m || !m[k] || !g) return undefined; const v = valor(g, m[k]); return Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85; };
+  window.rsBotaoNum = k => { const m = lerMapa(); return m && m[k] && m[k].b !== undefined ? m[k].b : null; };
+  window.rsEnsinando = false;
+
+  // ---------------- visual ----------------
+  const css = document.createElement('style');
+  css.textContent = `#rs-bt[hidden]{display:none!important}
+#rs-bt{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 10%,#16244e 0%,#070b1c 55%,#03050d 100%);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#e8eeff;-webkit-font-smoothing:antialiased}
+#rs-bt *{box-sizing:border-box}
+#rs-bt .cx{width:min(96vw,980px);max-height:96vh;overflow:auto;display:grid;gap:14px;padding:20px 22px;background:linear-gradient(180deg,rgba(26,36,74,.92),rgba(12,17,38,.95));border:1px solid rgba(140,170,255,.22);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+#rs-bt .top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#rs-bt .tt small{display:block;font-size:11px;letter-spacing:.28em;color:#7f93cf;font-weight:600}
+#rs-bt .tt h2{margin:2px 0 0;font-size:24px;font-weight:700;letter-spacing:.02em}
+#rs-bt .pad{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);font-size:13px;font-weight:600}
+#rs-bt .pad .dot{width:10px;height:10px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 10px #ff5a5a}
+#rs-bt .pad.on .dot{background:#3ddc84;box-shadow:0 0 12px #3ddc84;animation:rsp 1.6s ease-in-out infinite}
+#rs-bt .pad small{color:#8a9bd0;font-weight:500}
+@keyframes rsp{50%{box-shadow:0 0 2px #3ddc84}}
+#rs-bt .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+@media (max-width:760px){#rs-bt .grid{grid-template-columns:1fr}#rs-bt .col2{order:-1}}
+#rs-bt .lista{display:grid;gap:6px}
+#rs-bt .ac{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;text-align:left;font:600 14.5px inherit;font-family:inherit;padding:10px 12px;background:rgba(255,255,255,.04);color:#e8eeff;border:1px solid rgba(255,255,255,.08);border-radius:12px;cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
+#rs-bt .ac:hover{background:rgba(255,255,255,.08)}
+#rs-bt .ac.s{background:rgba(79,209,255,.14);border-color:#4fd1ff;box-shadow:0 0 0 2px rgba(79,209,255,.25);transform:translateX(3px)}
+#rs-bt .ac.on{background:rgba(61,220,132,.22);border-color:#3ddc84}
+#rs-bt .ac .nm{display:flex;flex-direction:column;gap:2px}#rs-bt .ac .nm em{font-style:normal;font-size:11px;color:#ffcf5a;font-weight:600}
+#rs-bt .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:700 12px "Segoe UI",system-ui,sans-serif;background:#0b1230;border:1px solid rgba(120,150,255,.35);color:#cfe0ff;white-space:nowrap}
+#rs-bt .chip.pad0{color:#7f8cc8;border-style:dashed}
+#rs-bt .chip b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#4fd1ff;color:#04101e;font-size:11px}
+#rs-bt .ac .bar{width:130px;height:10px;background:#0b1230;border-radius:6px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+#rs-bt .ac .bar i{position:absolute;top:0;bottom:0;left:50%;background:linear-gradient(90deg,#4fd1ff,#3ddc84);border-radius:6px}
+#rs-bt .ac .bar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
+#rs-bt .card{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px}
+#rs-bt svg.gp{width:100%;height:auto;display:block}
+#rs-bt svg .k{fill:#1c2754;stroke:#5a6ab0;stroke-width:1.5;transition:fill .08s}
+#rs-bt svg .k.on{fill:#4fd1ff;stroke:#c8f2ff;filter:drop-shadow(0 0 6px #4fd1ff)}
+#rs-bt svg .k.ok{fill:#3ddc84;stroke:#d6ffe6;filter:drop-shadow(0 0 8px #3ddc84)}
+#rs-bt svg .k.dica{stroke:#ffcf5a;stroke-width:2.5;animation:rsd 1s ease-in-out infinite}
+@keyframes rsd{50%{stroke:#ffcf5a33}}
+#rs-bt svg .lbl{fill:#9fb0e8;font:700 11px "Segoe UI",system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#rs-bt svg .k.on+.lbl,#rs-bt svg .k.ok+.lbl{fill:#04101e}
+#rs-bt .raw{display:grid;gap:8px;margin-top:10px}
+#rs-bt .raw .bts{display:flex;flex-wrap:wrap;gap:4px}
+#rs-bt .raw .bts span{min-width:26px;height:22px;display:grid;place-items:center;border-radius:6px;font:700 11px "Consolas",monospace;background:#0b1230;border:1px solid rgba(255,255,255,.1);color:#6d7cb6}
+#rs-bt .raw .bts span.on{background:#4fd1ff;color:#04101e;border-color:#c8f2ff}
+#rs-bt .raw .axs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:5px}
+#rs-bt .raw .ax{display:grid;grid-template-columns:34px 1fr 40px;gap:6px;align-items:center;font:600 11px "Consolas",monospace;color:#7f8cc8}
+#rs-bt .raw .ax .t{height:8px;border-radius:4px;background:#0b1230;position:relative;overflow:hidden}
+#rs-bt .raw .ax .t i{position:absolute;top:0;bottom:0;background:#4fd1ff}
+#rs-bt .raw .ax.hat .t i{background:#ffcf5a}
+#rs-bt .rotulo{font-size:11px;letter-spacing:.2em;color:#7f93cf;font-weight:700;margin:0 0 6px}
+#rs-bt .scan{display:grid;justify-items:center;gap:10px;text-align:center;padding:18px 12px}
+#rs-bt .radar{width:120px;height:120px;border-radius:50%;position:relative;border:2px solid rgba(79,209,255,.35);background:radial-gradient(circle,rgba(79,209,255,.12),transparent 65%)}
+#rs-bt .radar:before,#rs-bt .radar:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #4fd1ff;opacity:0;animation:rsr 1.8s ease-out infinite}
+#rs-bt .radar:after{animation-delay:.9s}
+#rs-bt .radar i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(79,209,255,.55),transparent 28%);animation:rsg 1.4s linear infinite}
+#rs-bt .radar span{position:absolute;inset:0;display:grid;place-items:center;font-size:42px}
+#rs-bt .radar.ok{border-color:#3ddc84;background:radial-gradient(circle,rgba(61,220,132,.35),transparent 70%)}#rs-bt .radar.ok i,#rs-bt .radar.ok:before,#rs-bt .radar.ok:after{display:none}
+#rs-bt .radar.pausa{opacity:.5}
+@keyframes rsr{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@keyframes rsg{to{transform:rotate(360deg)}}
+#rs-bt .pede{font-size:14px;color:#9fb0e8}
+#rs-bt .acao{font-size:28px;font-weight:800;letter-spacing:.01em;line-height:1.1}
+#rs-bt .acao.ok{color:#3ddc84}
+#rs-bt .live{min-height:20px;font:600 13px "Consolas",monospace;color:#4fd1ff}
+#rs-bt .aviso{min-height:18px;font-size:12.5px;color:#ffcf5a;font-weight:600}
+#rs-bt .tempo{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}#rs-bt .tempo i{display:block;height:100%;background:#4fd1ff;transition:width .1s linear}
+#rs-bt .prog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}#rs-bt .prog i{display:block;height:100%;background:linear-gradient(90deg,#4fd1ff,#3ddc84)}
+#rs-bt .passos{display:flex;gap:4px;flex-wrap:wrap}#rs-bt .passos span{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12)}#rs-bt .passos span.f{background:#3ddc84}#rs-bt .passos span.a{background:#4fd1ff;box-shadow:0 0 8px #4fd1ff}
+#rs-bt .linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#rs-bt .bt2{font:700 14px "Segoe UI",system-ui,sans-serif;padding:11px 18px;border-radius:12px;background:rgba(255,255,255,.07);color:#e8eeff;border:1px solid rgba(255,255,255,.16);cursor:pointer;transition:background .12s}
+#rs-bt .bt2:hover{background:rgba(255,255,255,.14)}
+#rs-bt .bt2.p{background:linear-gradient(180deg,#5fd8ff,#2fa8e0);color:#04101e;border-color:#9fe6ff}
+#rs-bt .bt2.s{box-shadow:0 0 0 3px #4fd1ff;transform:translateY(-1px)}
+#rs-bt .dica{color:#7f8cc8;font-size:12px;text-align:center;line-height:1.5}
+#rs-bt kbd{display:inline-block;padding:1px 6px;border-radius:5px;background:#0b1230;border:1px solid rgba(255,255,255,.18);font:700 11px "Segoe UI",sans-serif;color:#cfe0ff}
+#rs-bt .calib{font-size:12px;color:#ffcf5a}`;
+  const tela = document.createElement('div'); tela.id = 'rs-bt'; tela.hidden = true;
+  const por = () => { document.head.appendChild(css); document.body.appendChild(tela); };
+  if (document.body) por(); else addEventListener('DOMContentLoaded', por);
+
+  // desenho do controle (SVG). Cada peça tem data-p = nome da peça
+  const SVG = `<svg class="gp" viewBox="0 0 420 250" aria-hidden="true">
+    <path d="M118 52 C80 52 52 64 40 100 C22 154 12 206 40 224 C64 240 88 214 108 186 C118 172 134 166 150 166 L270 166 C286 166 302 172 312 186 C332 214 356 240 380 224 C408 206 398 154 380 100 C368 64 340 52 302 52 Z" fill="#141d40" stroke="#3a4a8a" stroke-width="2"/>
+    <rect class="k" data-p="LT" x="70" y="8" width="64" height="20" rx="8"/><text class="lbl" x="102" y="18">LT · L2</text>
+    <rect class="k" data-p="RT" x="286" y="8" width="64" height="20" rx="8"/><text class="lbl" x="318" y="18">RT · R2</text>
+    <rect class="k" data-p="LB" x="64" y="32" width="76" height="16" rx="8"/><text class="lbl" x="102" y="40">LB · L1</text>
+    <rect class="k" data-p="RB" x="280" y="32" width="76" height="16" rx="8"/><text class="lbl" x="318" y="40">RB · R1</text>
+    <g transform="translate(104 108)"><rect class="k" data-p="CIMA" x="-11" y="-36" width="22" height="26" rx="4"/><text class="lbl" x="0" y="-23">▲</text>
+      <rect class="k" data-p="BAIXO" x="-11" y="10" width="22" height="26" rx="4"/><text class="lbl" x="0" y="23">▼</text>
+      <rect class="k" data-p="ESQ" x="-36" y="-11" width="26" height="22" rx="4"/><text class="lbl" x="-23" y="0">◀</text>
+      <rect class="k" data-p="DIR" x="10" y="-11" width="26" height="22" rx="4"/><text class="lbl" x="23" y="0">▶</text></g>
+    <g transform="translate(316 108)"><circle class="k" data-p="Y" cx="0" cy="-26" r="13"/><text class="lbl" x="0" y="-26">△</text>
+      <circle class="k" data-p="A" cx="0" cy="26" r="13"/><text class="lbl" x="0" y="26">✕</text>
+      <circle class="k" data-p="X" cx="-26" cy="0" r="13"/><text class="lbl" x="-26" y="0">□</text>
+      <circle class="k" data-p="B" cx="26" cy="0" r="13"/><text class="lbl" x="26" y="0">○</text></g>
+    <rect class="k" data-p="SEL" x="168" y="92" width="30" height="14" rx="7"/><text class="lbl" x="183" y="116" style="font-size:9px">SELECT</text>
+    <rect class="k" data-p="ST" x="222" y="92" width="30" height="14" rx="7"/><text class="lbl" x="237" y="116" style="font-size:9px">START</text>
+    <circle class="k" data-p="HOME" cx="210" cy="68" r="10"/>
+    <g transform="translate(156 152)"><circle class="k" data-p="L3" r="24"/><circle data-st="L" r="11" fill="#5a6ab0" stroke="#c8d4ff" stroke-width="1.5"/></g>
+    <g transform="translate(264 152)"><circle class="k" data-p="R3" r="24"/><circle data-st="R" r="11" fill="#5a6ab0" stroke="#c8d4ff" stroke-width="1.5"/></g>
+  </svg>`;
+  // qual peça do desenho cada número de botão é (padrão e genérico)
+  const PECA_STD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'SEL', 'ST', 'L3', 'R3', 'CIMA', 'BAIXO', 'ESQ', 'DIR', 'HOME'];
+  const PECA_GEN = ['Y', 'B', 'A', 'X', 'LB', 'RB', 'LT', 'RT', 'SEL', 'ST', 'L3', 'R3', 'CIMA', 'BAIXO', 'ESQ', 'DIR', 'HOME'];
+  const pecaDoBotao = (g, i) => (g && g.mapping === 'standard' ? PECA_STD : PECA_GEN)[i];
+  // sugestão de onde fica cada ação (só um brilho amarelo de dica)
+  const SUGERE = { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', ST: 'ST', SEL: 'SEL', ESQ: 'ESQ', DIR: 'DIR', CIMA: 'CIMA', BAIXO: 'BAIXO', MX: 'L3', MY: 'L3', CX: 'R3', CY: 'R3' };
+  const HAT = [[-1, '↑'], [-0.714, '↗'], [-0.428, '→'], [-0.143, '↘'], [0.143, '↓'], [0.428, '↙'], [0.714, '←'], [1, '↖']];
+  const hatNome = v => { let m = HAT[0]; for (const h of HAT) if (Math.abs(h[0] - v) < Math.abs(m[0] - v)) m = h; return m[1]; };
+  const hatPecas = v => { const n = hatNome(v); return { '↑': ['CIMA'], '↓': ['BAIXO'], '←': ['ESQ'], '→': ['DIR'], '↗': ['CIMA', 'DIR'], '↘': ['BAIXO', 'DIR'], '↙': ['BAIXO', 'ESQ'], '↖': ['CIMA', 'ESQ'] }[n] || []; };
+
+  const pads = () => { try { return [...orig()].filter(Boolean); } catch (e) { return []; } };
+  const foto = () => pads().map(g => ({ i: g.index, b: g.buttons.map(b => b.pressed || b.value > 0.5), a: [...g.axes] }));
+  const parado = () => pads().every(g => !g.buttons.some(b => b.pressed || b.value > 0.5));
+  let repouso = [];
+  const restDe = (i, k) => { const r = repouso.find(x => x.i === i); return r && r.a[k] !== undefined ? r.a[k] : 0; };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nomePad = g => { if (!g) return ''; let n = g.id.replace(/\(.*?\)/g, '').replace(/Vendor:.*$/i, '').replace(/\s+/g, ' ').trim(); if (!n || /^[0-9a-f-]+$/i.test(n)) n = 'Controle'; if (n.length > 28) n = n.slice(0, 27) + '…'; return n; };
+  const tipoPad = g => !g ? '' : g.mapping === 'standard' ? 'padrão (Xbox / PlayStation)' : 'genérico USB';
+  // texto bonito do que está gravado para uma ação
+  function chip(m) { if (!m) return '<span class="chip pad0">padrão do jogo</span>';
+    if (m.hat !== undefined) return `<span class="chip">Direcional <b>${hatNome(m.hv)}</b></span>`;
+    if (m.b !== undefined) { const p = pecaDoBotao(padAtivo(), m.b); const nome = { A: '✕ / A', B: '○ / B', X: '□ / X', Y: '△ / Y', LB: 'LB / L1', RB: 'RB / R1', LT: 'LT / L2', RT: 'RT / R2', ST: 'START', SEL: 'SELECT', L3: 'L3', R3: 'R3', CIMA: 'Direcional ↑', BAIXO: 'Direcional ↓', ESQ: 'Direcional ←', DIR: 'Direcional →', HOME: 'HOME' }[p];
+      return `<span class="chip">${nome ? esc(nome) + ' ' : 'Botão '}<b>${m.b}</b></span>`; }
+    if (m.eixo) return `<span class="chip">Analógico <b>${m.a}${m.s > 0 ? '+' : '−'}</b></span>`;
+    return `<span class="chip">Gatilho <b>eixo ${m.a}</b></span>`; }
+  const igual = (x, y) => x && y && ((x.b !== undefined && x.b === y.b) || (x.hat !== undefined && x.hat === y.hat && Math.abs(x.hv - y.hv) < 0.1) || (x.a !== undefined && x.a === y.a && x.s === y.s && !!x.eixo === !!y.eixo));
+  function conflito(k, m, mp) { const A = cfg().acoes; for (const a of A) if (a.k !== k && mp && igual(mp[a.k], m)) return a.nome; return ''; }
+  const PEDIDO = a => a.tipo === 'eixo' ? (a.dica || 'Empurre o analógico para a DIREITA') : a.tipo === 'gatilho' ? 'Aperte o GATILHO (ou um botão) que vai ser' : 'Aperte o botão que vai ser';
+
+  let modo = '', sel = 0, novo = {}, fila = [], atual = -1, base = null, esperaSoltar = false, esperaT = 0, tPasso = 0, timer = 0, ant = {}, dirAnt = '', dirT = 0, ativo = -1, ultFoto = {}, calibT = 0, achado = null, achadoT = 0, rawPad = -1;
+  const temPad = () => pads().length > 0;
+  // controle "ativo" = o último que mexeu (ignora o controle fantasma dos receptores duplos)
+  function padAtivo() { const l = pads(); if (!l.length) return null; for (const g of l) { const s = g.buttons.map(b => b.pressed || b.value > 0.5).join() + '|' + g.axes.map(v => v.toFixed(1)).join(); if (ultFoto[g.index] !== undefined && ultFoto[g.index] !== s) ativo = g.index; ultFoto[g.index] = s; }
+    return l.find(g => g.index === ativo) || l[0]; }
+  function soltou() { for (const p of foto()) { const b0 = (base || []).find(x => x.i === p.i); for (let i = 0; i < p.b.length; i++) if (p.b[i] && !(b0 && b0.b[i])) return false; for (let i = 0; i < p.a.length; i++) { const r = restDe(p.i, i); if (Math.abs(r) > 1.05) { if (Math.abs(p.a[i]) <= 1.02) return false; continue; } if (Math.abs(p.a[i]) > 1.05) continue; if (Math.abs(p.a[i] - r) > 0.35) return false; } } return true; }
+  function agoraTxt() { const ps = []; for (const g of pads()) { g.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) ps.push('botão ' + i); }); g.axes.forEach((v, i) => { const r = restDe(g.index, i); if (Math.abs(r) > 1.05) { if (Math.abs(v) <= 1.02) ps.push('direcional ' + hatNome(v)); return; } if (Math.abs(v) <= 1.05 && Math.abs(v - r) > 0.45) ps.push('eixo ' + i + (v - r > 0 ? ' +' : ' −')); }); } return ps.slice(0, 3).join('   ·   '); }
+
+  // cabeçalho com o status do controle
+  const topo = (sub, titulo) => `<div class="top"><div class="tt"><small>${esc(sub)}</small><h2>${esc(titulo)}</h2></div><div class="pad" id="rsbt-pad"><i class="dot"></i><span></span></div></div>`;
+  const painelPad = () => `<div class="card col2"><p class="rotulo">SCANNER DO CONTROLE</p>${SVG}<div class="raw" id="rsbt-raw"></div><div class="live" id="rsbt-live" style="margin-top:8px;text-align:center"></div></div>`;
+  function atualizarTopo() { const el = document.getElementById('rsbt-pad'); if (!el) return; const g = padAtivo(), n = pads().length;
+    el.classList.toggle('on', !!g); el.querySelector('span').innerHTML = g ? `${esc(nomePad(g))} <small>· ${tipoPad(g)}${n > 1 ? ' · ' + n + ' conectados' : ''}</small>` : 'Nenhum controle — ligue e aperte um botão nele'; }
+  // monitor cru: todos os botões e eixos do controle ativo
+  function atualizarRaw(g) { const box = document.getElementById('rsbt-raw'); if (!box) return;
+    if (!g) { box.innerHTML = '<div class="dica">Esperando o controle… (aperte qualquer botão: alguns controles só "acordam" assim)</div>'; rawPad = -1; return; }
+    if (rawPad !== g.index || box.dataset.n !== g.buttons.length + ':' + g.axes.length) { rawPad = g.index; box.dataset.n = g.buttons.length + ':' + g.axes.length;
+      box.innerHTML = `<div class="bts">${g.buttons.map((_, i) => `<span data-rb="${i}">${i}</span>`).join('')}</div><div class="axs">${g.axes.map((_, i) => `<div class="ax" data-ra="${i}"><span>E${i}</span><span class="t"><i></i></span><span class="v">0.00</span></div>`).join('')}</div>`; }
+    g.buttons.forEach((b, i) => { const el = box.querySelector(`[data-rb="${i}"]`); if (el) el.classList.toggle('on', b.pressed || b.value > 0.5); });
+    g.axes.forEach((v, i) => { const el = box.querySelector(`[data-ra="${i}"]`); if (!el) return; const hat = Math.abs(restDe(g.index, i)) > 1.05; el.classList.toggle('hat', hat); const bar = el.querySelector('i');
+      if (hat) { const on = Math.abs(v) <= 1.02; bar.style.left = '0'; bar.style.width = on ? '100%' : '0'; el.querySelector('.v').textContent = on ? hatNome(v) : '—'; }
+      else { const x = Math.max(-1, Math.min(1, v)); bar.style.left = (x < 0 ? 50 + x * 50 : 50) + '%'; bar.style.width = Math.abs(x) * 50 + '%'; el.querySelector('.v').textContent = (v >= 0 ? '+' : '') + v.toFixed(2); } }); }
+  // acende as peças do desenho
+  function atualizarDesenho(g, dica) { const svg = tela.querySelector('svg.gp'); if (!svg) return; const on = new Set();
+    if (g) { g.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) { const p = pecaDoBotao(g, i); if (p) on.add(p); } });
+      g.axes.forEach((v, i) => { if (Math.abs(restDe(g.index, i)) > 1.05 && Math.abs(v) <= 1.02) hatPecas(v).forEach(p => on.add(p)); });
+      const lt = g.buttons[6], rt = g.buttons[7]; if (lt && lt.value > 0.15) on.add('LT'); if (rt && rt.value > 0.15) on.add('RT');
+      // analógicos
+      const ax = g.axes, ok = i => ax[i] !== undefined && Math.abs(ax[i]) <= 1.05 ? ax[i] : 0;
+      const rIdx = g.mapping === 'standard' ? [2, 3] : ax.length >= 6 ? [2, 5] : [2, 3];
+      const L = svg.querySelector('[data-st="L"]'), R = svg.querySelector('[data-st="R"]');
+      if (L) L.setAttribute('transform', `translate(${ok(0) * 12} ${ok(1) * 12})`); if (R) R.setAttribute('transform', `translate(${ok(rIdx[0]) * 12} ${ok(rIdx[1]) * 12})`); }
+    const okP = achado && performance.now() - achadoT < 700 ? achado : null;
+    svg.querySelectorAll('.k').forEach(el => { const p = el.dataset.p; el.classList.toggle('on', on.has(p)); el.classList.toggle('ok', p === okP); el.classList.toggle('dica', !!dica && p === dica && !on.has(p)); }); }
+
+  function listar() { modo = 'lista'; const A = cfg().acoes, m = lerMapa() || {};
+    tela.innerHTML = `<div class="cx">${topo('CONFIGURAR CONTROLE · SÓ DESTE JOGO', cfg().titulo)}
+      <div class="grid"><div><p class="rotulo">AÇÕES DO JOGO</p><div class="lista">
+      ${A.map((a, i) => { const c = m[a.k] && conflito(a.k, m[a.k], m); return `<button class="ac" type="button" data-i="${i}"><span class="nm">${esc(a.nome)}${c ? `<em>⚠ mesmo botão de: ${esc(c)}</em>` : ''}</span>${chip(m[a.k])}</button>`; }).join('')}
+      </div></div>${painelPad()}</div>
+      <div class="linha"><button class="bt2 p" type="button" data-x="tudo">▶ Configurar tudo</button><button class="bt2" type="button" data-x="teste">🔎 Testar</button><button class="bt2" type="button" data-x="padrao">↺ Voltar ao padrão</button><button class="bt2" type="button" data-x="sair">✓ Pronto</button></div>
+      <div class="dica">Escolha uma ação para trocar só ela · Direcional ▲▼ para andar · qualquer botão (✕ ○ □ △) escolhe · <kbd>START</kbd> fecha · Teclado: <kbd>↑</kbd><kbd>↓</kbd> <kbd>ENTER</kbd> <kbd>ESC</kbd></div>
+      <div class="calib" id="rsbt-cal" style="text-align:center"></div></div>`; marcar(); atualizarTopo(); }
+  const itens = () => [...tela.querySelectorAll('.ac[data-i], .bt2')];
+  function marcar() { itens().forEach((b, i) => b.classList.toggle('s', i === sel)); const b = itens()[sel]; if (b) b.scrollIntoView({ block: 'nearest' }); }
+  function aprender(lista) { fila = lista.slice(); novo = Object.assign({}, lerMapa() || {}); proximo(); }
+  function proximo() { atual = fila.shift(); if (atual === undefined) { gravar(novo); return testar(); } const A = cfg().acoes, a = A[atual], total = A.length; modo = 'aprender'; base = foto(); esperaSoltar = true; esperaT = performance.now(); tPasso = performance.now(); achado = null;
+    tela.innerHTML = `<div class="cx">${topo('CONFIGURAR · PASSO ' + (atual + 1) + ' DE ' + total, cfg().titulo)}
+      <div class="prog"><i style="width:${atual / total * 100}%"></i></div>
+      <div class="passos">${A.map((_, i) => `<span class="${i < atual ? 'f' : i === atual ? 'a' : ''}"></span>`).join('')}</div>
+      <div class="grid"><div class="card scan"><div class="radar" id="rsbt-radar"><i></i><span>🎮</span></div>
+        <div class="pede">${PEDIDO(a)}</div><div class="acao" id="rsbt-big">${esc(a.nome)}</div>
+        <div class="live" id="rsbt-st"></div><div class="aviso" id="rsbt-av"></div><div class="tempo"><i id="rsbt-t" style="width:100%"></i></div>
+        <div class="linha"><button class="bt2" type="button" data-x="pular">Pular (deixa como está)</button><button class="bt2" type="button" data-x="lista">Voltar</button></div></div>
+        ${painelPad()}</div>
+      <div class="dica">O brilho amarelo no desenho é só uma sugestão: aperte o botão que VOCÊ quiser · <kbd>ESPAÇO</kbd> pula · <kbd>ESC</kbd> volta</div></div>`; atualizarTopo(); }
+  function achou(m) { const a = cfg().acoes[atual]; const c = conflito(a.k, m, novo); novo[a.k] = m; gravar(novo);
+    const big = document.getElementById('rsbt-big'), rd = document.getElementById('rsbt-radar'), av = document.getElementById('rsbt-av'), st = document.getElementById('rsbt-st');
+    if (big) { big.classList.add('ok'); big.textContent = '✓ ' + a.nome; } if (rd) { rd.classList.add('ok'); rd.querySelector('span').textContent = '✓'; }
+    if (st) st.innerHTML = 'Detectado: ' + chip(m); if (av) av.textContent = c ? '⚠ Esse botão também está em "' + c + '"' : '';
+    const g = padAtivo(); achado = m.b !== undefined ? pecaDoBotao(g, m.b) : m.hat !== undefined ? hatPecas(m.hv)[0] : m.eixo ? 'L3' : 'LT'; achadoT = performance.now();
+    try { const AC = window.__rsAC || (window.__rsAC = new (window.AudioContext || window.webkitAudioContext)()); [880, 1320].forEach((f, i) => { const o = AC.createOscillator(), gn = AC.createGain(), t = AC.currentTime + i * 0.07; o.type = 'sine'; o.frequency.value = f; gn.gain.setValueAtTime(0.06, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(gn); gn.connect(AC.destination); o.start(t); o.stop(t + 0.2); }); } catch (e) {}
+    modo = 'espera'; setTimeout(proximo, c ? 1300 : 650); }
+  function testar() { modo = 'teste'; sel = 0; const A = cfg().acoes, m = lerMapa() || {};
+    tela.innerHTML = `<div class="cx">${topo('TESTE AO VIVO', cfg().titulo)}
+      <div class="grid"><div><p class="rotulo">APERTE OS BOTÕES — A AÇÃO ACENDE</p><div class="lista">
+      ${A.map(a => `<div class="ac" data-k="${a.k}" data-t="${a.tipo}"><span class="nm">${esc(a.nome)}</span>${a.tipo === 'eixo' ? '<span class="bar"><i></i></span>' : chip(m[a.k])}</div>`).join('')}
+      </div></div>${painelPad()}</div>
+      <div class="linha"><button class="bt2 p s" type="button" data-x="lista">✓ Voltar à lista</button></div><div class="dica"><kbd>START</kbd> ou <kbd>ESC</kbd> para voltar</div></div>`; atualizarTopo(); }
+  function fechar() { clearInterval(timer); timer = 0; modo = ''; tela.hidden = true; setTimeout(() => { window.rsEnsinando = false; }, 300); }
+  function abrir() { if (!tela.isConnected) por(); window.rsEnsinando = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    tela.hidden = false; sel = 0; ant = { A: true, ST: true }; repouso = foto(); calibT = performance.now(); rawPad = -1; listar(); clearInterval(timer); timer = setInterval(ciclo, 30); }
+  function padSimples() { const g = pads().find(p => p.buttons.some(b => b.pressed)) || padAtivo(); if (!g) return null; const p = i => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes;
+    let d = ''; for (let i = 0; i < ax.length; i++) { const r = restDe(g.index, i); if (Math.abs(r) > 1.05 && Math.abs(ax[i]) <= 1.02) { const n = hatNome(ax[i]); if ('↑↗↖'.includes(n)) d = 'cima'; if ('↓↘↙'.includes(n)) d = 'baixo'; } }
+    if (p(12) || (ax[1] || 0) < -0.6) d = 'cima'; if (p(13) || (ax[1] || 0) > 0.6) d = 'baixo';
+    const n = window.rsBotaoNum && window.rsBotaoNum('ST'); return { g, d, A: p(0) || p(1) || p(2) || p(3), ST: p(n !== null && n !== undefined ? n : 9) }; }
+  function ciclo() {
+    const g = padAtivo(); atualizarTopo(); atualizarRaw(g);
+    const a = modo === 'aprender' || modo === 'espera' ? cfg().acoes[atual] : null;
+    atualizarDesenho(g, a ? SUGERE[a.k] : null);
+    const live = document.getElementById('rsbt-live'); if (live) { const t = agoraTxt(); live.textContent = g ? (t ? '◉ ' + t : 'pronto · aperte algo no controle') : ''; }
+    const cal = document.getElementById('rsbt-cal'); if (cal) cal.textContent = performance.now() - calibT < 900 && temPad() ? 'Calibrando os analógicos… não mexa no controle' : '';
+    if (modo === 'lista' && parado()) { const f = foto(); if (f.every(p => p.a.every(v => Math.abs(v) > 1.05 || Math.abs(v) < 0.2))) repouso = f; }
+    if (modo === 'lista' || modo === 'teste') { const s = padSimples(); if (!s) return;
+      if (modo === 'lista') { if (s.d && (s.d !== dirAnt || dirT <= 0)) { const n = itens().length; sel = (sel + (s.d === 'baixo' ? 1 : n - 1)) % n; marcar(); dirT = s.d === dirAnt ? 4 : 10; } dirAnt = s.d; dirT--;
+        if (s.A && !ant.A) { const b = itens()[sel]; if (b) b.click(); } if (s.ST && !ant.ST) fechar(); }
+      else { const r = window.rsAplicar(s.g, {}); tela.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; if (el.dataset.t === 'eixo') { const v = window.rsEixo(s.g, k); const i = el.querySelector('i'); const x = v === undefined ? 0 : v; i.style.left = (x < 0 ? 50 + x * 50 : 50) + '%'; i.style.width = Math.abs(x) * 50 + '%'; el.classList.toggle('on', Math.abs(x) > 0.3); } else el.classList.toggle('on', !!r[k]); });
+        if (s.ST && !ant.ST) listar(); }
+      ant = { A: s.A, ST: s.ST }; return; }
+    if (modo !== 'aprender') return;
+    const stEl = document.getElementById('rsbt-st'), tEl = document.getElementById('rsbt-t'), rd = document.getElementById('rsbt-radar');
+    if (stEl) stEl.textContent = !temPad() ? 'Ligue o controle e aperte um botão nele' : esperaSoltar ? 'solte tudo…' : 'procurando…';
+    if (esperaSoltar) { if (soltou() || performance.now() - esperaT > 1200) { esperaSoltar = false; base = foto(); tPasso = performance.now(); if (rd) rd.classList.remove('pausa'); } else { if (rd) rd.classList.add('pausa'); return; } }
+    const resta = 1 - (performance.now() - tPasso) / 12000; if (tEl) tEl.style.width = Math.max(0, resta * 100) + '%';
+    if (resta <= 0) return proximo();
+    for (const p of foto()) { const b0 = base.find(x => x.i === p.i); if (!b0) continue;
+      if (a.tipo !== 'eixo') for (let i = 0; i < p.b.length; i++) if (p.b[i] && !b0.b[i]) return achou({ b: i });
+      if (a.tipo === 'botao') for (let i = 0; i < p.a.length; i++) { const r = restDe(p.i, i); if (Math.abs(r) > 1.05 && Math.abs(b0.a[i]) > 1.05 && Math.abs(p.a[i]) <= 1.02) return achou({ hat: i, hv: p.a[i] }); }
+      if (a.tipo !== 'botao') for (let i = 0; i < p.a.length; i++) { const r = restDe(p.i, i); if (Math.abs(r) > 1.05 || Math.abs(p.a[i]) > 1.05) continue; const d = p.a[i] - r; if (Math.abs(d) > 0.6) {
+        if (a.tipo === 'eixo') return achou({ eixo: 1, a: i, s: Math.sign(d) }); return achou({ a: i, r: Math.abs(r) > 0.8 ? Math.sign(r) : 0, s: Math.sign(d) }); } } } }
+  tela.addEventListener('click', e => { const ac = e.target.closest('.ac[data-i]'); if (ac) { sel = itens().indexOf(ac); return aprender([+ac.dataset.i]); } const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
+    if (x === 'tudo') aprender(cfg().acoes.map((_, i) => i)); if (x === 'teste') testar(); if (x === 'padrao') { gravar(null); listar(); } if (x === 'sair') fechar(); if (x === 'lista') listar(); if (x === 'pular') proximo(); });
+  addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); tela.hidden ? abrir() : fechar(); return; } if (tela.hidden) return; e.stopImmediatePropagation();
+    if (e.key === 'Escape') { modo === 'lista' ? fechar() : listar(); } if (e.key === ' ' && modo === 'aprender') { e.preventDefault(); proximo(); }
+    if (modo === 'lista') { const n = itens().length; if (e.key === 'ArrowDown') { sel = (sel + 1) % n; marcar(); } if (e.key === 'ArrowUp') { sel = (sel + n - 1) % n; marcar(); } if (e.key === 'Enter') { e.preventDefault(); const b = itens()[sel]; if (b) b.click(); } } }, true);
+  window.rsArrumarBotoes = abrir;
+})();
+// =====================================================================
+// CONTROLES: teclado, mouse, toque e controle de videogame
+// =====================================================================
+let estado = 'menu';
+window.RS_CONTROLE = { jogo: 'esperando-a-mamae', titulo: 'Esperando a Mamãe', acoes: [
+  { k: 'MX', nome: 'Andar para os lados', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para a DIREITA' },
+  { k: 'MY', nome: 'Andar para frente e para trás', tipo: 'eixo', dica: 'Empurre o analógico de ANDAR para BAIXO (para trás)' },
+  { k: 'CX', nome: 'Girar a câmera', tipo: 'eixo', dica: 'Empurre o analógico da CÂMERA para a DIREITA' },
+  { k: 'CY', nome: 'Câmera perto / longe', tipo: 'eixo', dica: 'Empurre o analógico da CÂMERA para BAIXO' },
+  { k: 'A', nome: 'Usar e pegar (segure nas tarefas)', tipo: 'botao' }, { k: 'B', nome: 'Correr', tipo: 'botao' },
+  { k: 'X', nome: 'Soltar a ferramenta', tipo: 'botao' }, { k: 'Y', nome: 'Trocar Lia / Theo', tipo: 'botao' },
+  { k: 'RB', nome: 'Pedir ajuda ao irmão', tipo: 'botao' }, { k: 'LB', nome: 'Mostrar / esconder tarefas', tipo: 'botao' },
+  { k: 'SEL', nome: 'Abrir a despensa', tipo: 'botao' }, { k: 'ST', nome: 'Pausa', tipo: 'botao' }] };
+const eixo = (g, k, padrao) => { const v = window.rsEixo ? window.rsEixo(g, k) : undefined; return v === undefined ? padrao : v; };
+const teclas = new Set();
+let camYaw = 0.55, camPitch = 0.82, camDist = 10.5;
+const IN = { mx: 0, mz: 0, acao: false, correr: false, rx: 0, ry: 0 };
+const toque = { mx: 0, mz: 0, acao: false, correr: false };
+let usandoPad = false;
+
+addEventListener('keydown', e => { audio(); usandoPad = false; const k = e.key.toLowerCase();
+  if (estado === 'historia') { if (['enter', ' ', 'escape', 'e'].includes(k)) { e.preventDefault(); fecharHistoria(); } return; }
+  if (estado === 'painel') { if (k === 'escape') return fecharPainel(); if (k === ' ' && cozinhaMini) { e.preventDefault(); return terminarCozinha(); }
+    const dirs = { arrowup: 'cima', arrowdown: 'baixo', arrowleft: 'esq', arrowright: 'dir' }; if (dirs[k]) { e.preventDefault(); moverFoco(dirs[k]); } if (k === 'enter' || k === ' ') { e.preventDefault(); const f = document.querySelector('.pad-foco'); if (f && focaveis().includes(f)) f.click(); } return; }
+  if (estado === 'menu') { const dirs = { arrowup: 'cima', arrowdown: 'baixo' }; if (dirs[k]) moverFoco(dirs[k]); if (k === 'enter') { const f = document.querySelector('.pad-foco'); if (f) f.click(); } return; }
+  if (e.repeat) return; teclas.add(k); if (k === ' ' || k === 'tab') e.preventDefault();
+  if (k === 'tab') trocarCrianca(); if (k === 'g') soltarFerramenta(K()); if (k === 'h') painelIrmao(); if (k === 'i') painelDespensa(); if (k === 't') $('h-tarefas').hidden = !$('h-tarefas').hidden;
+  if (k === 'escape' || k === 'p') abrirPausa(); });
+addEventListener('keyup', e => teclas.delete(e.key.toLowerCase()));
+addEventListener('blur', () => teclas.clear());
+// câmera com o mouse (arrastar) e rodinha (zoom)
+let arrasto = null;
+renderer.domElement.addEventListener('pointerdown', e => { audio(); if (e.pointerType === 'touch') return; arrasto = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => { if (!arrasto) return; camYaw -= (e.clientX - arrasto.x) * 0.008; camPitch = clamp(camPitch + (e.clientY - arrasto.y) * 0.004, 0.35, 1.3); arrasto = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { arrasto = null; });
+renderer.domElement.addEventListener('wheel', e => { camDist = clamp(camDist + Math.sign(e.deltaY) * 0.8, 5, 17); }, { passive: true });
+
+// ---------- toque ----------
+const ehToque = 'ontouchstart' in window || matchMedia('(pointer: coarse)').matches;
+(() => { const j = $('joy'), bola = j.querySelector('i'); let id = null, c = null;
+  j.addEventListener('pointerdown', e => { audio(); id = e.pointerId; const r = j.getBoundingClientRect(); c = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; j.setPointerCapture(id); mover(e); });
+  const mover = e => { if (e.pointerId !== id) return; let dx = (e.clientX - c.x) / 55, dy = (e.clientY - c.y) / 55; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } toque.mx = dx; toque.mz = dy; bola.style.transform = `translate(${dx * 45}px,${dy * 45}px)`; };
+  j.addEventListener('pointermove', mover); const solta = () => { id = null; toque.mx = toque.mz = 0; bola.style.transform = ''; }; j.addEventListener('pointerup', solta); j.addEventListener('pointercancel', solta);
+  const bt = (el, dn, up) => { el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); dn(); }); if (up) { el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } };
+  bt($('t-a'), () => { toque.acao = true; }, () => { toque.acao = false; }); bt($('t-b'), () => { toque.correr = true; }, () => { toque.correr = false; });
+  bt($('t-y'), () => { if (estado === 'jogo') trocarCrianca(); }); bt($('t-x'), () => { if (estado === 'jogo') soltarFerramenta(K()); }); bt($('t-p'), () => { if (estado === 'jogo') abrirPausa(); });
+  // girar a câmera arrastando na tela
+  let cam = null; renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; cam = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: true });
+  renderer.domElement.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (cam && t.identifier === cam.id) { camYaw -= (t.clientX - cam.x) * 0.008; camPitch = clamp(camPitch + (t.clientY - cam.y) * 0.004, 0.35, 1.3); cam.x = t.clientX; cam.y = t.clientY; } }, { passive: true }); })();
+
+// ---------- controle de videogame (o mesmo jeito dos outros jogos do Ryan) ----------
+const PAD = { snap: {}, idx: -1, ant: {}, hat: -1, dirAnt: '', dirT: 0 };
+const padsLista = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
+function padAtual() { if (window.rsEnsinando) return null; const l = padsLista();
+  for (const g of l) { const s = PAD.snap[g.index] || (PAD.snap[g.index] = { b: [], a: [] }); let mudou = false;
+    g.buttons.forEach((b, i) => { if (b.pressed && !s.b[i]) mudou = true; s.b[i] = b.pressed; });
+    g.axes.forEach((v, i) => { if (s.a[i] !== undefined && Math.abs(v) <= 1.0 && Math.abs(v - s.a[i]) > 0.3) mudou = true; s.a[i] = v; });
+    if (mudou) PAD.idx = g.index; }
+  return l.find(g => g.index === PAD.idx) || (l.length ? l[0] : null); }
+const lerNum = k => { try { const v = localStorage.getItem(k); return v === null ? null : +v; } catch (e) { return null; } };
+function botoes(g) { const p = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), std = g.mapping === 'standard', sA = lerNum('rs-bA'), sB = lerNum('rs-bB');
+  const r = { A: sA !== null ? p(sA) : std ? p(0) : p(2), B: sB !== null ? p(sB) : p(1), X: std ? p(2) : p(3), Y: std ? p(3) : p(0), LB: p(4), RB: p(5), LT: p(6), RT: p(7), SEL: p(8), ST: p(9), C: p(12), BX: p(13), E: p(14), D: p(15) };
+  return window.rsAplicar ? window.rsAplicar(g, r) : r; }
+function direcaoPad(g, b, soDirecional) { const ax = g.axes; for (let i = 0; i < ax.length; i++) if (Math.abs(ax[i]) > 1.05) PAD.hat = i;
+  if (PAD.hat >= 0 && Math.abs(ax[PAD.hat]) <= 1.02) { const v = ax[PAD.hat], ds = [[-1, 'cima'], [-0.714, 'cima'], [-0.428, 'dir'], [-0.142, 'baixo'], [0.142, 'baixo'], [0.428, 'esq'], [0.714, 'esq'], [1, 'cima']]; return ds.reduce((m, d) => Math.abs(d[0] - v) < Math.abs(m[0] - v) ? d : m)[1]; }
+  const lx = soDirecional ? 0 : ax[0] || 0, ly = soDirecional ? 0 : ax[1] || 0; return b.C || ly < -0.6 ? 'cima' : b.BX || ly > 0.6 ? 'baixo' : b.E || lx < -0.6 ? 'esq' : b.D || lx > 0.6 ? 'dir' : ''; }
+function focaveis() { const c = !$('painel').hidden ? $('painel') : !$('menu').hidden ? $('menu') : null; if (!c) return []; return [...c.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null); }
+function focar(el) { document.querySelectorAll('.pad-foco').forEach(e => e.classList.remove('pad-foco')); if (el) { el.classList.add('pad-foco'); try { el.focus({ preventScroll: true }); } catch (e) {} el.scrollIntoView({ block: 'nearest' }); } }
+function focoInicial() { setTimeout(() => { const l = focaveis(); focar(l.find(b => b.dataset.a === 'mexe') || l.find(b => b.classList.contains('op')) || l.find(b => b.classList.contains('principal')) || l[0]); }, 0); }
+function moverFoco(dir) { const l = focaveis(); if (!l.length) return; const a = document.querySelector('.pad-foco'); if (!a || !l.includes(a)) return focar(l[0]);
+  const r0 = a.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let mel = null, mv = 1e9;
+  for (const el of l) { if (el === a) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy; if (!(dir === 'dir' ? dx > 4 : dir === 'esq' ? dx < -4 : dir === 'baixo' ? dy > 4 : dy < -4)) continue;
+    const hz = dir === 'dir' || dir === 'esq', d = (hz ? Math.abs(dx) : Math.abs(dy)) + (hz ? Math.abs(dy) : Math.abs(dx)) * 2.5; if (d < mv) { mv = d; mel = el; } } if (mel) focar(mel); }
+function lerControle(dt) { const g = padAtual(); IN.rx = IN.ry = 0; let padMx = 0, padMz = 0, padA = false, padB = false;
+  if (g) { const b = botoes(g), nv = k => b[k] && !PAD.ant[k], z = v => Math.abs(v) < 0.18 || Math.abs(v) > 1.05 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+    if (Object.keys(b).some(k => b[k] && !PAD.ant[k]) || Math.abs(g.axes[0] || 0) > 0.4 || Math.abs(g.axes[1] || 0) > 0.4) usandoPad = true;
+    if (estado === 'jogo') { padMx = eixo(g, 'MX', z(g.axes[0] || 0)); padMz = eixo(g, 'MY', z(g.axes[1] || 0)); const d = direcaoPad(g, b, true); if (d === 'cima') padMz = -1; if (d === 'baixo') padMz = 1; if (d === 'esq') padMx = -1; if (d === 'dir') padMx = 1;
+      IN.rx = eixo(g, 'CX', z(g.axes[2] || 0)); IN.ry = eixo(g, 'CY', g.mapping === 'standard' ? z(g.axes[3] || 0) : z(g.axes[5] !== undefined && Math.abs(g.axes[5]) <= 1 ? g.axes[5] : (g.axes[3] || 0)));
+      padA = b.A; padB = b.B || b.LT; if (nv('Y')) trocarCrianca(); if (nv('X')) soltarFerramenta(K()); if (nv('RB')) painelIrmao(); if (b.SEL && b.ST) PAD.combo = true; if (!b.SEL && PAD.ant.SEL && !PAD.combo) painelDespensa(); if (!b.SEL && !b.ST) PAD.combo = false; if (nv('LB')) $('h-tarefas').hidden = !$('h-tarefas').hidden; if (!b.ST && PAD.ant.ST && !PAD.combo) abrirPausa(); }
+    else if (estado === 'historia') { if (nv('A') || nv('ST') || nv('B')) fecharHistoria(); }
+    else { const d = direcaoPad(g, b); if (d && (d !== PAD.dirAnt || PAD.dirT <= 0)) { moverFoco(d); PAD.dirT = d === PAD.dirAnt ? 0.14 : 0.35; } PAD.dirAnt = d; PAD.dirT -= dt;
+      if (nv('A')) { if (cozinhaMini) terminarCozinha(); else { const f = document.querySelector('.pad-foco'); if (f && focaveis().includes(f)) f.click(); else moverFoco('baixo'); } }
+      if (nv('B') && estado === 'painel') fecharPainel(); if (nv('ST') && estado === 'painel' && $('p-tit').textContent.startsWith('⏸')) fecharPainel(); }
+    PAD.ant = b; } else PAD.ant = {};
+  const kx = (teclas.has('d') || teclas.has('arrowright') ? 1 : 0) - (teclas.has('a') || teclas.has('arrowleft') ? 1 : 0), kz = (teclas.has('s') || teclas.has('arrowdown') ? 1 : 0) - (teclas.has('w') || teclas.has('arrowup') ? 1 : 0);
+  IN.mx = clamp(kx + padMx + toque.mx, -1, 1); IN.mz = clamp(kz + padMz + toque.mz, -1, 1);
+  IN.acao = teclas.has('e') || teclas.has(' ') || teclas.has('enter') || padA || toque.acao; IN.correr = teclas.has('shift') || padB || toque.correr;
+  if (teclas.has('q')) camYaw += dt * 2; if (teclas.has('r')) camYaw -= dt * 2; camYaw -= IN.rx * dt * 2.6; camDist = clamp(camDist + IN.ry * dt * 7, 5, 17); }
+
+function trocarCrianca() { if (estado !== 'jogo' || chegada) return; const velho = K(); ativo = 1 - ativo; velho.ai.estado = 'seguir'; velho.ai.caminho = []; velho.ai.tarefas = []; K().ai.tarefas = []; K().ai.estado = 'seguir'; K().ocupado = 0; K().anim = ''; SFX.pega(); msg(`🔄 Agora você é ${K().id === 'lia' ? 'a' : 'o'} ${K().nome}!`); }
+function abrirPausa() { if (estado !== 'jogo') return; abrirPainel('⏸ Pausa', `<div class="grade">${op('p', 'voltar', '▶', 'Continuar', 'voltar a jogar')}${op('p', 'diario', '📔', 'Diário', 'o que vocês descobriram')}${op('p', 'despensa', '🗄️', 'Despensa', 'comida e sementes')}${op('p', 'ajuda', '📖', 'Como jogar', 'controles e dicas')}${op('p', 'musica', G.musica ? '🔇' : '🎶', G.musica ? 'Desligar música' : 'Ligar música', 'musiquinha de fundo')}${op('p', 'botoes', '🎮', 'Configurar controle', 'botões e analógicos deste jogo')}${op('p', 'px', '📺', 'Pixels: ' + (RETRO.alt <= 180 ? 'GRANDES' : RETRO.alt <= 240 ? 'MÉDIOS' : 'PEQUENOS'), RETRO.alt <= 180 ? 'mais leve e mais antigo' : RETRO.alt <= 240 ? 'jeito de videogame antigo' : 'imagem mais lisa')}${op('p', 'cores', '🎨', RETRO.cores ? 'Cores antigas: LIGADO' : 'Cores antigas: DESLIGADO', 'poucas cores, igual console antigo')}${op('p', 'sair', '💾', 'Salvar e sair', 'volta para o menu')}</div>`,
+  { p: v => { if (v === 'voltar') fecharPainel(); if (v === 'diario') painelDiario(); if (v === 'despensa') painelDespensa(); if (v === 'ajuda') painelAjuda(); if (v === 'musica') { G.musica = !G.musica; abrirPausaDeNovo(); } if (v === 'px') { RETRO.alt = RETRO.alt <= 180 ? 240 : RETRO.alt <= 240 ? 360 : 180; try { localStorage.setItem('mamae-px', RETRO.alt); } catch (e) {} tamanhoRetro(); abrirPausaDeNovo(); } if (v === 'cores') { RETRO.cores = !RETRO.cores; try { localStorage.setItem('mamae-cores', RETRO.cores ? '1' : '0'); } catch (e) {} abrirPausaDeNovo(); } if (v === 'botoes') { fecharPainel(); window.rsArrumarBotoes && window.rsArrumarBotoes(); } if (v === 'sair') { salvar(); location.reload(); } } }); }
+function abrirPausaDeNovo() { fecharPainel(); abrirPausa(); }
+function painelAjuda() { abrirPainel('📖 Como jogar', `<p><b>Objetivo:</b> cuidar da casa e dos dois irmãos até a mamãe voltar. Cada dia tem uma lista de tarefas (⭐). Fique de olho no rádio, no telefone e na caixa de correio para descobrir o que aconteceu!</p>
+  <p><b>🎮 Controle:</b> analógico esquerdo anda · analógico direito gira a câmera · <b>✕</b> usar (segure nas tarefas) · <b>○</b> correr · <b>□</b> soltar ferramenta · <b>△</b> trocar Lia/Theo · <b>R1</b> pedir ajuda ao irmão · <b>L1</b> tarefas · <b>SELECT</b> despensa · <b>START</b> pausa</p>
+  <p><b>⌨️ Teclado:</b> WASD/setas andam · <b>E</b> ou Espaço usar · Shift correr · <b>G</b> soltar · <b>TAB</b> trocar · <b>H</b> ajuda do irmão · <b>I</b> despensa · <b>T</b> tarefas · Q/R ou arrastar o mouse giram a câmera · rodinha: zoom · ESC pausa</p>
+  <p><b>Dicas:</b> 🚿 o regador fica perto da torneira do quintal · 🧹 a vassoura fica na lavanderia · 🚜 o cortador fica do lado da porta da frente · 🌱 plante, regue todo dia e venda as verduras para a Dona Cida · 🐔 galinhas com milho botam ovos · 🍳 comida no fogão alimenta os dois.</p>`); }
+
+// =====================================================================
+// LAÇO DO JOGO
+// =====================================================================
+const relogio = new THREE.Clock(); let hudT = 0, salvarT = 0, telT = 0, segurarT = 0, segurando = null, acaoAnt = false, alertaT = 0, tutorial = 0, tutT = 4, tempoTotal = 0;
+const camAlvo = new THREE.Vector3(), camPos = new THREE.Vector3(30, 20, 30), _ray = new THREE.Ray(), _dir = new THREE.Vector3(), _box = new THREE.Box3();
+const DICAS = [() => usandoPad ? '🎮 Use o analógico para andar e o analógico direito para girar a câmera' : '⌨️ Use WASD ou as setas para andar · arraste o mouse para girar a câmera',
+  () => `Chegue perto das coisas e aperte ${usandoPad ? '✕' : 'E'} para usar. Nas tarefas, SEGURE o botão!`,
+  () => '🚿 O regador está no quintal (porta dos fundos da cozinha), ao lado da torneira. Regue a horta!',
+  () => `🔄 Aperte ${usandoPad ? '△' : 'TAB'} para trocar entre a Lia e o Theo · ${usandoPad ? 'R1' : 'H'} pede ajuda ao irmão`,
+  () => `📋 As tarefas do dia ficam à direita (${usandoPad ? 'L1' : 'T'} esconde). Cumpra todas para ganhar ⭐!`];
+function atualizaJogo(dt) {
+  tempoTotal += dt; if (!chegada) G.hora += dt / 30; const dh = dt / 30, k = K();
+  // tutorial
+  if (tutorial < DICAS.length && G.dia === 1) { tutT -= dt; if (tutT <= 0) { msg(DICAS[tutorial++](), 7000); tutT = 11; } }
+  // necessidades
+  for (const c of KIDS) { const corre = c === k && IN.correr && c.vel > 3.5, fora = !dentroDeCasa(c.m.g.position.x, c.m.g.position.z);
+    mexer(c, 'fome', -4.2 * dh * (corre ? 1.3 : 1)); mexer(c, 'energia', -3.3 * dh * (corre ? 1.6 : 1) * (c.ferr === 'cortador' ? 1.3 : 1));
+    mexer(c, 'higiene', -2.3 * dh * (fora && (c.ferr || c.ocupado > 0) ? 2.2 : 1)); if (c.anim !== 'balanco') mexer(c, 'alegria', -(1.8 + (SUJEIRAS.length > 5 ? 1.5 : 0) + (c.fome < 25 ? 2 : 0) + (c.higiene < 20 ? 1 : 0)) * dh * (G.mamaeEmCasa ? 0.5 : 1)); }
+  if (!fadeOcupado) { for (const c of KIDS) { if (c.fome <= 0) { desmaio(c, 'fome'); break; } if (c.energia <= 0) { desmaio(c, 'sono'); break; } } }
+  if (G.hora >= 24.5 && !fadeOcupado) fade('🌙 Ficou tarde demais… todo mundo pegou no sono!', () => { novoDia(); for (const c of KIDS) c.energia = 70; });
+  // jogador
+  const p = k.m.g.position; k.vel = 0;
+  if (k.anim === 'balanco') { k.ocupado -= dt; if (k.ocupado <= 0 || Math.hypot(IN.mx, IN.mz) > 0.5) { k.anim = ''; k.ocupado = 0; p.set(-17, 0, 10.2); } }
+  else if (!segurando) { const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw); let vx = rx * IN.mx - fx * IN.mz, vz = rz * IN.mx - fz * IN.mz; const m = Math.hypot(vx, vz);
+    if (m > 0.08) { vx /= Math.max(1, m); vz /= Math.max(1, m); let vel = IN.correr && k.energia > 10 ? 5.4 : 3.4; if (k.ferr === 'cortador') vel = IN.correr ? 3.6 : 2.8; if (k.energia < 15 || k.fome < 10) vel *= 0.65;
+      p.x += vx * vel * dt; p.z += vz * vel * dt; resolverColisao(p); k.dir = viraPara(k.dir, Math.atan2(vx, vz), dt * 12); k.vel = vel * Math.min(1, m); } }
+  // aparar a grama
+  if (k.ferr === 'cortador') { const mx = p.x + Math.sin(k.dir) * 1.0, mz = p.z + Math.cos(k.dir) * 1.0; if (k.vel > 0.5) { const n = aparar(mx, mz, 1.4); if (n) { soltarPedacos(mx, mz); if (Math.random() < 0.1) mexer(k, 'alegria', 0.3); } }
+    if (motorG) motorG.gain.setTargetAtTime(k.vel > 0.5 ? 0.06 : 0.02, AC.currentTime, 0.1); } else if (motorG) motorG.gain.setTargetAtTime(0, AC.currentTime, 0.1);
+  // interagir (apertar ou segurar)
+  const alvo = segurando ? { it: segurando.it, nome: segurando.nome } : acharInteracao(k); alvoAtual = alvo;
+  if (IN.acao && !acaoAnt && alvo && !fadeOcupado) { const seg = alvo.it.segurar ? alvo.it.segurar(k) : 0; if (seg > 0) { segurando = { it: alvo.it, nome: alvo.nome, t: 0, dur: seg }; if (alvo.it.durante) alvo.it.durante(true); } else if (alvo.it.faz) alvo.it.faz(k); }
+  if (segurando) { if (!IN.acao) { if (segurando.it.durante) segurando.it.durante(false); segurando = null; } else { segurando.t += dt; k.anim = 'trabalhar'; if (Math.random() < dt * 3 && segurando.nome.includes('Varrer')) SFX.varre();
+    if (segurando.t >= segurando.dur) { const it = segurando.it; if (it.durante) it.durante(false); segurando = null; k.anim = ''; it.faz(k); } } } else if (k.anim === 'trabalhar') k.anim = '';
+  acaoAnt = IN.acao;
+  // irmão
+  atualizaIA(OUTRO(), dt);
+  // mundo: bola, galinhas, Dona Cida, telefone, chegada da mamãe
+  bolaFisica(dt); galinhasAnda(dt); atualizaPedacos(dt); atualizaChegada(dt); atualizaMamae(dt);
+  cida.g.visible = G.hora >= 8 && G.hora < 18; OBJ.banca.visible = cida.g.visible;
+  if (G.evento && G.evento.tipo === 'telefone') { telT -= dt; if (telT <= 0) { SFX.tel(); telT = 3; } }
+  if (G.evento && G.evento.tipo === 'chegada' && G.hora >= 10 && !chegada && !fadeOcupado) iniciarChegada();
+  salvarT += dt; if (salvarT > 45) { salvarT = 0; salvar(); }
+  ambienteSom(dt);
+}
+function bolaFisica(dt) { const b = OBJ.bola.position, antes = b.clone(); for (const c of KIDS) { const q = c.m.g.position, d = Math.hypot(b.x - q.x, b.z - q.z); if (d < 0.6 && c.vel > 0.5) { bolaV.x += (b.x - q.x) / d * c.vel * 0.5; bolaV.z += (b.z - q.z) / d * c.vel * 0.5; } }
+  b.x += bolaV.x * dt; b.z += bolaV.z * dt; const mx = b.x, mz = b.z; resolverColisao(b, 0.28); if (Math.abs(b.x - mx) > 1e-4) bolaV.x *= -0.6; if (Math.abs(b.z - mz) > 1e-4) bolaV.z *= -0.6;
+  bolaV.multiplyScalar(Math.max(0, 1 - dt * 1.2)); const dx = b.x - antes.x, dz = b.z - antes.z; OBJ.bola.rotation.x += dz / 0.28; OBJ.bola.rotation.z -= dx / 0.28; }
+function galinhasAnda(dt) { for (const g of galinhas) { g.t -= dt; const p = g.g.position; if (g.t <= 0) { g.alvo.set(rnd(13.6, 20.2), 0, rnd(-18.6, -15.7)); g.t = rnd(2, 5); if (Math.random() < 0.06) SFX.galinha(); }
+  const dx = g.alvo.x - p.x, dz = g.alvo.z - p.z, d = Math.hypot(dx, dz); if (d > 0.2) { p.x += dx / d * 0.9 * dt; p.z += dz / d * 0.9 * dt; g.g.rotation.y = Math.atan2(dx, dz); g.g.position.y = Math.abs(Math.sin(tempoTotal * 12)) * 0.04; } else { g.bica += dt * 8; g.g.rotation.x = Math.max(0, Math.sin(g.bica)) * 0.5; } } }
+
+// ---------- visual: céu, luzes, câmera, paredes ----------
+const CAIXA_TELHADO = new THREE.Box3(new THREE.Vector3(-10.8, 2.6, -8.8), new THREE.Vector3(10.8, 6, 6.8)), MATS_TELHADO = [];
+telhado.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; MATS_TELHADO.push(o.material); } });
+const COR_DIA = new THREE.Color(0x8fd3ff), COR_NOITE = new THREE.Color(0x0c1430), COR_POR = new THREE.Color(0xff9e6b), corCeu = new THREE.Color();
+function atualizaVisual(dt) { const h = G.hora % 24, el = Math.sin((h - 6) / 13.5 * PI), dia = clamp(el * 1.8, 0, 1), por = Math.max(clamp(1 - Math.abs(h - 18.6) / 1.3, 0, 1), clamp(1 - Math.abs(h - 6.4) / 1.0, 0, 1));
+  corCeu.copy(COR_NOITE).lerp(COR_DIA, dia).lerp(COR_POR, por * 0.55); cena.background = corCeu; cena.fog.color.copy(corCeu);
+  const k = K(), p = k.m.g.position; sol.intensity = 0.1 + 0.85 * dia; sol.color.setHex(por > 0.3 ? 0xffc48a : 0xfff1d6); hemi.intensity = 0.18 + 0.52 * dia; ambiente.intensity = 0.1 + (1 - dia) * 0.08;
+  const az = (h - 6) / 13.5 * PI; sol.position.set(p.x - Math.cos(az) * 30, Math.max(6, Math.sin(Math.max(0.15, el)) * 38), p.z + 14); sol.target.position.set(p.x, 0, p.z);
+  const luz = dia < 0.45 ? 1.2 : 0; LAMPADAS.forEach(l => { l.intensity = lerp(l.intensity, luz, dt * 3); });
+  // personagens: posição, giro e animações
+  for (const c of KIDS) { const m = c.m; m.g.rotation.y = c.dir; m.segurando = !!c.ferr || c.anim === 'trabalhar';
+    if (c.anim === 'balanco') { const s = Math.sin(tempoTotal * 2.6) * 0.55; OBJ.assento.rotation.x = s; m.g.position.set(-17 + 0, 2.6 - Math.cos(s) * 2.0 - 0.45, 9 + Math.sin(s) * 2.0); m.g.rotation.y = 0; m.pernaE.rotation.x = m.pernaD.rotation.x = -1.3; m.bracoE.rotation.x = m.bracoD.rotation.x = -2.6; continue; }
+    if (m.g.position.y > 0) m.g.position.y = 0;
+    if (c.vel > 0.1) animarAndar(m, c.vel, dt); else { m.pernaE.rotation.x *= 0.8; m.pernaD.rotation.x *= 0.8; m.bracoE.rotation.x *= 0.8; m.corpo.position.y = Math.sin(tempoTotal * 2 + (c.id === 'lia' ? 0 : 1)) * 0.01; if (!m.segurando) m.bracoD.rotation.x *= 0.8; }
+    if (c.anim === 'trabalhar') { m.bracoD.rotation.x = -0.9 + Math.sin(tempoTotal * 10) * 0.35; m.bracoE.rotation.x = -0.7 + Math.sin(tempoTotal * 10 + 1) * 0.3; }
+    else if (c.ferr === 'cortador') { m.bracoD.rotation.x = m.bracoE.rotation.x = -1.0; } else if (c.ferr) m.bracoD.rotation.x = -0.35; }
+  if (!KIDS.some(c => c.anim === 'balanco')) OBJ.assento.rotation.x *= 0.95;
+  posicionarFerramentas();
+  // TV ligada quando alguém assiste
+  const tvOn0 = 0; const tvOn = KIDS.some(c => c.ocupado > 0 && Math.hypot(c.m.g.position.x - 4, c.m.g.position.z + 6.4) < 1.5) || fadeOcupado && $('fade').textContent.includes('📺'); OBJ.tela.material.color.setHSL(tvOn ? (tempoTotal * 0.3) % 1 : 0, tvOn ? 0.7 : 0, tvOn ? 0.55 : 0.04);
+  OBJ.agua.visible = (segurando && segurando.nome.includes('banho')) || KIDS.some(c => c.ocupado > 0 && Math.hypot(c.m.g.position.x + 1.1, c.m.g.position.z - 4.9) < 0.8);
+  if (OBJ.agua.visible) { const a = OBJ.agua.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 4; if (y < 0) y = 2; a.setY(i, y); } a.needsUpdate = true; }
+  // câmera
+  const dentro = dentroDeCasa(p.x, p.z), dist = camDist * (dentro ? 0.8 : 1); camAlvo.lerp(_dir.set(p.x, 1.1, p.z), Math.min(1, dt * 8));
+  const alvoCam = _v.set(camAlvo.x + Math.sin(camYaw) * Math.cos(camPitch) * dist, camAlvo.y + Math.sin(camPitch) * dist, camAlvo.z + Math.cos(camYaw) * Math.cos(camPitch) * dist); camPos.lerp(alvoCam, Math.min(1, dt * 6));
+  camera.position.copy(camPos); camera.lookAt(camAlvo); _ray.origin.copy(camera.position); _ray.direction.copy(camAlvo).sub(camera.position); const dAlvo0 = _ray.direction.length(); _ray.direction.normalize();
+  const tapaTelhado = !!_ray.intersectBox(CAIXA_TELHADO, _s) && _s.distanceTo(camera.position) < dAlvo0; const opT = dentro ? 0 : tapaTelhado ? 0.15 : 1;
+  for (const m of MATS_TELHADO) { m.opacity = lerp(m.opacity, opT, Math.min(1, dt * 8)); m.depthWrite = m.opacity > 0.9; } telhado.visible = MATS_TELHADO[0].opacity > 0.03;
+  // paredes na frente da câmera ficam transparentes
+  _ray.origin.copy(camera.position); _ray.direction.copy(camAlvo).sub(camera.position); const dAlvo = _ray.direction.length(); _ray.direction.normalize();
+  for (const w of PAREDES) { if (!w.userData.box) { w.updateMatrixWorld(); w.geometry.computeBoundingBox(); w.userData.box = w.geometry.boundingBox.clone().applyMatrix4(w.matrixWorld).expandByScalar(0.25); } _box.copy(w.userData.box);
+    const hit = _ray.intersectBox(_box, _s), tapa = (hit && hit.distanceTo(camera.position) < dAlvo) || (dentro && w.position.distanceTo(camera.position) < 3.5); const alvoOp = tapa ? 0.12 : 1;
+    w.material.opacity = lerp(w.material.opacity, alvoOp, Math.min(1, dt * 8)); w.material.depthWrite = w.material.opacity > 0.9; w.castShadow = true; if (w.userData.extra) for (const x of w.userData.extra) { x.material.transparent = true; x.material.opacity = w.material.opacity * (x.material.color.getHex() === 0xa9dcff ? 0.9 : 1); x.visible = w.material.opacity > 0.15; } }
+}
+
+// ---------- HUD ----------
+const corBar = v => v > 60 ? '#27ae60' : v > 30 ? '#f39c12' : '#e74c3c';
+const BARS = [['fome', '🍗'], ['energia', '⚡'], ['higiene', '🫧'], ['alegria', '😊']];
+$('hk-barras').innerHTML = BARS.map(([id, e]) => `<div class="bar" title="${id}">${e}<b><s id="hb-${id}"></s></b></div>`).join('');
+function atualizaHUD() { const k = K(), o = OUTRO(); $('hk-nome').textContent = k.nome + (k.ferr ? '' : ''); $('hk-cor').style.background = k.cor;
+  for (const [id] of BARS) { const s = $('hb-' + id); s.style.width = k[id] + '%'; s.style.background = corBar(k[id]); }
+  $('h-outro').innerHTML = `<b style="color:${o.cor}">${o.nome}:</b>` + BARS.map(([id, e]) => `<span class="mini ${o[id] < 25 ? 'baixo' : ''}">${e}${Math.round(o[id])}</span>`).join('') + (o.ai.estado === 'tarefa' ? ' <i>(trabalhando)</i>' : o.ai.estado === 'parado' ? ' <i>(esperando)</i>' : '');
+  $('ht-dia').textContent = `Dia ${G.dia}`; $('ht-hora').textContent = `${noite() ? '🌙' : G.hora < 7.5 || G.hora > 17.5 ? '🌅' : '☀️'} ${hhmm(G.hora)}`; $('ht-moedas').textContent = `🪙 ${G.moedas}   ⭐ ${G.estrelas}`;
+  const f = k.ferr ? FERR[k.ferr] : null; $('h-mao').hidden = !f; if (f) $('h-mao').textContent = `${f.e} ${f.nome}` + (k.ferr === 'regador' ? ` · 💧 ${f.agua}/${f.max}` : '') + `  (${usandoPad ? '□' : 'G'} solta)`;
+  $('h-tarefas').innerHTML = `<h4>📋 Tarefas do dia</h4>` + G.tarefas.map(t => `<div class="${TAREFAS[t].ok() ? 'ok' : ''}">${TAREFAS[t].t}</div>`).join('');
+  const al = []; for (const c of KIDS) { if (c.fome < 20) al.push(`🍗 ${c.nome} está com muita fome!`); else if (c.energia < 15) al.push(`⚡ ${c.nome} está muito cansado(a)!`); else if (c.higiene < 15) al.push(`🫧 ${c.nome} precisa de banho!`); else if (c.alegria < 15) al.push(`😢 ${c.nome} está triste…`); }
+  if (G.hora >= 21.5) al.unshift('🌙 Está tarde! Vão para a cama dormir.'); if (G.evento && G.evento.tipo === 'telefone') al.unshift('📞 O telefone está tocando na sala!');
+  $('h-alerta').hidden = !al.length; if (al.length) $('h-alerta').textContent = al[Math.floor(tempoTotal / 3) % al.length];
+  const dc = $('h-dica'); if (alvoAtual && !fadeOcupado) { dc.hidden = false; const seg = segurando ? segurando.t / segurando.dur : alvoAtual.it.segurar && alvoAtual.it.segurar(k) > 0 ? 0 : -1; dc.innerHTML = `<kbd>${usandoPad ? '✕' : ehToque ? '✋' : 'E'}</kbd><span></span>` + (seg >= 0 ? `<span class="prog"><s style="width:${Math.min(100, seg * 100)}%"></s></span>` : ''); dc.querySelector('span').textContent = alvoAtual.nome; } else dc.hidden = true; }
+let alvoAtual = null;
+function mostrarHUD(v) { for (const id of ['h-kid', 'h-tempo', 'h-tarefas']) $(id).hidden = !v; $('toque').hidden = !(v && ehToque); }
+
+// ---------- menu inicial ----------
+let temSave = false; try { temSave = !!localStorage.getItem('mamae-save'); } catch (e) {}
+$('b-continuar').hidden = !temSave;
+function comecar() { audio(); $('menu').hidden = true; estado = 'jogo'; mostrarHUD(true); }
+$('b-continuar').addEventListener('click', () => { carregar(); comecar(); msg(`🏡 Bem-vindos de volta! Dia ${G.dia}`); if (G.evento && G.evento.aviso) msg(G.evento.aviso, 6000); });
+$('b-novo').addEventListener('click', () => { try { localStorage.removeItem('mamae-save'); } catch (e) {} novoJogo(); comecar();
+  mostrarHistoria(INTRO[0], INTRO[1], INTRO[2], () => mostrarHistoria(BILHETE[0], BILHETE[1], BILHETE[2], () => { G.diario.push({ dia: 1, tit: BILHETE[0], txt: BILHETE[1], ass: BILHETE[2] }); bilhete.visible = false; salvar(); })); });
+$('b-como').addEventListener('click', () => { painelAjuda(); });
+$('b-botoes').addEventListener('click', () => window.rsArrumarBotoes && window.rsArrumarBotoes());
+$('historia').addEventListener('click', () => fecharHistoria());
+function novoJogo() { G.inv = novoInv(); G.hora = 7; for (let i = 0; i < GRAMA.h.length; i++) GRAMA.h[i] = rnd(0.05, 0.2);
+  Object.assign(CANTEIROS[0], { tipo: 'alface', cresc: 0.5, agua: 0.7 }); Object.assign(CANTEIROS[1], { tipo: 'cenoura', cresc: 0.34, agua: 0.3 }); Object.assign(CANTEIROS[2], { tipo: 'tomate', cresc: 0.5, agua: 0.2 });
+  VASOS.forEach((v, i) => v.agua = i === 1 ? 0.3 : 0.7); novaSujeira(-6, -3); novaSujeira(5, -3.5); escolherTarefas(); visualTudo(); posicionarFerramentas(); }
+visualTudo(); posicionarFerramentas(); focoInicial();
+// o painel de "como jogar" também abre do menu
+const _fp = fecharPainel; fecharPainel = function () { _fp(); if (!$('menu').hidden) focoInicial(); };
+
+function loop() { requestAnimationFrame(loop); const dt = Math.min(0.05, relogio.getDelta()) * (window.__vel || 1); lerControle(dt);
+  if (estado === 'jogo' && !fadeOcupado) atualizaJogo(dt); else if (estado === 'jogo') { atualizaChegada(dt); }
+  if (estado === 'menu') { camYaw += dt * 0.05; G.hora = 8.5; } if (cozinhaMini && !cozinhaMini.feito) { cozinhaMini.t += dt; const ag = $('cz-agulha'); if (ag) ag.style.left = posAgulha(cozinhaMini.t) * 100 + '%'; }
+  atualizaVisual(dt); hudT -= dt; if (hudT <= 0 && estado !== 'menu') { hudT = 0.25; atualizaHUD(); }
+  desenhar(); }
+loop();
+window.__jogo = { visualTudo, cam: o => { camYaw = o.yaw; camPitch = o.pitch; camDist = o.dist; }, G, KIDS, K, FERR, CANTEIROS, VASOS, SUJEIRAS, INTER, novoDia, aparar, gramaBaixa, caminho, darTarefa, get estado() { return estado; } };
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+window.RS_PAD = { jogando: () => !!document.pointerLockElement && rsJogando() && !rsVis('#loja') && !rsVis('#viagem') && !rsVis('#vitoria') && !rsVis('#melh') && !rsVis('#ia') && !rsVis('#construir') && !rsVis('#inv'), travar: true,
+  botoes: { A: ' ', B: 'e', X: 'mouse0', RT: 'mouse0', Y: 'c', LB: 'b', RB: 'r', LS: 'Shift', LT: 'Shift', SELECT: 'x', START: 'Escape', RS: 'v', CIMA: 'g', BAIXO: 'i', ESQ: '[', DIR: ']' } };

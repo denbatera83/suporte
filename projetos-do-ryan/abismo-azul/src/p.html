@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Abismo Azul</title>
+<style>
+:root { --ag: #5fd8ff; --ag2: #b8f1ff; --sol: #ffc45a; --ok: #7dff9a; --ruim: #ff6a5a; --fundo: #04121e; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fundo); color: #eaf8ff; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+canvas#cena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+/* visor do capacete */
+#visor { position: fixed; inset: 0; pointer-events: none; z-index: 2; box-shadow: inset 0 0 0 10px rgba(10,30,40,.55), inset 0 0 90px 30px rgba(0,20,40,.55); border-radius: 26px; }
+#visor.fora { box-shadow: inset 0 0 0 10px rgba(10,30,40,.45), inset 0 0 50px 10px rgba(0,0,0,.25); }
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+#mira { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); }
+#scanAnel { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; }
+#acao { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0,20,30,.6); border: 1px solid rgba(120,220,255,.4); font-weight: 700; font-size: 15px; white-space: nowrap; }
+#acao b { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 6px; border-radius: 6px; background: #eaf8ff; color: #04121e; text-align: center; }
+#bussola { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: min(420px, 60vw); height: 26px; overflow: hidden; border-radius: 8px; background: linear-gradient(90deg, transparent, rgba(0,20,30,.55) 20%, rgba(0,20,30,.55) 80%, transparent); font: 700 13px "Segoe UI", sans-serif; }
+#bussola div { position: absolute; top: 4px; white-space: nowrap; }
+#prof { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); font: 800 18px "Segoe UI", sans-serif; text-shadow: 0 2px 8px #000; }
+#prof.perigo { color: var(--ruim); }
+#vitais { position: absolute; left: 18px; bottom: 16px; display: flex; gap: 10px; align-items: flex-end; }
+body.toque #vitais { left: calc(4vw + 150px); bottom: 10px; }
+.anel { width: 74px; height: 74px; position: relative; }
+.anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anel span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 15px "Segoe UI", sans-serif; text-align: center; line-height: 1; }
+.anel span small { display: block; font-size: 10px; opacity: .8; }
+.barras { display: grid; gap: 6px; padding-bottom: 6px; }
+.barra { width: 110px; height: 12px; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,.25); }
+.barra i { position: absolute; inset: 0; width: 100%; transform-origin: left; }
+.barra em { position: absolute; left: -24px; top: -4px; font-style: normal; font-size: 13px; }
+#objetivo { position: absolute; left: 18px; top: 14px; max-width: min(38vw, 360px); font-size: 14px; text-shadow: 0 2px 8px #000; }
+#objetivo small { display: block; font-size: 10px; letter-spacing: .3em; color: var(--sol); font-weight: 800; }
+#msgs { position: absolute; left: 18px; top: 80px; display: grid; gap: 6px; max-width: min(46vw, 420px); }
+#msgs div { padding: 6px 12px; border-radius: 10px; background: rgba(0,25,40,.7); border-left: 3px solid var(--ag); font-size: 14px; animation: some 6s forwards; }
+@keyframes some { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+#casco { position: absolute; right: 18px; bottom: 16px; font: 700 14px "Segoe UI", sans-serif; text-align: right; text-shadow: 0 2px 6px #000; }
+#grande { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 8; font: 800 clamp(22px, 4.5vw, 46px) "Segoe UI", sans-serif; text-align: center; text-shadow: 0 4px 30px #000; pointer-events: none; transition: opacity .6s; color: var(--ag2); }
+#dano { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(255,30,20,.55)); opacity: 0; transition: opacity .25s; }
+#escuro { position: fixed; inset: 0; z-index: 30; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s; }
+/* menu */
+#menu { position: fixed; inset: 0; z-index: 20; display: grid; align-items: center; padding: 5vh 7vw; background: linear-gradient(90deg, rgba(2,14,26,.85), rgba(2,14,26,.3) 60%, transparent); overflow: auto; }
+#menu .cx { display: grid; gap: 8px; max-width: 460px; }
+#menu h1 { margin: 0; font: 900 clamp(40px, 8vw, 88px)/.92 "Segoe UI", sans-serif; letter-spacing: .02em; color: #eaf8ff; text-shadow: 0 6px 40px rgba(0,180,255,.5); }
+#menu h1 span { color: var(--ag); }
+#menu .sub { color: var(--ag2); font-style: italic; margin: 0 0 14px; }
+.op { text-align: left; font: 700 17px "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; padding: 11px 16px; border: 0; border-left: 3px solid transparent; background: transparent; color: #cfe9f5; cursor: pointer; }
+.op:hover, .op.foco { color: #fff; border-left-color: var(--ag); background: linear-gradient(90deg, rgba(95,216,255,.25), transparent); }
+.op:disabled { opacity: .35; }
+#menu .rod { font-size: 12px; color: rgba(234,248,255,.6); margin-top: 10px; line-height: 1.5; }
+/* PDA */
+#pda { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: rgba(0,10,18,.6); }
+#pda .tela { width: min(96vw, 980px); height: min(92vh, 640px); display: grid; grid-template-rows: auto 1fr; border-radius: 22px; background: linear-gradient(160deg, rgba(8,40,60,.97), rgba(3,18,30,.98)); border: 2px solid rgba(95,216,255,.45); box-shadow: 0 0 60px rgba(0,150,220,.35); overflow: hidden; }
+#pda .abas { display: flex; gap: 4px; padding: 10px 12px 0; flex-wrap: wrap; align-items: center; }
+#pda .abas button { border: 0; padding: 9px 14px; border-radius: 12px 12px 0 0; background: rgba(95,216,255,.1); color: #bfe8f7; font: 700 14px "Segoe UI", sans-serif; cursor: pointer; }
+#pda .abas button.on { background: rgba(95,216,255,.3); color: #fff; }
+#pda .abas .fechar { margin-left: auto; border-radius: 12px; background: rgba(255,106,90,.25); }
+#pda .corpo { padding: 14px 16px; overflow: auto; border-top: 2px solid rgba(95,216,255,.3); }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cartao { padding: 10px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(95,216,255,.25); cursor: pointer; display: grid; gap: 4px; align-content: start; }
+.cartao:hover, .cartao.foco { background: rgba(95,216,255,.16); border-color: var(--ag); }
+.cartao.nao { opacity: .5; }
+.cartao .ic { font-size: 30px; }
+.cartao h4 { margin: 0; font-size: 15px; }
+.cartao p { margin: 0; font-size: 12.5px; color: #a9d5e6; line-height: 1.35; }
+.cartao .custo { font-size: 12px; }
+.cartao .custo .falta { color: var(--ruim); }
+.cartao .custo .tem { color: var(--ok); }
+.ency { display: grid; grid-template-columns: 220px 1fr; gap: 14px; height: 100%; }
+.ency .lista { display: grid; gap: 6px; align-content: start; }
+.ency .lista div { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); cursor: pointer; }
+.ency .lista div.on { background: rgba(95,216,255,.25); }
+.ency .txt h3 { margin: 0 0 6px; color: var(--ag2); }
+.ency .txt p { line-height: 1.55; color: #cfe9f5; }
+.objs div { padding: 8px 12px; margin-bottom: 6px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.objs .feito { color: var(--ok); text-decoration: line-through; opacity: .75; }
+.objs .atual { border-left: 3px solid var(--sol); background: rgba(255,196,90,.12); }
+/* painel de opções / pausa */
+.painel { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(0,8,14,.7); }
+.painel .caixa { width: min(92vw, 520px); max-height: 92vh; overflow: auto; padding: 18px 22px; border-radius: 18px; background: rgba(6,30,46,.97); border: 1px solid rgba(95,216,255,.35); display: grid; gap: 8px; }
+.painel h2 { margin: 0 0 4px; color: var(--ag2); }
+.painel p { margin: 0; line-height: 1.55; color: #cfe9f5; font-size: 14px; }
+.linha { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.05); cursor: pointer; font-weight: 700; }
+.linha:hover, .linha.foco { background: rgba(95,216,255,.2); }
+.linha b { color: var(--ag); }
+/* toque */
+#toque { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#toque > * { pointer-events: auto; position: absolute; }
+#t-olhar { right: 0; top: 0; width: 55%; height: 100%; }
+#t-stick { left: 4vw; bottom: 6vh; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.3); }
+#t-stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.tb { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(0,20,30,.45); color: #fff; font: 800 12px "Segoe UI", sans-serif; display: grid; place-items: center; }
+.tb.q { border-radius: 14px; width: 50px; height: 50px; font-size: 20px; }
+#t-cima { right: 3vw; bottom: calc(6vh + 150px); } #t-baixo { right: 3vw; bottom: calc(6vh + 82px); }
+#t-usar { right: calc(3vw + 74px); bottom: 6vh; width: 70px; height: 70px; } #t-scan { right: calc(3vw + 156px); bottom: 5vh; }
+#t-turbo { right: calc(3vw + 84px); bottom: calc(6vh + 88px); }
+#t-pda { right: 14px; top: 64px; } #t-luz { right: 72px; top: 64px; } #t-pausa { right: 130px; top: 64px; }
+#girar { display: none; }
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) { #girar { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; text-align: center; background: #04121e; color: #eaf8ff; font: 700 22px "Segoe UI", sans-serif; padding: 30px; } #girar span { display: block; font-size: 64px; margin-bottom: 14px; } }
+@media (max-height: 560px) {
+  #menu { padding: 3vh 5vw; }
+  #menu .cx { max-width: 900px; grid-template-columns: 1.1fr 1fr; column-gap: 5vw; row-gap: 2px; }
+  #menu h1 { grid-column: 1; grid-row: 1 / 4; font-size: clamp(30px, 14vh, 66px); }
+  #menu .sub { grid-column: 1; grid-row: 4; margin: 0; }
+  #menu .rod { grid-column: 1; grid-row: 5 / 8; margin: 0; font-size: 11px; }
+  #menu .op { grid-column: 2; font-size: 14px; padding: 8px 12px; }
+  .anel { width: 58px; height: 58px; } .barra { width: 84px; height: 10px; }
+  #objetivo { font-size: 12px; } #msgs div { font-size: 12px; } #prof { font-size: 15px; top: 36px; } #bussola { height: 22px; }
+  .tb { width: 52px; height: 52px; } #t-usar { width: 62px; height: 62px; right: calc(3vw + 64px); } #t-scan { right: calc(3vw + 136px); }
+  #t-stick { width: 116px; height: 116px; } #t-stick i { width: 48px; height: 48px; margin: -24px; }
+  #t-cima { bottom: calc(5vh + 128px); } #t-baixo { bottom: calc(5vh + 68px); } #t-turbo { right: calc(3vw + 72px); bottom: calc(5vh + 74px); }
+  #t-pda { top: 8px; right: 120px; } #t-luz { top: 8px; right: 176px; } #t-pausa { top: 8px; right: 232px; }
+  #pda .tela { height: 96vh; width: 98vw; } .grade { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; } .cartao .ic { font-size: 22px; } .ency { grid-template-columns: 160px 1fr; }
+}
+</style>
+</head>
+<body>
+<canvas id="cena"></canvas>
+<div id="visor"></div>
+<div id="dano"></div>
+<div id="hud" hidden>
+  <div id="bussola"><div id="bus-txt"></div></div>
+  <div id="prof">0 m</div>
+  <div id="objetivo"><small>OBJETIVO</small><span id="obj-txt"></span></div>
+  <div id="msgs"></div>
+  <div id="mira"></div>
+  <svg id="scanAnel" viewBox="0 0 64 64" hidden><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(125,255,154,.25)" stroke-width="6"/><circle id="scanArco" cx="32" cy="32" r="26" fill="none" stroke="#7dff9a" stroke-width="6" stroke-dasharray="163.4" stroke-dashoffset="163.4" transform="rotate(-90 32 32)"/></svg>
+  <div id="acao" hidden></div>
+  <div id="vitais">
+    <div class="anel"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="rgba(0,0,0,.4)" stroke="rgba(255,255,255,.15)" stroke-width="4"/><circle id="o2arco" cx="20" cy="20" r="16" fill="none" stroke="#5fd8ff" stroke-width="4" stroke-dasharray="100.5" stroke-dashoffset="0"/></svg><span><div>O₂<br><b id="o2n">45</b></div></span></div>
+    <div class="barras">
+      <div class="barra"><em>❤️</em><i id="b-vida" style="background:#ff5a6a"></i></div>
+      <div class="barra"><em>🍎</em><i id="b-fome" style="background:#ffc45a"></i></div>
+    </div>
+  </div>
+  <div id="casco"></div>
+</div>
+<div id="grande"></div>
+<div id="escuro"></div>
+
+<div id="menu" hidden><div class="cx">
+  <h1>ABISMO<br><span>AZUL</span></h1>
+  <div class="sub">Sobreviva e explore um planeta de oceano</div>
+  <button class="op" id="m-cont" type="button">Continuar</button>
+  <button class="op" id="m-novo" type="button">Novo jogo</button>
+  <button class="op" id="m-opc" type="button">Opções</button>
+  <button class="op" id="m-ajuda" type="button">Como jogar</button>
+  <button class="op" id="m-batata" type="button">🥔 Modo Batata: desligado</button>
+  <div class="rod">🎮 Controle, ⌨️ teclado e mouse ou 📱 toque<br>Um jogo original feito para o Ryan</div>
+</div></div>
+
+<div id="pda" hidden><div class="tela"><div class="abas" id="pda-abas"></div><div class="corpo" id="pda-corpo"></div></div></div>
+<div class="painel" id="painel" hidden><div class="caixa" id="painel-cx"></div></div>
+
+<div id="toque" hidden>
+  <div id="t-olhar"></div>
+  <div id="t-stick"><i></i></div>
+  <button class="tb" id="t-cima" type="button">▲</button>
+  <button class="tb" id="t-baixo" type="button">▼</button>
+  <button class="tb" id="t-usar" type="button">USAR</button>
+  <button class="tb" id="t-scan" type="button">SCAN</button>
+  <button class="tb" id="t-turbo" type="button">TURBO</button>
+  <button class="tb q" id="t-pda" type="button">📟</button>
+  <button class="tb q" id="t-luz" type="button">🔦</button>
+  <button class="tb q" id="t-pausa" type="button">⏸</button>
+</div>
+<div id="girar"><div><span>📱↻</span>Vire o celular de lado<br>para jogar o Abismo Azul!</div></div>
