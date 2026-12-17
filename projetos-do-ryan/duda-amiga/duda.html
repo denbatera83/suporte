@@ -18,14 +18,15 @@ header{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:ma
 .nome small{color:var(--verde);font-size:12.5px}
 header button{background:var(--card2);border:0;color:var(--txt);width:42px;height:42px;border-radius:12px;font-size:19px;flex:none}
 #palco{position:relative;height:44vh;min-height:220px;background:#000;overflow:hidden;flex:none}
-#tela{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s}
+#tela{position:absolute;top:0;left:0;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s}
 #tela.on{opacity:1}
 @media (min-width:900px){
-  body{max-width:1200px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(360px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto}
-  #palco{grid-column:1;grid-row:1 / span 5;height:auto;min-height:0;width:auto;aspect-ratio:540/404;align-self:center;margin:0 22px;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  body{max-width:1600px;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto}
+  #palco{grid-column:1;grid-row:1 / span 5;height:72vh;min-height:0;width:auto;align-self:center;margin:0 22px;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
   header,#aviso,#chat,#chips,footer{grid-column:2}
   header{grid-row:1}#aviso{grid-row:2}#chat{grid-row:3}#chips{grid-row:4}footer{grid-row:5}
 }
+@supports (aspect-ratio:1/1){@media (min-width:900px){#palco{height:auto;aspect-ratio:540/404;max-height:calc(100vh - 30px)}}}
 #palco img,#palco video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
 .cl{opacity:0;transition:opacity .2s}
 .cl.on{opacity:1}
@@ -739,11 +740,12 @@ function desenha(im){
   var cw=tela.width,ch=tela.height,s=Math.max(cw/Q.w,ch/Q.h),w=Q.w*s,h=Q.h*s,x=(cw-w)/2,y=(ch-h)*0.3;
   ctx2.drawImage(IM.fundo,x,y,w,h);
   ctx2.drawImage(im,x+Q.px*s,y,Q.pw*s,h);
-  if(!tela.classList.contains('on'))tela.classList.add('on');
+  if(!tela.classList.contains('on')){tela.classList.add('on');document.body.classList.remove('semvideo');}
 }
 function vaiVem(lista){var n=lista.length;if(n<2)return lista[0];passo+=dir;if(passo>=n-1){passo=n-1;dir=-1;}else if(passo<=0){passo=0;dir=1;}return lista[passo];}
-function tique(t){
-  requestAnimationFrame(tique);
+function agora(){return window.performance&&performance.now?performance.now():Date.now();}
+function tique(){
+  var t=agora();
   if(!ctx2||modoUser||t<prox)return;
   var im,fps=estado==='fala'?12:estado==='parada'?7:9;
   prox=t+1000/fps;
@@ -755,7 +757,10 @@ function tique(t){
   }else im=vaiVem(IM[estado]);
   desenha(im);
 }
-requestAnimationFrame(tique);
+function laco(){tique();if(window.requestAnimationFrame)requestAnimationFrame(laco);}
+if(window.requestAnimationFrame)requestAnimationFrame(laco);
+setInterval(tique,30);setInterval(ajusta,800);
+setTimeout(function(){if(!modoUser&&!tela.classList.contains('on'))semVideo();},6000);
 window.addEventListener('resize',ajusta);
 if(window.ResizeObserver)new ResizeObserver(ajusta).observe($('palco'));
 ajusta();
@@ -820,7 +825,8 @@ $('bSom').onclick=function(){somLigado=!somLigado;guardar('som',somLigado);this.
 $('bTeste').onclick=function(){var s=somLigado;somLigado=true;falar('Oi, Richard! Essa é a minha voz. Gostou, meu rei?');somLigado=s;};
 
 // ---------- Vídeo ou foto da galeria (fica salvo) ----------
-function abrirBD(cb){try{var r=indexedDB.open('duda2',1);r.onupgradeneeded=function(){r.result.createObjectStore('m');};r.onsuccess=function(){cb(r.result);};r.onerror=function(){cb(null);};}catch(e){cb(null);}}
+function abrirBD(cb){try{var r=indexedDB.open('duda3',1);r.onupgradeneeded=function(){r.result.createObjectStore('m');};r.onsuccess=function(){cb(r.result);};r.onerror=function(){cb(null);};}catch(e){cb(null);}}
+try{indexedDB.deleteDatabase('duda2');}catch(e){}
 var FOTO=$('foto').src,AV=$('av').src;
 function escondeClipes(){tela.classList.remove('on');}
 function mostrarMidia(blob){
